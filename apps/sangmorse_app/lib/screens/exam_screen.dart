@@ -12,6 +12,7 @@ import '../exam/exam_command_channel.dart';
 import '../exam/join_link.dart';
 import '../exam/kiosk_mode.dart';
 import '../exam/qr_scan_screen.dart';
+import 'teacher_screen.dart';
 
 /// LAN exam client: join with a code, listen to streamed audio and submit.
 ///
@@ -405,7 +406,31 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
         );
       },
       child: Scaffold(
-        appBar: AppBar(title: const Text('Thi trên LAN')),
+        appBar: AppBar(
+          title: const Text('Thi trên LAN'),
+          actions: [
+            TextButton.icon(
+              key: const Key('openTeacherDashboard'),
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => TeacherScreen(
+                      initialHost: _hostController.text.trim().isEmpty
+                          ? '192.168.1.10'
+                          : _hostController.text.trim(),
+                      initialPort: _portController.text.trim().isEmpty
+                          ? '8080'
+                          : _portController.text.trim(),
+                    ),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.school_outlined),
+              label: const Text('Giáo viên'),
+            ),
+            const SizedBox(width: 8),
+          ],
+        ),
         body: SafeArea(
           child: Stack(
             children: [

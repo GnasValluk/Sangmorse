@@ -5,6 +5,7 @@ import 'package:sangmorse_app/audio/audio_session_manager.dart';
 import 'package:sangmorse_app/audio/morse_player.dart';
 import 'package:sangmorse_app/exam/exam_client.dart';
 import 'package:sangmorse_app/exam/exam_command_channel.dart';
+import 'package:sangmorse_app/exam/teacher_client.dart';
 import 'package:exam_protocol/exam_protocol.dart';
 
 /// In-memory [MorsePlayer] for tests that must not load native audio.
@@ -212,4 +213,70 @@ final class FakeExamCommandChannel implements ExamCommandChannel {
   Future<void> close() async {
     closed = true;
   }
+}
+
+/// [TeacherGateway] double that returns canned exam state without sockets.
+final class FakeTeacherGateway implements TeacherGateway {
+  TeacherExam? createResult;
+  TeacherStatus? statusResult;
+  String resultsCsv = 'candidateNo,name\r\n';
+
+  int creates = 0;
+  int fetches = 0;
+  final List<({String type, int minutes, String message})> commands = [];
+  Object? createError;
+  Object? statusError;
+  Object? commandError;
+
+  @override
+  Future<TeacherExam> createExam({
+    required Uri baseUri,
+    required ExamSpec spec,
+    String rosterCsv = '',
+  }) async {
+    creates++;
+    final error = createError;
+    if (error != null) throw error;
+    final exam = createResult!;
+    return TeacherExam(
+      baseUri: baseUri,
+      examId: exam.examId,
+      joinCode: exam.joinCode,
+      joinUri: exam.joinUri,
+      teacherToken: exam.teacherToken,
+      createdAt: exam.createdAt,
+      rosterSize: spec.groups,
+    );
+  }
+
+  @override
+  Future<TeacherStatus> fetchStatus(TeacherExam exam) async {
+    fetches++;
+    final error = statusError;
+    if (error != null) throw error;
+    return statusResult!;
+  }
+
+  @override
+  Future<TeacherCommandAck> sendCommand({
+    required TeacherExam exam,
+    required String type,
+    String? candidateNo,
+    int minutes = 0,
+    String message = '',
+  }) async {
+    final error = commandError;
+    if (error != null) throw error;
+    commands.add((type: type, minutes: minutes, message: message));
+    return TeacherCommandAck(
+      commandId: 'cmd-${commands.length}',
+      type: type,
+      recipients: 1,
+      paused: type == ExamCommand.pause,
+      finishedAt: type == ExamCommand.finish ? DateTime.now() : null,
+    );
+  }
+
+  @override
+  Future<String> fetchResultsCsv(TeacherExam exam) async => resultsCsv;
 }

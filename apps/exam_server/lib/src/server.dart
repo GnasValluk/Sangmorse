@@ -803,6 +803,7 @@ final class ExamServer {
       'endsAt': exam.endsAt?.toUtc().toIso8601String(),
       'paused': exam.paused,
       'finishedAt': exam.finishedAt?.toUtc().toIso8601String(),
+      'rosterEnforced': exam.rosterEnforced,
       'serverTime': _clock().toUtc().toIso8601String(),
       'candidates': [
         for (final candidate in exam.candidatesByNo.values)

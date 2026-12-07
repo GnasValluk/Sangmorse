@@ -8,6 +8,7 @@ import '../audio/morse_player.dart';
 import '../data/progress_controller.dart';
 import '../data/progress_models.dart';
 import 'self_test_screen.dart';
+import 'teacher_screen.dart';
 
 /// Main training screen: listen, inspect timing, generate and score exercises.
 class HomeScreen extends StatefulWidget {
@@ -506,6 +507,23 @@ class _HomeScreenState extends State<HomeScreen> {
                       player: _player,
                       progress: widget.progress,
                     ),
+                  ),
+                );
+              },
+            ),
+            ListTile(
+              key: const Key('homeOpenTeacherDashboard'),
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.school_outlined),
+              title: const Text('Mở ca thi (giáo viên)'),
+              subtitle: const Text(
+                'Tạo mã QR, theo dõi vào thi/nộp bài, gửi lệnh và xuất CSV.',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const TeacherScreen(),
                   ),
                 );
               },
