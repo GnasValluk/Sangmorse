@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:exam_protocol/exam_protocol.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import '../audio/morse_player.dart';
 import '../exam/exam_client.dart';
+import '../exam/exam_command_channel.dart';
 import '../exam/join_link.dart';
 import '../exam/kiosk_mode.dart';
 import '../exam/qr_scan_screen.dart';
@@ -22,6 +24,7 @@ class ExamScreen extends StatefulWidget {
     required this.player,
     this.gateway,
     this.events,
+    this.commands,
     this.kiosk,
     this.onSessionChanged,
   });
@@ -34,6 +37,9 @@ class ExamScreen extends StatefulWidget {
 
   /// Optional anti-cheat event reporter.
   final ExamEventReporter? events;
+
+  /// Optional teacher command channel override.
+  final ExamCommandChannel? commands;
 
   /// Optional kiosk override for tests.
   final KioskMode? kiosk;
@@ -53,6 +59,9 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
       (widget.gateway is ExamEventReporter
           ? widget.gateway as ExamEventReporter
           : (widget.gateway == null ? ExamClient() : null));
+  late final ExamCommandChannel? _commands =
+      widget.commands ??
+      (widget.gateway == null ? WebSocketExamCommands() : null);
 
   final TextEditingController _hostController = TextEditingController(
     text: '192.168.1.10',
@@ -69,6 +78,11 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
   ExamJoin? _join;
   Uint8List? _audio;
   ExamSubmission? _submission;
+  StreamSubscription<ExamCommand>? _commandSubscription;
+  DateTime? _deadline;
+  bool _commandConnected = false;
+  bool _paused = false;
+  bool _finished = false;
   bool _joining = false;
   bool _loadingAudio = false;
   bool _submitting = false;
@@ -76,6 +90,7 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
   int _focusLosses = 0;
   String? _error;
   String? _notice;
+  String? _announcement;
 
   @override
   void initState() {
@@ -86,6 +101,8 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    unawaited(_commandSubscription?.cancel());
+    unawaited(_commands?.close());
     unawaited(_kiosk.disable());
     widget.onSessionChanged?.call(false);
     unawaited(widget.player.stop());
@@ -145,6 +162,70 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
     unawaited(events.reportEvent(join: join, type: type, detail: detail));
   }
 
+  Future<void> _connectCommands(ExamJoin join) async {
+    final channel = _commands;
+    if (channel == null) return;
+    await _commandSubscription?.cancel();
+    _commandSubscription = channel.commands.listen((command) {
+      unawaited(_onCommand(command));
+    });
+    try {
+      await channel.connect(join);
+      if (!mounted) return;
+      setState(() => _commandConnected = true);
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(
+        () => _notice =
+            'Không mở được kênh lệnh của giáo viên: $error. '
+            'Vẫn có thể làm bài và nộp.',
+      );
+    }
+  }
+
+  Future<void> _onCommand(ExamCommand command) async {
+    if (!mounted) return;
+    switch (command.type) {
+      case ExamCommand.start:
+        setState(() => _notice = 'Giáo viên đã bắt đầu ca thi.');
+      case ExamCommand.pause:
+        setState(() {
+          _paused = true;
+          _notice = 'Giáo viên tạm dừng ca thi. Đồng hồ đã dừng.';
+        });
+        await widget.player.stop();
+      case ExamCommand.resume:
+        setState(() {
+          _paused = false;
+          _notice = 'Ca thi tiếp tục.';
+        });
+      case ExamCommand.extend:
+        final join = _join;
+        final deadline =
+            command.endsAt ??
+            (join == null
+                ? null
+                : (_deadline ?? join.endsAt).add(
+                    Duration(minutes: command.minutes),
+                  ));
+        setState(() {
+          if (deadline != null) _deadline = deadline;
+          _notice = 'Giáo viên gia hạn thêm ${command.minutes} phút.';
+        });
+      case ExamCommand.announce:
+        setState(() => _announcement = command.message);
+      case ExamCommand.finish:
+        if (_finished) return;
+        setState(() {
+          _finished = true;
+          _paused = false;
+          _notice = 'Giáo viên đã kết thúc ca thi. Bài làm được nộp tự động.';
+        });
+        await widget.player.stop();
+        await _submit(force: true);
+    }
+  }
+
   Uri? _baseUri() {
     final host = _hostController.text.trim();
     final port = int.tryParse(_portController.text.trim());
@@ -185,11 +266,16 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
         _submission = null;
         _audio = null;
         _notice = null;
+        _announcement = null;
+        _deadline = join.endsAt;
+        _paused = false;
+        _finished = false;
         _focusLosses = 0;
         _inBackground = false;
       });
       widget.onSessionChanged?.call(true);
       unawaited(_kiosk.enable());
+      unawaited(_connectCommands(join));
       _report('exam.joined', {'examId': join.exam.title});
       await _loadAudio();
     } on Object catch (error) {
@@ -270,10 +356,10 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _submit() async {
+  Future<void> _submit({bool force = false}) async {
     final join = _join;
-    if (join == null) return;
-    if (_answerController.text.trim().isEmpty) {
+    if (join == null || _submitting || _submission != null) return;
+    if (!force && _answerController.text.trim().isEmpty) {
       setState(() => _error = 'Nhập bài làm trước khi nộp.');
       return;
     }
@@ -356,6 +442,24 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
                         if (_notice != null) ...[
                           const SizedBox(height: 16),
                           _FocusBanner(message: _notice!),
+                        ],
+                        if (_announcement != null) ...[
+                          const SizedBox(height: 12),
+                          _FocusBanner(
+                            key: const Key('examAnnouncement'),
+                            message: _announcement!,
+                            icon: Icons.campaign_outlined,
+                          ),
+                        ],
+                        if (_paused) ...[
+                          const SizedBox(height: 12),
+                          const _FocusBanner(
+                            key: Key('examPausedBanner'),
+                            message:
+                                'Ca thi đang tạm dừng theo lệnh giáo viên. '
+                                'Đồng hồ và âm thanh đã dừng.',
+                            icon: Icons.pause_circle_outline,
+                          ),
                         ],
                         const SizedBox(height: 16),
                         if (join == null)
@@ -587,7 +691,7 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
 
   Widget _buildExamCard(BuildContext context, ExamJoin join) {
     final theme = Theme.of(context);
-    final end = join.endsAt.toLocal();
+    final end = (_deadline ?? join.endsAt).toLocal();
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -624,6 +728,21 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
                 Chip(label: Text('${join.exam.groupSize} ký tự/nhóm')),
                 Chip(label: Text('${join.exam.frequencyHz.round()} Hz')),
                 Chip(label: Text('Kết thúc ${_hhmm(end)}')),
+                if (_commandConnected)
+                  const Chip(
+                    avatar: Icon(Icons.wifi_tethering, size: 16),
+                    label: Text('Lệnh trực tiếp'),
+                  ),
+                if (_paused)
+                  const Chip(
+                    avatar: Icon(Icons.pause, size: 16),
+                    label: Text('Tạm dừng'),
+                  ),
+                if (_finished)
+                  const Chip(
+                    avatar: Icon(Icons.flag_outlined, size: 16),
+                    label: Text('Đã kết thúc'),
+                  ),
               ],
             ),
             const SizedBox(height: 16),
@@ -631,7 +750,9 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
               width: double.infinity,
               child: FilledButton.tonalIcon(
                 key: const Key('examPlayButton'),
-                onPressed: _loadingAudio ? null : _loadAudio,
+                onPressed: _loadingAudio || _paused || _finished
+                    ? null
+                    : _loadAudio,
                 icon: _loadingAudio
                     ? const SizedBox(
                         width: 18,
@@ -651,7 +772,8 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
             const SizedBox(height: 8),
             Text(
               'Âm thanh được phát trực tiếp từ máy chủ. Không thoát app khi '
-              'đang nghe đề.',
+              'đang nghe đề. Các lệnh tạm dừng, gia hạn và thông báo của '
+              'giáo viên được nhận qua kênh riêng.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -810,9 +932,14 @@ class _ErrorBanner extends StatelessWidget {
 }
 
 class _FocusBanner extends StatelessWidget {
-  const _FocusBanner({required this.message});
+  const _FocusBanner({
+    super.key,
+    required this.message,
+    this.icon = Icons.visibility_off_outlined,
+  });
 
   final String message;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
@@ -826,7 +953,7 @@ class _FocusBanner extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(Icons.visibility_off_outlined, color: AppColors.warning),
+          Icon(icon, color: AppColors.warning),
           const SizedBox(width: 10),
           Expanded(
             child: Text(

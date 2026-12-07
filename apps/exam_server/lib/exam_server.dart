@@ -5,3 +5,4 @@
 library;
 
 export 'src/server.dart';
+export 'src/sqlite_store.dart';

@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:sangmorse_app/audio/audio_session_manager.dart';
 import 'package:sangmorse_app/audio/morse_player.dart';
 import 'package:sangmorse_app/exam/exam_client.dart';
+import 'package:sangmorse_app/exam/exam_command_channel.dart';
+import 'package:exam_protocol/exam_protocol.dart';
 
 /// In-memory [MorsePlayer] for tests that must not load native audio.
 final class FakeMorsePlayer implements MorsePlayer {
@@ -175,5 +177,39 @@ final class FakeExamEventReporter implements ExamEventReporter {
     final failure = error;
     if (failure != null) throw failure;
     events.add((type: type, detail: detail));
+  }
+}
+
+/// [ExamCommandChannel] double that lets tests push teacher commands.
+final class FakeExamCommandChannel implements ExamCommandChannel {
+  final StreamController<ExamCommand> _controller =
+      StreamController<ExamCommand>.broadcast();
+  final List<ExamCommand> received = [];
+
+  int connects = 0;
+  bool closed = false;
+  ExamJoin? lastJoin;
+  Object? connectError;
+
+  @override
+  Stream<ExamCommand> get commands => _controller.stream;
+
+  @override
+  Future<void> connect(ExamJoin join) async {
+    connects++;
+    lastJoin = join;
+    final failure = connectError;
+    if (failure != null) throw failure;
+  }
+
+  /// Pushes [command] to the screen, as if it arrived over the socket.
+  void emit(ExamCommand command) {
+    received.add(command);
+    _controller.add(command);
+  }
+
+  @override
+  Future<void> close() async {
+    closed = true;
   }
 }

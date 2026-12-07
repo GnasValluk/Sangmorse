@@ -60,6 +60,7 @@ Future<void> _pumpScreen(
   FakeExamGateway gateway, {
   FakeKioskMode? kiosk,
   FakeExamEventReporter? events,
+  FakeExamCommandChannel? commands,
   ValueChanged<bool>? onSessionChanged,
 }) async {
   tester.view.physicalSize = const Size(1280, 1600);
@@ -73,6 +74,7 @@ Future<void> _pumpScreen(
         gateway: gateway,
         kiosk: kiosk,
         events: events,
+        commands: commands,
         onSessionChanged: onSessionChanged,
       ),
     ),
@@ -228,5 +230,89 @@ void main() {
       events.events.map((event) => event.type),
       contains('exam.submitted'),
     );
+  });
+
+  testWidgets('applies pause, extension, announcement and finish commands', (
+    tester,
+  ) async {
+    final player = FakeMorsePlayer();
+    final gateway = FakeExamGateway()
+      ..joinResult = _join()
+      ..audio = _wav()
+      ..submissionResult = _submission();
+    final commands = FakeExamCommandChannel();
+    await _pumpScreen(tester, player, gateway, commands: commands);
+
+    await _joinExam(tester);
+    expect(commands.connects, 1);
+    expect(find.text('Lệnh trực tiếp'), findsOneWidget);
+
+    commands.emit(
+      ExamCommand(
+        id: 'cmd-pause',
+        type: ExamCommand.pause,
+        issuedAt: _startedAt,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('examPausedBanner')), findsOneWidget);
+    expect(find.text('Tạm dừng'), findsOneWidget);
+    expect(player.stopCount, greaterThan(0));
+    final playButton = tester.widget<FilledButton>(
+      find.byKey(const Key('examPlayButton')),
+    );
+    expect(playButton.onPressed, isNull);
+
+    commands.emit(
+      ExamCommand(
+        id: 'cmd-resume',
+        type: ExamCommand.resume,
+        issuedAt: _startedAt,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('examPausedBanner')), findsNothing);
+
+    final extendedEnd = _startedAt.add(const Duration(minutes: 20));
+    commands.emit(
+      ExamCommand(
+        id: 'cmd-extend',
+        type: ExamCommand.extend,
+        issuedAt: _startedAt,
+        minutes: 5,
+        endsAt: extendedEnd,
+      ),
+    );
+    await tester.pumpAndSettle();
+    final local = extendedEnd.toLocal();
+    final label =
+        'Kết thúc ${local.hour.toString().padLeft(2, '0')}:'
+        '${local.minute.toString().padLeft(2, '0')}';
+    expect(find.text(label), findsOneWidget);
+
+    commands.emit(
+      ExamCommand(
+        id: 'cmd-announce',
+        type: ExamCommand.announce,
+        issuedAt: _startedAt,
+        message: 'Còn 5 phút, kiểm tra bài làm.',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Còn 5 phút, kiểm tra bài làm.'), findsOneWidget);
+
+    commands.emit(
+      ExamCommand(
+        id: 'cmd-finish',
+        type: ExamCommand.finish,
+        issuedAt: _startedAt,
+        endsAt: _startedAt,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(gateway.submissions, 1);
+    expect(gateway.submittedInput, '');
+    expect(find.text('Đã kết thúc'), findsOneWidget);
+    expect(find.textContaining('100 điểm'), findsOneWidget);
   });
 }

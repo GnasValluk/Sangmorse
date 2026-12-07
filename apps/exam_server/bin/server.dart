@@ -7,10 +7,12 @@ import 'package:exam_server/exam_server.dart';
 Future<void> main(List<String> args) async {
   final port = _intArg(args, '--port') ?? 8080;
   final rosterPath = _stringArg(args, '--roster');
+  final dbPath = _stringArg(args, '--db');
   final roster = rosterPath == null
       ? const <RosterEntry>[]
       : parseCandidateCsv(File(rosterPath).readAsStringSync());
-  final server = ExamServer();
+  final store = dbPath == null ? null : SqliteExamStore.open(dbPath);
+  final server = ExamServer(store: store);
   await server.start(port: port);
 
   final summary = await server.createExam(
@@ -30,13 +32,17 @@ Future<void> main(List<String> args) async {
   stdout.writeln('  Join URI  : ${summary['joinUri']}');
   stdout.writeln('  Teacher   : ${summary['teacherToken']}');
   stdout.writeln('  Public key: ${server.publicKeyBase64}');
+  stdout.writeln(
+    '  Storage   : ${dbPath ?? 'in-memory'} '
+    '(restored ${store?.examCount ?? 0} exam(s) plus this one)',
+  );
   if (roster.isNotEmpty) {
     stdout.writeln('  Roster    : ${roster.length} thí sinh ($rosterPath)');
   }
   stdout.writeln('Press Ctrl+C to stop.');
 
   await ProcessSignal.sigint.watch().first;
-  await server.stop(force: true);
+  await server.dispose(force: true);
   exit(0);
 }
 

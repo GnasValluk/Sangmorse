@@ -183,5 +183,75 @@ void main() {
       final reparsed = ExamResult.fromJson(reordered);
       expect(reparsed.canonicalBytes, result.canonicalBytes);
     });
+
+    test('a persisted seed reproduces the same signing key', () async {
+      final seed = List<int>.generate(32, (index) => index);
+      final first = await ResultSigner.fromSeed(seed);
+      final second = await ResultSigner.fromSeed(seed);
+
+      expect(first.publicKeyBase64, second.publicKeyBase64);
+      final signature = await first.sign(result);
+      expect(
+        await ResultSigner.verify(
+          publicKeyBase64: second.publicKeyBase64,
+          result: result,
+          signatureBase64: signature,
+        ),
+        isTrue,
+      );
+      expect(() => ResultSigner.fromSeed(const [1, 2, 3]), throwsArgumentError);
+    });
+  });
+
+  group('exam commands', () {
+    test('round-trips every command type', () {
+      final issuedAt = DateTime.utc(2026, 12, 8, 9, 30);
+      for (final type in ExamCommand.types) {
+        final command = ExamCommand(
+          id: 'cmd-$type',
+          type: type,
+          issuedAt: issuedAt,
+          message: type == ExamCommand.announce ? 'Còn 5 phút' : '',
+          minutes: type == ExamCommand.extend ? 5 : 0,
+          endsAt: type == ExamCommand.extend
+              ? issuedAt.add(const Duration(minutes: 20))
+              : null,
+        );
+        final copy = ExamCommand.fromJson(command.toJson());
+        expect(copy.id, command.id);
+        expect(copy.type, type);
+        expect(copy.issuedAt, issuedAt);
+        expect(copy.message, command.message);
+        expect(copy.minutes, command.minutes);
+        expect(copy.endsAt, command.endsAt);
+      }
+    });
+
+    test('rejects malformed and unknown commands', () {
+      expect(
+        () => ExamCommand.fromJson({
+          'id': 'cmd',
+          'type': 'exam.rewind',
+          'issuedAt': '2026-12-08T09:30:00Z',
+        }),
+        throwsFormatException,
+      );
+      expect(
+        () => ExamCommand.fromJson({
+          'type': ExamCommand.pause,
+          'issuedAt': '2026-12-08T09:30:00Z',
+        }),
+        throwsFormatException,
+      );
+      expect(
+        () => ExamCommand.fromJson({
+          'id': 'cmd',
+          'type': ExamCommand.extend,
+          'issuedAt': '2026-12-08T09:30:00Z',
+          'minutes': 'five',
+        }),
+        throwsFormatException,
+      );
+    });
   });
 }

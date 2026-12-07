@@ -17,6 +17,10 @@ dependencies:
     path: ../../packages/morse_core
   shelf: ^1.4.2
   shelf_web_socket: ^3.0.0
+  # 3.6+ pulls hooks >=2.1 which needs meta 1.19, while Flutter pins meta
+  # 1.17 in this workspace. 3.5.x uses the hooks API we need.
+  sqlite3: 3.5.2
+  hooks: ">=1.0.0 <2.1.0"
   web_socket_channel: ^3.0.3
 
 dev_dependencies:

@@ -19,17 +19,17 @@ Nền tảng huấn luyện thu / phát tín hiệu Morse, viết lại từ ph�
 - `packages/morse_core`: bảng mã ITU, chuẩn hóa tiếng Việt, timing PARIS ±1 ms, Farnsworth, sinh bản điện theo seed, chấm điểm Damerau–Levenshtein + ma trận nhầm lẫn + **diff từng ký tự**, Koch, speed ramp, `encodePattern` cho prosign, lịch ôn **SM-2** cho flashcard. **76 test xanh.**
 - `packages/audio_engine`: tổng hợp sine 48 kHz, envelope raised-cosine 5 ms, âm thử liên tục cho hiệu chỉnh, xuất WAV 16-bit và đọc thời lượng WAV; đã render 3 file mẫu trong `artifacts/`. **16 test xanh.**
 - `packages/ui_kit`: design token navy/teal/amber, theme Material 3 sáng/tối, nút 56 px, bo góc 12–16 px. **2 test xanh.**
-- `packages/exam_protocol`: join code Crockford, seed bản điện theo thí sinh bằng HMAC-SHA256, `ExamSpec`, kết quả ký **Ed25519** với canonical bytes, **parse roster CSV** (quote/BOM/header Việt-Anh). **22 test xanh.**
-- `apps/exam_server`: server LAN `shelf` + WebSocket, đáp án chỉ nằm ở server, audio WAV stream, audit nối hash, endpoint tạo ca thi/join/submit/events/health/public-key; **roster CSV** (chỉ SBD trong danh sách được join), **xuất kết quả CSV** và **load test 50 thí sinh join/nộp concurrent**. Test 5 client join → heartbeat → submit → verify chữ ký + audit sự kiện chống gian lận. **9 test xanh.**
-- `apps/sangmorse_app`: Android + Windows, màn luyện thu (Farnsworth, tốc độ hiệu dụng đo được, chấm điểm), **tự kiểm tra 5–50 nhóm chữ/số** (hẹn giờ, tự nộp, diff từng ký tự, so sánh lần trước), bảng mã ITU tương tác, màn hiệu chỉnh (âm thử tự dừng, cảnh báo tai nghe, đo độ trễ bằng chạm), **tab Tiến độ** (chuỗi ngày, điểm trung bình, bản đồ ký tự, ký tự yếu, lịch sử, hồ sơ lưu cục bộ), **ôn tập SRS** và **lộ trình Koch**, cùng **màn thi LAN** (nhập/dán/quét QR link ca thi, tải & phát đề từ server, nộp bài, điểm ký Ed25519, watermark SBD, kiosk `FLAG_SECURE`, chặn back, audit mất focus); phát WAV tổng hợp qua SoLoud, giữ màn hình sáng và dừng đúng khi mất audio focus/rút tai nghe. **50 test xanh.**
+- `packages/exam_protocol`: join code Crockford, seed bản điện theo thí sinh bằng HMAC-SHA256, `ExamSpec`, kết quả ký **Ed25519** với canonical bytes, **parse roster CSV** (quote/BOM/header Việt-Anh), **lệnh ca thi** (tạm dừng/tiếp tục/gia hạn/thông báo/kết thúc) và khôi phục khóa ký từ seed. **25 test xanh.**
+- `apps/exam_server`: server LAN `shelf` + WebSocket, đáp án chỉ nằm ở server, audio WAV stream, audit nối hash, endpoint tạo ca thi/join/submit/events/**command**/health/public-key; **roster CSV** (chỉ SBD trong danh sách được join), **xuất kết quả CSV**, **lưu SQLite** (ca thi, thí sinh, kết quả, audit và khóa ký sống qua restart) và **load test 50 thí sinh join/nộp concurrent**. Test 5 client join → heartbeat → submit → verify chữ ký, audit chống gian lận, **broadcast lệnh + ack** và **khôi phục sau restart**. **11 test xanh.**
+- `apps/sangmorse_app`: Android + Windows, màn luyện thu (Farnsworth, tốc độ hiệu dụng đo được, chấm điểm), **tự kiểm tra 5–50 nhóm chữ/số** (hẹn giờ, tự nộp, diff từng ký tự, so sánh lần trước), bảng mã ITU tương tác, màn hiệu chỉnh (âm thử tự dừng, cảnh báo tai nghe, đo độ trễ bằng chạm), **tab Tiến độ** (chuỗi ngày, điểm trung bình, bản đồ ký tự, ký tự yếu, lịch sử, hồ sơ lưu cục bộ), **ôn tập SRS** và **lộ trình Koch**, cùng **màn thi LAN** (nhập/dán/quét QR link ca thi, tải & phát đề từ server, nộp bài, điểm ký Ed25519, watermark SBD, kiosk `FLAG_SECURE`, chặn back, audit mất focus, **nhận lệnh giáo viên qua WebSocket**: tạm dừng, gia hạn, thông báo, kết thúc và tự nộp); phát WAV tổng hợp qua SoLoud, giữ màn hình sáng và dừng đúng khi mất audio focus/rút tai nghe. **51 test xanh.**
 - Workspace Dart + melos, lint chặt, CI GitHub Actions.
 
 Chưa có:
 
 - Đo latency tuyệt đối/độ trôi audio trên thiết bị Android thật và laptop thật (màn hiệu chỉnh mới đo độ trễ cảm nhận, gồm cả phản xạ tay).
 - Kiểm chứng hành vi audio session trong cuộc gọi thật trên Android (đã có xử lý interruption nhưng chưa test thiết bị).
-- Kiểm thử quét QR ca thi bằng camera và kiosk `FLAG_SECURE` trên tablet Android thật (quyền camera, ánh sáng yếu, cuộc gọi/cử chỉ hệ thống); server hiện lưu in-memory.
-- Đồng bộ lệnh ca thi qua WebSocket và chuyển tiến độ từ JSON sang Drift/SQLite khi dữ liệu lớn.
+- Kiểm thử quét QR ca thi bằng camera và kiosk `FLAG_SECURE` trên tablet Android thật (quyền camera, ánh sáng yếu, cuộc gọi/cử chỉ hệ thống).
+- Chuyển tiến độ luyện tập từ JSON sang Drift/SQLite khi lịch sử lớn, kèm backup `.sgb`.
 
 > Ghi chú Windows: nếu Developer Mode đang tắt, `flutter pub get` không tạo được symlink plugin. Bật Developer Mode (`start ms-settings:developers`) hoặc tạo junction trong `apps/sangmorse_app/windows/flutter/ephemeral/.plugin_symlinks` như ghi trong `docs/PROGRESS.md`.
 
@@ -54,13 +54,13 @@ dart analyze
 dart test packages/morse_core
 dart test packages/audio_engine
 dart test packages/exam_protocol
-dart test apps/exam_server
+cd apps/exam_server; dart test   # chạy trong package để build native sqlite3
 cd packages/ui_kit; flutter test
 cd apps/sangmorse_app; flutter test
 cd apps/sangmorse_app; flutter build windows --debug
 cd apps/sangmorse_app; flutter build apk --debug
 cd packages/audio_engine; dart run tool/render_demo.dart   # render artifacts/*.wav
-cd apps/exam_server; dart run bin/server.dart --port 8080   # in join code + teacher token
+cd apps/exam_server; dart run bin/server.dart --port 8080 --db exam.sqlite3
 ```
 
 ## Bước tiếp theo
@@ -68,4 +68,4 @@ cd apps/exam_server; dart run bin/server.dart --port 8080   # in join code + tea
 1. Chạy app trên 1 Android tablet + 1 laptop Windows, đo latency tuyệt đối và độ trôi của SoLoud (E2-02); đối chiếu với số đo trên màn Hiệu chỉnh.
 2. Thử ngắt âm thanh thật: rút tai nghe và nhận cuộc gọi khi đang phát để xác nhận player dừng và phát lại được sau đó (E2-09).
 3. Kiểm thử quét QR ca thi bằng camera và kiosk `FLAG_SECURE` trên tablet Android thật (E5-03/E5-06).
-4. Đồng bộ lệnh ca thi qua WebSocket, lưu server bằng SQLite và chuyển tiến độ sang Drift khi cần (E5-02/E0-04).
+4. Chuyển tiến độ luyện tập sang Drift/SQLite, thêm backup `.sgb`, khi lịch sử lớn (E0-04); mở rộng dashboard giáo viên và màn tạo ca thi trong app (E5-02/E6-04).

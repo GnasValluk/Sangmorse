@@ -112,6 +112,19 @@ final class ResultSigner {
     return ResultSigner._(keyPair, base64Encode(publicKey.bytes));
   }
 
+  /// Rebuilds the signer from a previously stored 32-byte Ed25519 seed.
+  ///
+  /// The LAN server persists the seed so results signed before a restart still
+  /// verify against the key published after it.
+  static Future<ResultSigner> fromSeed(List<int> seed) async {
+    if (seed.length != 32) {
+      throw ArgumentError.value(seed.length, 'seed', 'must be 32 bytes');
+    }
+    final keyPair = await _algorithm.newKeyPairFromSeed(seed);
+    final publicKey = await keyPair.extractPublicKey();
+    return ResultSigner._(keyPair, base64Encode(publicKey.bytes));
+  }
+
   /// Signs the canonical bytes of [result].
   Future<String> sign(ExamResult result) async {
     final signature = await _algorithm.sign(

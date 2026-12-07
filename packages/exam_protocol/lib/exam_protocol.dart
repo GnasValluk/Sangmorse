@@ -3,6 +3,7 @@
 /// Pure Dart: safe to use in the Flutter client, the LAN server and CLI tools.
 library;
 
+export 'src/commands.dart';
 export 'src/ids.dart';
 export 'src/result.dart';
 export 'src/roster.dart';

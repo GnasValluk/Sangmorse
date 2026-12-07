@@ -375,6 +375,214 @@ void main() {
       expect(unauthorized.statusCode, 401);
     },
   );
+
+  test('teacher commands reach candidates and update exam state', () async {
+    final created = await _createExam(server);
+    final code = created['joinCode']! as String;
+    final teacher = created['teacherToken']! as String;
+
+    final joins = [
+      await _post(server, '/api/exams/$code/join', {'candidateNo': '01'}),
+      await _post(server, '/api/exams/$code/join', {'candidateNo': '02'}),
+    ];
+    final clients = <_WsClient>[];
+    try {
+      for (final join in joins) {
+        final client = _WsClient(
+          server.url.replace(
+            scheme: 'ws',
+            path: '/ws',
+            queryParameters: {'token': join['token']! as String},
+          ),
+        );
+        clients.add(client);
+        expect((await client.next())['type'], 'welcome');
+      }
+
+      final paused = await _post(server, '/api/exams/$code/command', {
+        'type': ExamCommand.pause,
+      }, token: teacher);
+      expect(paused['recipients'], 2);
+      expect(paused['paused'], isTrue);
+      for (final client in clients) {
+        final command = await client.next();
+        expect(command['type'], ExamCommand.pause);
+        expect(command['id'], isA<String>());
+        clients[clients.indexOf(client)].send({
+          'type': 'command.ack',
+          'commandId': command['id'],
+        });
+        final ack = await client.next();
+        expect(ack['type'], 'command.ack');
+      }
+
+      final extended = await _post(server, '/api/exams/$code/command', {
+        'type': ExamCommand.extend,
+        'minutes': 5,
+      }, token: teacher);
+      expect(extended['recipients'], 2);
+      for (final client in clients) {
+        final command = await client.next();
+        expect(command['type'], ExamCommand.extend);
+        expect(command['minutes'], 5);
+      }
+
+      final resumed = await _post(server, '/api/exams/$code/command', {
+        'type': ExamCommand.resume,
+      }, token: teacher);
+      expect(resumed['paused'], isFalse);
+      expect(resumed['endsAt'], isNotNull);
+      for (final client in clients) {
+        expect((await client.next())['type'], ExamCommand.resume);
+      }
+
+      final announced = await _post(server, '/api/exams/$code/command', {
+        'type': ExamCommand.announce,
+        'message': 'Còn 5 phút',
+        'candidateNo': '01',
+      }, token: teacher);
+      expect(announced['recipients'], 1);
+      expect(announced['message'], 'Còn 5 phút');
+      final announcement = await clients.first.next();
+      expect(announcement['type'], ExamCommand.announce);
+      expect(announcement['message'], 'Còn 5 phút');
+
+      final rejected = await _post(
+        server,
+        '/api/exams/$code/command',
+        {'type': 'exam.rewind'},
+        token: teacher,
+        expectStatus: 400,
+      );
+      expect(rejected['error'], 'unknown_command');
+
+      final unauthorized = await _post(
+        server,
+        '/api/exams/$code/command',
+        {'type': ExamCommand.pause},
+        token: 'not-teacher',
+        expectStatus: 401,
+      );
+      expect(unauthorized['error'], 'unauthorized');
+
+      final finished = await _post(server, '/api/exams/$code/command', {
+        'type': ExamCommand.finish,
+      }, token: teacher);
+      expect(finished['recipients'], 2);
+      expect(finished['finishedAt'], isNotNull);
+      for (final client in clients) {
+        expect((await client.next())['type'], ExamCommand.finish);
+      }
+
+      final status = await _get(server, '/api/exams/$code', token: teacher);
+      expect(status['paused'], isFalse);
+      expect(status['finishedAt'], isNotNull);
+      final audit = (status['audit']! as List<Object?>)
+          .cast<Map<String, Object?>>();
+      expect(
+        audit.where((entry) => entry['action'] == 'exam.command'),
+        hasLength(5),
+      );
+      expect(
+        audit.where((entry) => entry['action'] == 'exam.command_ack'),
+        hasLength(2),
+      );
+    } finally {
+      for (final client in clients) {
+        await client.close();
+      }
+    }
+  });
+
+  test('exams, signatures and audit chain survive a restart', () async {
+    final directory = Directory.systemTemp.createTempSync('sangmorse-exam-');
+    addTearDown(() => directory.deleteSync(recursive: true));
+    final databasePath = '${directory.path}/exam.sqlite3';
+
+    final firstStore = SqliteExamStore.open(databasePath);
+    final first = ExamServer(store: firstStore);
+    Map<String, Object?> created;
+    Map<String, Object?> join;
+    Map<String, Object?> submission;
+    try {
+      await first.start(address: InternetAddress.loopbackIPv4, port: 0);
+      created = await _createExam(first);
+      final code = created['joinCode']! as String;
+      join = await _post(first, '/api/exams/$code/join', {
+        'candidateNo': '01',
+        'name': 'Nguyễn An',
+      });
+      final token = join['token']! as String;
+      submission = await _post(first, '/api/exams/$code/submit', {
+        'input': first.serverSideAnswerFor(token)!,
+      }, token: token);
+      expect(submission['score'], 100);
+      final paused = await _post(first, '/api/exams/$code/command', {
+        'type': ExamCommand.pause,
+      }, token: created['teacherToken']! as String);
+      expect(paused['paused'], isTrue);
+    } finally {
+      await first.stop(force: true);
+      firstStore.close();
+    }
+
+    final secondStore = SqliteExamStore.open(databasePath);
+    addTearDown(secondStore.close);
+    final second = ExamServer(store: secondStore);
+    try {
+      await second.start(address: InternetAddress.loopbackIPv4, port: 0);
+      final code = created['joinCode']! as String;
+      final token = join['token']! as String;
+
+      expect(second.publicKeyBase64, isNotEmpty);
+      expect(
+        second.serverSideAnswerFor(token),
+        first.serverSideAnswerFor(token),
+      );
+
+      final status = await _get(
+        second,
+        '/api/exams/$code',
+        token: created['teacherToken']! as String,
+      );
+      expect(status['candidates'], hasLength(1));
+      expect(status['results'], hasLength(1));
+      expect(status['paused'], isTrue);
+      expect(status['audit'], hasLength(4));
+      final restored =
+          (status['results']! as List<Object?>).first! as Map<String, Object?>;
+      expect(restored['signature'], submission['signature']);
+
+      final parsed = ExamResult.fromJson(restored);
+      expect(
+        await ResultSigner.verify(
+          publicKeyBase64: restored['publicKey']! as String,
+          result: parsed,
+          signatureBase64: restored['signature']! as String,
+        ),
+        isTrue,
+      );
+      expect(restored['publicKey'], second.publicKeyBase64);
+
+      final resubmitted = await _post(second, '/api/exams/$code/submit', {
+        'input': '',
+      }, token: token);
+      expect(resubmitted['signature'], submission['signature']);
+
+      final rejoined = await _post(second, '/api/exams/$code/join', {
+        'candidateNo': '01',
+      });
+      expect(rejoined['token'], token);
+
+      final resumed = await _post(second, '/api/exams/$code/command', {
+        'type': ExamCommand.resume,
+      }, token: created['teacherToken']! as String);
+      expect(resumed['paused'], isFalse);
+      expect(resumed['endsAt'], isNotNull);
+    } finally {
+      await second.stop(force: true);
+    }
+  });
 }
 
 Future<Map<String, Object?>> _createExam(
