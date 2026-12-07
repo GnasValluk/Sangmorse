@@ -12,13 +12,15 @@ Nền tảng huấn luyện thu / phát tín hiệu Morse, viết lại từ ph�
 
 ## Trạng thái
 
-Đang ở **P0/P1** — đã chốt đủ quyết định D1–D10, khởi tạo monorepo, hoàn thành lõi Morse + tổng hợp audio và **walking skeleton Flutter** chạy trên Android + Windows.
+Đang ở **P0/P1**, đã có thêm spike **P4 (LAN exam server)** — đủ quyết định D1–D10, monorepo, lõi Morse + tổng hợp audio, **walking skeleton Flutter** chạy trên Android + Windows và server thi LAN tối thiểu.
 
 Đã có:
 
 - `packages/morse_core`: bảng mã ITU, chuẩn hóa tiếng Việt, timing PARIS ±1 ms, Farnsworth, sinh bản điện theo seed, chấm điểm Damerau–Levenshtein + ma trận nhầm lẫn, Koch, speed ramp, `encodePattern` cho prosign. **58 test xanh.**
 - `packages/audio_engine`: tổng hợp sine 48 kHz, envelope raised-cosine 5 ms, âm thử liên tục cho hiệu chỉnh, xuất WAV 16-bit; đã render 3 file mẫu trong `artifacts/`. **15 test xanh.**
 - `packages/ui_kit`: design token navy/teal/amber, theme Material 3 sáng/tối, nút 56 px, bo góc 12–16 px. **2 test xanh.**
+- `packages/exam_protocol`: join code Crockford, seed bản điện theo thí sinh bằng HMAC-SHA256, `ExamSpec`, kết quả ký **Ed25519** với canonical bytes. **11 test xanh.**
+- `apps/exam_server`: server LAN `shelf` + WebSocket, đáp án chỉ nằm ở server, audio WAV stream, audit nối hash, endpoint tạo ca thi/join/submit/health/public-key. Test 5 client join → heartbeat → submit → verify chữ ký. **5 test xanh.**
 - `apps/sangmorse_app`: Android + Windows, màn luyện thu (Farnsworth, tốc độ hiệu dụng đo được, chấm điểm), bảng mã ITU tương tác và màn hiệu chỉnh (âm thử tự dừng, cảnh báo tai nghe, đo độ trễ bằng chạm); phát WAV tổng hợp qua SoLoud. **8 widget test xanh.**
 - Workspace Dart + melos, lint chặt, CI GitHub Actions.
 
@@ -26,7 +28,7 @@ Chưa có:
 
 - Đo latency tuyệt đối/độ trôi audio trên thiết bị Android thật và laptop thật (màn hiệu chỉnh mới đo độ trễ cảm nhận, gồm cả phản xạ tay).
 - Audio session/focus và wakelock khi có cuộc gọi.
-- Exam server LAN và kiosk.
+- Client join ca thi LAN trong app (QR/nhập code), kiosk và `FLAG_SECURE`; server hiện lưu in-memory.
 - Lưu hồ sơ/tiến độ (DB) và SRS.
 
 > Ghi chú Windows: nếu Developer Mode đang tắt, `flutter pub get` không tạo được symlink plugin. Bật Developer Mode (`start ms-settings:developers`) hoặc tạo junction trong `apps/sangmorse_app/windows/flutter/ephemeral/.plugin_symlinks` như ghi trong `docs/PROGRESS.md`.
@@ -51,16 +53,19 @@ dart pub get                                   # workspace root
 dart analyze
 dart test packages/morse_core
 dart test packages/audio_engine
+dart test packages/exam_protocol
+dart test apps/exam_server
 cd packages/ui_kit; flutter test
 cd apps/sangmorse_app; flutter test
 cd apps/sangmorse_app; flutter build windows --debug
 cd apps/sangmorse_app; flutter build apk --debug
 cd packages/audio_engine; dart run tool/render_demo.dart   # render artifacts/*.wav
+cd apps/exam_server; dart run bin/server.dart --port 8080   # in join code + teacher token
 ```
 
 ## Bước tiếp theo
 
 1. Chạy app trên 1 Android tablet + 1 laptop Windows, đo latency tuyệt đối và độ trôi của SoLoud (E2-02); đối chiếu với số đo trên màn Hiệu chỉnh.
 2. Thêm audio session/focus + wakelock để không mất tiếng khi có cuộc gọi (E2-09).
-3. Spike exam server `shelf` + WebSocket với 5 client, QR join (E5-01).
+3. Client join ca thi LAN trong app: nhập/quét join code, tải audio, nộp bài qua WebSocket (E5-03), kèm kiosk/watermark.
 4. Bắt đầu lưu hồ sơ/tiến độ cục bộ (drift/SQLite) và SRS.

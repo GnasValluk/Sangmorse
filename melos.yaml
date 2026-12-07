@@ -2,8 +2,10 @@ name: sangmorse
 packages:
   - packages/morse_core
   - packages/audio_engine
+  - packages/exam_protocol
   - packages/ui_kit
   - apps/sangmorse_app
+  - apps/exam_server
 
 command:
   bootstrap:

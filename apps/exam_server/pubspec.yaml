@@ -1,0 +1,25 @@
+name: exam_server
+description: LAN exam server (shelf + WebSocket) for Sangmorse.
+version: 0.1.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  audio_engine:
+    path: ../../packages/audio_engine
+  crypto: ^3.0.8
+  exam_protocol:
+    path: ../../packages/exam_protocol
+  morse_core:
+    path: ../../packages/morse_core
+  shelf: ^1.4.2
+  shelf_web_socket: ^3.0.0
+  web_socket_channel: ^3.0.3
+
+dev_dependencies:
+  http: ^1.6.0
+  lints: ^6.0.0
+  test: ^1.26.0

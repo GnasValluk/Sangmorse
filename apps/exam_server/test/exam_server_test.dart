@@ -1,0 +1,272 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:exam_protocol/exam_protocol.dart';
+import 'package:exam_server/exam_server.dart';
+import 'package:http/http.dart' as http;
+import 'package:test/test.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
+
+void main() {
+  late ExamServer server;
+
+  setUp(() async {
+    server = ExamServer();
+    await server.start(address: InternetAddress.loopbackIPv4, port: 0);
+  });
+
+  tearDown(() async {
+    await server.stop(force: true);
+  });
+
+  test('health check', () async {
+    final response = await http.get(server.url.resolve('/api/health'));
+    expect(response.statusCode, 200);
+    final body = jsonDecode(response.body) as Map<String, Object?>;
+    expect(body['status'], 'ok');
+    expect(body['protocolVersion'], 1);
+  });
+
+  test('create, join and serve audio without leaking the answer', () async {
+    final created = await _createExam(server);
+    final code = created['joinCode']! as String;
+    final join = await _post(server, '/api/exams/$code/join', {
+      'candidateNo': '01',
+      'name': 'Nguyen An',
+    });
+
+    expect(join['token'], isA<String>());
+    expect(join['exam'], isA<Map<String, Object?>>());
+    expect((join['exam']! as Map<String, Object?>)['wpm'], 20.0);
+    expect(join.containsKey('message'), isFalse);
+    expect(join.containsKey('answer'), isFalse);
+
+    final answer = server.serverSideAnswerFor(join['token']! as String)!;
+    expect(answer.split(' '), hasLength(2));
+    expect(join.toString().contains(answer), isFalse);
+
+    final audio = await http.get(
+      server.url.resolve(join['audioUrl']! as String),
+    );
+    expect(audio.statusCode, 200);
+    expect(audio.headers['content-type'], 'audio/wav');
+    expect(String.fromCharCodes(audio.bodyBytes.sublist(0, 4)), 'RIFF');
+    expect(String.fromCharCodes(audio.bodyBytes.sublist(8, 12)), 'WAVE');
+    expect(audio.bodyBytes.length, greaterThan(44));
+  });
+
+  test('five candidates join, heartbeat and submit over WebSocket', () async {
+    final created = await _createExam(server);
+    final code = created['joinCode']! as String;
+    const candidateCount = 5;
+
+    final joins = <Map<String, Object?>>[];
+    for (var i = 1; i <= candidateCount; i++) {
+      joins.add(
+        await _post(server, '/api/exams/$code/join', {
+          'candidateNo': i.toString().padLeft(2, '0'),
+          'name': 'Học viên $i',
+        }),
+      );
+    }
+    expect(joins, hasLength(candidateCount));
+
+    final clients = <_WsClient>[];
+    try {
+      for (final join in joins) {
+        final client = _WsClient(
+          server.url.replace(
+            scheme: 'ws',
+            path: '/ws',
+            queryParameters: {'token': join['token']! as String},
+          ),
+        );
+        clients.add(client);
+        final welcome = await client.next();
+        expect(welcome['type'], 'welcome');
+        expect(welcome['candidateNo'], join['candidateNo']);
+        expect(welcome.containsKey('message'), isFalse);
+
+        client.send({'type': 'heartbeat'});
+        final pong = await client.next();
+        expect(pong['type'], 'heartbeat');
+      }
+
+      await Future.wait([
+        for (var i = 0; i < candidateCount; i++)
+          () async {
+            final token = joins[i]['token']! as String;
+            final answer = server.serverSideAnswerFor(token)!;
+            clients[i].send({'type': 'submit', 'input': answer});
+            final result = await clients[i].next();
+            expect(result['type'], 'result');
+            expect(result['score'], 100);
+
+            final parsed = ExamResult.fromJson(result);
+            expect(
+              await ResultSigner.verify(
+                publicKeyBase64: result['publicKey']! as String,
+                result: parsed,
+                signatureBase64: result['signature']! as String,
+              ),
+              isTrue,
+            );
+          }(),
+      ]);
+    } finally {
+      for (final client in clients) {
+        await client.close();
+      }
+    }
+  });
+
+  test('submissions are idempotent and teacher can export results', () async {
+    final created = await _createExam(server);
+    final code = created['joinCode']! as String;
+    final join = await _post(server, '/api/exams/$code/join', {
+      'candidateNo': '07',
+      'name': 'Trần Bình',
+    });
+    final token = join['token']! as String;
+    final answer = server.serverSideAnswerFor(token)!;
+
+    final first = await _post(server, '/api/exams/$code/submit', {
+      'input': answer,
+    }, token: token);
+    final second = await _post(server, '/api/exams/$code/submit', {
+      'input': answer,
+    }, token: token);
+    expect(second['signature'], first['signature']);
+    expect(first['score'], 100);
+
+    final status = await _get(
+      server,
+      '/api/exams/$code',
+      token: created['teacherToken']! as String,
+    );
+    expect(status['candidates'], hasLength(1));
+    expect(status['results'], hasLength(1));
+    final audit = status['audit']! as List<Object?>;
+    expect(audit, hasLength(3));
+    final firstEntry = audit.first! as Map<String, Object?>;
+    expect(firstEntry['prevHash'], 'genesis');
+    expect(firstEntry['action'], 'exam.create');
+  });
+
+  test(
+    'rejects unknown exam codes, audio tokens and teacher requests',
+    () async {
+      final missing = await http.get(server.url.resolve('/api/audio/nope.wav'));
+      expect(missing.statusCode, 404);
+
+      final unknown = await _post(server, '/api/exams/NOPE00/join', {
+        'candidateNo': '01',
+      }, expectStatus: 404);
+      expect(unknown['error'], 'exam_not_found');
+
+      final created = await _createExam(server);
+      final unauthorized = await http.get(
+        server.url.resolve('/api/exams/${created['joinCode']}'),
+      );
+      expect(unauthorized.statusCode, 401);
+    },
+  );
+}
+
+Future<Map<String, Object?>> _createExam(ExamServer server) async {
+  const spec = ExamSpec(
+    title: 'Thi thử 5 máy',
+    groups: 2,
+    groupSize: 4,
+    wpm: 20,
+    durationMinutes: 15,
+  );
+  final response = await http.post(
+    server.url.resolve('/api/exams'),
+    headers: {'content-type': 'application/json'},
+    body: jsonEncode({'spec': spec.toJson()}),
+  );
+  expect(response.statusCode, 201);
+  return jsonDecode(response.body) as Map<String, Object?>;
+}
+
+Future<Map<String, Object?>> _post(
+  ExamServer server,
+  String path,
+  Map<String, Object?> body, {
+  String? token,
+  int expectStatus = 200,
+}) async {
+  final response = await http.post(
+    server.url.resolve(path),
+    headers: {
+      'content-type': 'application/json',
+      if (token != null) 'authorization': 'Bearer $token',
+    },
+    body: jsonEncode(body),
+  );
+  expect(response.statusCode, expectStatus, reason: response.body);
+  return jsonDecode(response.body) as Map<String, Object?>;
+}
+
+Future<Map<String, Object?>> _get(
+  ExamServer server,
+  String path, {
+  required String token,
+}) async {
+  final response = await http.get(
+    server.url.resolve(path),
+    headers: {'authorization': 'Bearer $token'},
+  );
+  expect(response.statusCode, 200, reason: response.body);
+  return jsonDecode(response.body) as Map<String, Object?>;
+}
+
+final class _WsClient {
+  _WsClient(Uri uri) : _channel = WebSocketChannel.connect(uri) {
+    _channel.stream.listen(_onMessage, onError: _onError, onDone: _onDone);
+  }
+
+  final WebSocketChannel _channel;
+  final List<Map<String, Object?>> _pending = [];
+  final List<Completer<Map<String, Object?>>> _waiters = [];
+
+  void _onMessage(Object? raw) {
+    final message = jsonDecode('$raw') as Map<String, Object?>;
+    if (_waiters.isNotEmpty) {
+      _waiters.removeAt(0).complete(message);
+    } else {
+      _pending.add(message);
+    }
+  }
+
+  void _onError(Object error) {
+    for (final waiter in _waiters) {
+      if (!waiter.isCompleted) waiter.completeError(error);
+    }
+    _waiters.clear();
+  }
+
+  void _onDone() {
+    for (final waiter in _waiters) {
+      if (!waiter.isCompleted) {
+        waiter.completeError(StateError('socket closed'));
+      }
+    }
+    _waiters.clear();
+  }
+
+  Future<Map<String, Object?>> next() {
+    if (_pending.isNotEmpty) return Future.value(_pending.removeAt(0));
+    final completer = Completer<Map<String, Object?>>();
+    _waiters.add(completer);
+    return completer.future.timeout(const Duration(seconds: 10));
+  }
+
+  void send(Map<String, Object?> message) {
+    _channel.sink.add(jsonEncode(message));
+  }
+
+  Future<void> close() => _channel.sink.close();
+}
