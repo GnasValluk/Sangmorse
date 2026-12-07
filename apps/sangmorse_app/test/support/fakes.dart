@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:sangmorse_app/audio/audio_session_manager.dart';
 import 'package:sangmorse_app/audio/morse_player.dart';
+import 'package:sangmorse_app/exam/exam_client.dart';
 
 /// In-memory [MorsePlayer] for tests that must not load native audio.
 final class FakeMorsePlayer implements MorsePlayer {
@@ -9,6 +11,7 @@ final class FakeMorsePlayer implements MorsePlayer {
   final List<({String label, String pattern})> patterns = [];
   final List<({double frequencyHz, double amplitude, Duration duration})>
   tones = [];
+  final List<Uint8List> wavs = [];
   int stopCount = 0;
   bool get stopped => stopCount > 0;
   bool disposed = false;
@@ -46,6 +49,11 @@ final class FakeMorsePlayer implements MorsePlayer {
       amplitude: amplitude,
       duration: duration,
     ));
+  }
+
+  @override
+  Future<void> playWav({required Uint8List wav}) async {
+    wavs.add(wav);
   }
 
   @override
@@ -91,5 +99,64 @@ final class FakeAudioSessionManager implements AudioSessionManager {
   Future<void> dispose() async {
     disposed = true;
     await _interruptions.close();
+  }
+}
+
+/// [ExamGateway] double for widget tests; no sockets are opened.
+final class FakeExamGateway implements ExamGateway {
+  ExamJoin? joinResult;
+  Uint8List audio = Uint8List(0);
+  ExamSubmission? submissionResult;
+  Object? joinError;
+  Object? submitError;
+
+  int joins = 0;
+  int fetches = 0;
+  int submissions = 0;
+  String? submittedInput;
+  ExamJoin? submittedJoin;
+
+  @override
+  Future<ExamJoin> join({
+    required Uri baseUri,
+    required String joinCode,
+    required String candidateNo,
+    String name = '',
+  }) async {
+    joins++;
+    final error = joinError;
+    if (error != null) throw error;
+    final result = joinResult!;
+    return ExamJoin(
+      joinCode: joinCode,
+      baseUri: baseUri,
+      candidateId: result.candidateId,
+      candidateNo: candidateNo,
+      candidateName: name.isEmpty ? result.candidateName : name,
+      token: result.token,
+      exam: result.exam,
+      audioUrl: result.audioUrl,
+      startedAt: result.startedAt,
+      endsAt: result.endsAt,
+    );
+  }
+
+  @override
+  Future<Uint8List> fetchAudio(ExamJoin join) async {
+    fetches++;
+    return audio;
+  }
+
+  @override
+  Future<ExamSubmission> submit({
+    required ExamJoin join,
+    required String input,
+  }) async {
+    submissions++;
+    submittedInput = input;
+    submittedJoin = join;
+    final error = submitError;
+    if (error != null) throw error;
+    return submissionResult!;
   }
 }

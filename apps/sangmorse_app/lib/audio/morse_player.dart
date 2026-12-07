@@ -37,6 +37,12 @@ abstract interface class MorsePlayer {
     required Duration duration,
   });
 
+  /// Plays an already encoded 16-bit PCM WAV file.
+  ///
+  /// Used for exam audio streamed from the LAN server, which the client may
+  /// not be able to synthesize because it does not hold the answer.
+  Future<void> playWav({required Uint8List wav});
+
   /// Stops any current playback.
   Future<void> stop();
 
@@ -96,6 +102,9 @@ final class SoLoudMorsePlayer implements MorsePlayer {
     );
   }
 
+  @override
+  Future<void> playWav({required Uint8List wav}) => _playWavBytes(wav);
+
   Future<void> _playSchedule(
     ScheduleResult schedule, {
     required double frequencyHz,
@@ -110,13 +119,14 @@ final class SoLoudMorsePlayer implements MorsePlayer {
   }
 
   Future<void> _playAudio(SynthesizedAudio audio) async {
+    await _playWavBytes(
+      encodeWav16(audio.samples, sampleRate: audio.sampleRate),
+    );
+  }
+
+  Future<void> _playWavBytes(Uint8List wav) async {
     await _ensureInitialized();
     await stop();
-
-    final Uint8List wav = encodeWav16(
-      audio.samples,
-      sampleRate: audio.sampleRate,
-    );
 
     final name = 'sangmorse_${DateTime.now().microsecondsSinceEpoch}.wav';
     final source = await SoLoud.instance.loadMem(name, wav, autoDispose: true);

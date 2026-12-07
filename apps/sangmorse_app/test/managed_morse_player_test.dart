@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:typed_data';
 
+import 'package:audio_engine/audio_engine.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sangmorse_app/audio/audio_session_manager.dart';
@@ -122,6 +124,25 @@ void main() {
       expect(inner.patterns.single.label, 'S');
 
       async.elapse(const Duration(milliseconds: 450));
+      expect(session.deactivations, 0);
+      async.elapse(const Duration(milliseconds: 100));
+      expect(session.deactivations, 1);
+    });
+  });
+
+  test('playWav holds focus for the duration in the WAV header', () {
+    fakeAsync((async) {
+      final inner = FakeMorsePlayer();
+      final session = FakeAudioSessionManager();
+      final player = ManagedMorsePlayer(inner: inner, session: session);
+
+      // 0.5 s of silence at 48 kHz.
+      final wav = encodeWav16(Float32List(24000), sampleRate: 48000);
+      unawaited(player.playWav(wav: wav));
+      async.flushMicrotasks();
+      expect(inner.wavs, hasLength(1));
+
+      async.elapse(const Duration(milliseconds: 650));
       expect(session.deactivations, 0);
       async.elapse(const Duration(milliseconds: 100));
       expect(session.deactivations, 1);

@@ -14,7 +14,10 @@ dependencies:
     path: ../../packages/audio_engine
   audio_session: ^0.2.4
   cupertino_icons: ^1.0.8
+  exam_protocol:
+    path: ../../packages/exam_protocol
   flutter_soloud: any
+  http: ^1.6.0
   morse_core:
     path: ../../packages/morse_core
   ui_kit:
@@ -22,6 +25,8 @@ dependencies:
   wakelock_plus: ^1.7.0
 
 dev_dependencies:
+  exam_server:
+    path: ../exam_server
   fake_async: ^1.3.3
   flutter_test:
     sdk: flutter

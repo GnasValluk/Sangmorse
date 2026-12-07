@@ -6,6 +6,7 @@ import '../audio/audio_session_manager.dart';
 import '../audio/managed_morse_player.dart';
 import '../audio/morse_player.dart';
 import 'calibration_screen.dart';
+import 'exam_screen.dart';
 import 'home_screen.dart';
 import 'morse_table_screen.dart';
 
@@ -46,6 +47,7 @@ class _RootShellState extends State<RootShell> {
       HomeScreen(player: _player),
       MorseTableScreen(player: _player),
       CalibrationScreen(player: _player),
+      ExamScreen(player: _player),
     ];
     final wide = MediaQuery.sizeOf(context).width >= 900;
 
@@ -77,6 +79,11 @@ class _RootShellState extends State<RootShell> {
                   selectedIcon: Icon(Icons.tune, color: Colors.black),
                   label: Text('Hiệu chỉnh'),
                 ),
+                NavigationRailDestination(
+                  icon: Icon(Icons.lan),
+                  selectedIcon: Icon(Icons.lan, color: Colors.black),
+                  label: Text('Thi LAN'),
+                ),
               ],
             ),
             const VerticalDivider(width: 1),
@@ -100,6 +107,7 @@ class _RootShellState extends State<RootShell> {
           ),
           NavigationDestination(icon: Icon(Icons.grid_view), label: 'Bảng mã'),
           NavigationDestination(icon: Icon(Icons.tune), label: 'Hiệu chỉnh'),
+          NavigationDestination(icon: Icon(Icons.lan), label: 'Thi LAN'),
         ],
       ),
     );

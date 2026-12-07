@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:typed_data';
 
+import 'package:audio_engine/audio_engine.dart';
 import 'package:morse_core/morse_core.dart';
 
 import 'audio_session_manager.dart';
@@ -98,6 +100,11 @@ final class ManagedMorsePlayer implements MorsePlayer {
         duration: duration,
       ),
     );
+  }
+
+  @override
+  Future<void> playWav({required Uint8List wav}) {
+    return _run(wavDuration(wav), () => _inner.playWav(wav: wav));
   }
 
   Future<void> _run(Duration duration, Future<void> Function() action) async {

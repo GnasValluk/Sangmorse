@@ -112,3 +112,43 @@ Float32List decodeWav16(Uint8List wav) {
   }
   return samples;
 }
+
+/// Playback duration of a PCM WAV file, computed from its `data` chunk.
+///
+/// Used to hold audio focus and a wakelock for exactly as long as a remote
+/// exam audio file will play. Throws [FormatException] for malformed files.
+Duration wavDuration(Uint8List wav) {
+  if (wav.length < 12) {
+    throw const FormatException('File too short for RIFF/WAVE');
+  }
+  final bytes = ByteData.sublistView(wav);
+  if (String.fromCharCodes(wav.sublist(0, 4)) != 'RIFF' ||
+      String.fromCharCodes(wav.sublist(8, 12)) != 'WAVE') {
+    throw const FormatException('Not a RIFF/WAVE file');
+  }
+
+  var offset = 12;
+  int? byteRate;
+  int? dataSize;
+
+  while (offset + 8 <= wav.length) {
+    final id = String.fromCharCodes(wav.sublist(offset, offset + 4));
+    final size = bytes.getUint32(offset + 4, Endian.little);
+    offset += 8;
+    if (id == 'fmt ') {
+      byteRate = bytes.getUint32(offset + 8, Endian.little);
+    } else if (id == 'data') {
+      dataSize = size;
+      break;
+    }
+    offset += size + (size.isOdd ? 1 : 0);
+  }
+
+  if (byteRate == null || byteRate <= 0 || dataSize == null) {
+    throw const FormatException('Missing fmt/data chunk');
+  }
+  return Duration(
+    microseconds: (dataSize * Duration.microsecondsPerSecond / byteRate)
+        .round(),
+  );
+}

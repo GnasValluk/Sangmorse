@@ -1,0 +1,609 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../audio/morse_player.dart';
+import '../exam/exam_client.dart';
+
+/// LAN exam client: join with a code, listen to streamed audio and submit.
+///
+/// The server holds the answer text; the app only receives rendered audio and
+/// a signed score, so the message can never be read from the device.
+class ExamScreen extends StatefulWidget {
+  /// Creates the exam screen.
+  const ExamScreen({super.key, required this.player, this.gateway});
+
+  /// Shared audio player.
+  final MorsePlayer player;
+
+  /// Optional gateway override for tests.
+  final ExamGateway? gateway;
+
+  @override
+  State<ExamScreen> createState() => _ExamScreenState();
+}
+
+class _ExamScreenState extends State<ExamScreen> {
+  late final ExamGateway _gateway = widget.gateway ?? ExamClient();
+
+  final TextEditingController _hostController = TextEditingController(
+    text: '192.168.1.10',
+  );
+  final TextEditingController _portController = TextEditingController(
+    text: '8080',
+  );
+  final TextEditingController _codeController = TextEditingController();
+  final TextEditingController _candidateNoController = TextEditingController();
+  final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _answerController = TextEditingController();
+
+  ExamJoin? _join;
+  Uint8List? _audio;
+  ExamSubmission? _submission;
+  bool _joining = false;
+  bool _loadingAudio = false;
+  bool _submitting = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    for (final controller in [
+      _hostController,
+      _portController,
+      _codeController,
+      _candidateNoController,
+      _nameController,
+      _answerController,
+    ]) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  Uri? _baseUri() {
+    final host = _hostController.text.trim();
+    final port = int.tryParse(_portController.text.trim());
+    if (host.isEmpty || port == null || port <= 0 || port > 65535) {
+      return null;
+    }
+    return Uri(scheme: 'http', host: host, port: port);
+  }
+
+  Future<void> _joinExam() async {
+    final baseUri = _baseUri();
+    final code = _codeController.text.trim();
+    final candidateNo = _candidateNoController.text.trim();
+    if (baseUri == null) {
+      setState(() => _error = 'Nhập địa chỉ máy chủ và cổng hợp lệ.');
+      return;
+    }
+    if (code.isEmpty || candidateNo.isEmpty) {
+      setState(() => _error = 'Cần nhập mã ca thi và số báo danh.');
+      return;
+    }
+
+    setState(() {
+      _joining = true;
+      _error = null;
+    });
+    try {
+      final join = await _gateway.join(
+        baseUri: baseUri,
+        joinCode: code,
+        candidateNo: candidateNo,
+        name: _nameController.text.trim(),
+      );
+      if (!mounted) return;
+      setState(() {
+        _join = join;
+        _joining = false;
+        _submission = null;
+        _audio = null;
+      });
+      await _loadAudio();
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _joining = false;
+        _error = 'Không vào được ca thi: $error';
+      });
+    }
+  }
+
+  Future<void> _loadAudio() async {
+    final join = _join;
+    if (join == null) return;
+    setState(() {
+      _loadingAudio = true;
+      _error = null;
+    });
+    try {
+      final wav = _audio ?? await _gateway.fetchAudio(join);
+      if (!mounted) return;
+      _audio = wav;
+      await widget.player.playWav(wav: wav);
+      if (!mounted) return;
+      setState(() => _loadingAudio = false);
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loadingAudio = false;
+        _error = 'Không phát được đề: $error';
+      });
+    }
+  }
+
+  Future<void> _submit() async {
+    final join = _join;
+    if (join == null) return;
+    if (_answerController.text.trim().isEmpty) {
+      setState(() => _error = 'Nhập bài làm trước khi nộp.');
+      return;
+    }
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+    try {
+      final submission = await _gateway.submit(
+        join: join,
+        input: _answerController.text,
+      );
+      if (!mounted) return;
+      setState(() {
+        _submission = submission;
+        _submitting = false;
+      });
+      await widget.player.stop();
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _submitting = false;
+        _error = 'Không nộp được bài: $error';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final join = _join;
+    return PopScope(
+      canPop: join == null,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop || join == null) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Ca thi đang diễn ra — nộp bài trước khi rời màn.'),
+          ),
+        );
+      },
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Thi trên LAN')),
+        body: SafeArea(
+          child: Stack(
+            children: [
+              SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 900),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          join == null
+                              ? 'Vào ca thi do giáo viên mở.'
+                              : 'Đang trong ca thi — nghe đề rồi nhập bài.',
+                          style: Theme.of(context).textTheme.headlineSmall
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Đáp án chỉ nằm ở máy chủ. App nhận file âm thanh và '
+                          'gửi bài làm để chấm, ký kết quả.',
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
+                              ),
+                        ),
+                        if (_error != null) ...[
+                          const SizedBox(height: 16),
+                          _ErrorBanner(message: _error!),
+                        ],
+                        const SizedBox(height: 16),
+                        if (join == null)
+                          _buildJoinCard(context)
+                        else ...[
+                          _buildExamCard(context, join),
+                          const SizedBox(height: 16),
+                          _buildAnswerCard(context, join),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              if (join != null)
+                Positioned(
+                  top: 0,
+                  right: 0,
+                  child: IgnorePointer(
+                    child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.primary.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          'SBD ${join.candidateNo}',
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: Theme.of(context).colorScheme.primary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildJoinCard(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.lan, color: Theme.of(context).colorScheme.primary),
+                const SizedBox(width: 8),
+                Text(
+                  'Thông tin vào thi',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final wide = constraints.maxWidth >= 560;
+                final host = TextField(
+                  key: const Key('examHost'),
+                  controller: _hostController,
+                  enabled: !_joining,
+                  decoration: const InputDecoration(
+                    labelText: 'Máy chủ',
+                    hintText: '192.168.1.10',
+                    prefixIcon: Icon(Icons.dns_outlined),
+                  ),
+                );
+                final port = TextField(
+                  key: const Key('examPort'),
+                  controller: _portController,
+                  enabled: !_joining,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: const InputDecoration(
+                    labelText: 'Cổng',
+                    prefixIcon: Icon(Icons.settings_ethernet),
+                  ),
+                );
+                if (!wide) {
+                  return Column(
+                    children: [host, const SizedBox(height: 12), port],
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(flex: 3, child: host),
+                    const SizedBox(width: 12),
+                    Expanded(flex: 1, child: port),
+                  ],
+                );
+              },
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('examCode'),
+              controller: _codeController,
+              enabled: !_joining,
+              textCapitalization: TextCapitalization.characters,
+              decoration: const InputDecoration(
+                labelText: 'Mã ca thi',
+                hintText: '6 ký tự do giáo viên cung cấp',
+                prefixIcon: Icon(Icons.qr_code_2),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: TextField(
+                    key: const Key('examCandidateNo'),
+                    controller: _candidateNoController,
+                    enabled: !_joining,
+                    decoration: const InputDecoration(
+                      labelText: 'Số báo danh',
+                      prefixIcon: Icon(Icons.badge_outlined),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: 2,
+                  child: TextField(
+                    key: const Key('examName'),
+                    controller: _nameController,
+                    enabled: !_joining,
+                    decoration: const InputDecoration(
+                      labelText: 'Họ tên (không bắt buộc)',
+                      prefixIcon: Icon(Icons.person_outline),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                key: const Key('examJoinButton'),
+                onPressed: _joining ? null : _joinExam,
+                icon: _joining
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.login),
+                label: Text(_joining ? 'Đang vào ca thi…' : 'Vào ca thi'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildExamCard(BuildContext context, ExamJoin join) {
+    final theme = Theme.of(context);
+    final end = join.endsAt.toLocal();
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.assignment_outlined,
+                  color: theme.colorScheme.primary,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    join.exam.title,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                Chip(
+                  avatar: const Icon(Icons.bolt, size: 18),
+                  label: Text('${join.exam.wpm.round()} WPM'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                Chip(label: Text('${join.exam.groups} nhóm')),
+                Chip(label: Text('${join.exam.groupSize} ký tự/nhóm')),
+                Chip(label: Text('${join.exam.frequencyHz.round()} Hz')),
+                Chip(label: Text('Kết thúc ${_hhmm(end)}')),
+              ],
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.tonalIcon(
+                key: const Key('examPlayButton'),
+                onPressed: _loadingAudio ? null : _loadAudio,
+                icon: _loadingAudio
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.headphones),
+                label: Text(
+                  _loadingAudio
+                      ? 'Đang tải đề…'
+                      : _audio == null
+                      ? 'Tải và phát đề'
+                      : 'Phát lại đề',
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Âm thanh được phát trực tiếp từ máy chủ. Không thoát app khi '
+              'đang nghe đề.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAnswerCard(BuildContext context, ExamJoin join) {
+    final theme = Theme.of(context);
+    final submission = _submission;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Bài làm',
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              key: const Key('examAnswer'),
+              controller: _answerController,
+              enabled: submission == null && !_submitting,
+              minLines: 3,
+              maxLines: 6,
+              textCapitalization: TextCapitalization.characters,
+              decoration: const InputDecoration(
+                labelText: 'Nhập nội dung nghe được',
+                hintText: 'Ví dụ: PARIS PARIS',
+                alignLabelWithHint: true,
+              ),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                key: const Key('examSubmitButton'),
+                onPressed: submission != null || _submitting ? null : _submit,
+                icon: _submitting
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.upload_file),
+                label: Text(_submitting ? 'Đang nộp…' : 'Nộp bài'),
+              ),
+            ),
+            if (submission != null) ...[
+              const SizedBox(height: 16),
+              _ResultCard(submission: submission, join: join),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  static String _hhmm(DateTime time) {
+    final local = time.toLocal();
+    final hour = local.hour.toString().padLeft(2, '0');
+    final minute = local.minute.toString().padLeft(2, '0');
+    return '$hour:$minute';
+  }
+}
+
+class _ResultCard extends StatelessWidget {
+  const _ResultCard({required this.submission, required this.join});
+
+  final ExamSubmission submission;
+  final ExamJoin join;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final result = submission.result;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.verified, color: theme.colorScheme.primary),
+              const SizedBox(width: 8),
+              Text(
+                'Đã nộp — ${result.score} điểm',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const Spacer(),
+              Chip(label: Text('SBD ${join.candidateNo}')),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Đúng ${result.correctCharacters} · Sai ${result.substitutions} · '
+            'Thiếu ${result.missing} · Thừa ${result.extra}',
+            style: theme.textTheme.bodyMedium,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Kết quả đã được ký Ed25519 bởi máy chủ.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ErrorBanner extends StatelessWidget {
+  const _ErrorBanner({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.errorContainer,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.error_outline, color: theme.colorScheme.onErrorContainer),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(color: theme.colorScheme.onErrorContainer),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

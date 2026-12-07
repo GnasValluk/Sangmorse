@@ -172,5 +172,20 @@ void main() {
         throwsFormatException,
       );
     });
+
+    test('wavDuration matches the number of encoded samples', () {
+      expect(
+        wavDuration(encodeWav16(Float32List(48000), sampleRate: 48000)),
+        const Duration(seconds: 1),
+      );
+      expect(
+        wavDuration(encodeWav16(Float32List(12000), sampleRate: 48000)),
+        const Duration(milliseconds: 250),
+      );
+      expect(
+        () => wavDuration(Uint8List.fromList([1, 2, 3])),
+        throwsFormatException,
+      );
+    });
   });
 }

@@ -148,4 +148,14 @@ void main() {
     expect(player.tones.single.duration, const Duration(milliseconds: 80));
     expect(find.text('Bấm ngay khi nghe thấy'), findsOneWidget);
   });
+
+  testWidgets('opens the LAN exam tab', (tester) async {
+    await _pumpApp(tester, FakeMorsePlayer());
+
+    await tester.tap(find.text('Thi LAN'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Vào ca thi do giáo viên mở.'), findsOneWidget);
+    expect(find.byKey(const Key('examJoinButton')), findsOneWidget);
+  });
 }
