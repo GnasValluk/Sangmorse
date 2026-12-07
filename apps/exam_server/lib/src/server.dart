@@ -215,6 +215,9 @@ final class ExamServer {
         if (request.method == 'POST' && segments[3] == 'submit') {
           return await _submitHttp(request, exam);
         }
+        if (request.method == 'POST' && segments[3] == 'events') {
+          return await _clientEvent(request, exam);
+        }
       }
 
       if (request.method == 'GET' &&
@@ -315,6 +318,42 @@ final class ExamServer {
     final body = await _readJson(request);
     final payload = await _submit(candidate, (body['input'] ?? '').toString());
     return _json(200, payload);
+  }
+
+  /// Records a client-side anti-cheat event (focus loss, kiosk exit, …).
+  ///
+  /// Events are append-only and hashed into the same audit chain as joins and
+  /// submissions. The body is limited to a type, a timestamp and a small map so
+  /// a malicious client cannot flood the log with arbitrary blobs.
+  Future<Response> _clientEvent(Request request, _Exam exam) async {
+    final candidate = _candidateFromRequest(request, exam);
+    if (candidate == null) {
+      return _json(401, {'error': 'unauthorized'});
+    }
+    final body = await _readJson(request);
+    final type = (body['type'] ?? '').toString().trim();
+    if (type.isEmpty || type.length > 64) {
+      return _json(400, {'error': 'event_type_required'});
+    }
+    final rawDetail = body['detail'];
+    final detail = rawDetail is Map<String, Object?>
+        ? {
+            for (final entry in rawDetail.entries.take(12))
+              _clip(entry.key, 32): _clip(entry.value, 160),
+          }
+        : <String, Object?>{};
+
+    _audit(
+      exam,
+      actor: 'candidate:${candidate.no}',
+      action: 'client.$type',
+      target: candidate.id,
+      meta: {
+        'at': (body['at'] ?? _clock().toUtc().toIso8601String()).toString(),
+        ...detail,
+      },
+    );
+    return _json(202, {'ok': true});
   }
 
   _Candidate? _candidateFromRequest(Request request, _Exam exam) {
@@ -530,6 +569,11 @@ final class ExamServer {
     body: jsonEncode(body),
     headers: {'content-type': 'application/json; charset=utf-8'},
   );
+
+  static String _clip(Object? value, int maxLength) {
+    final text = '$value';
+    return text.length <= maxLength ? text : text.substring(0, maxLength);
+  }
 }
 
 final class _Exam {

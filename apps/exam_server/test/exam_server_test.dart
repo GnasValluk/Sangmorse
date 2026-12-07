@@ -154,6 +154,41 @@ void main() {
     expect(firstEntry['action'], 'exam.create');
   });
 
+  test('client anti-cheat events are appended to the audit chain', () async {
+    final created = await _createExam(server);
+    final code = created['joinCode']! as String;
+    final join = await _post(server, '/api/exams/$code/join', {
+      'candidateNo': '09',
+      'name': 'Lê Chi',
+    });
+    final token = join['token']! as String;
+
+    final accepted = await _post(server, '/api/exams/$code/events', {
+      'type': 'exam.focus_lost',
+      'at': '2026-12-07T09:00:00Z',
+      'detail': {'state': 'paused', 'focusLosses': 1},
+    }, token: token, expectStatus: 202);
+    expect(accepted['ok'], isTrue);
+
+    final unauthorized = await _post(server, '/api/exams/$code/events', {
+      'type': 'exam.focus_lost',
+    }, token: 'not-a-token', expectStatus: 401);
+    expect(unauthorized['error'], 'unauthorized');
+
+    final status = await _get(
+      server,
+      '/api/exams/$code',
+      token: created['teacherToken']! as String,
+    );
+    final audit = status['audit']! as List<Object?>;
+    final event = audit
+        .cast<Map<String, Object?>>()
+        .firstWhere((entry) => entry['action'] == 'client.exam.focus_lost');
+    expect(event['actor'], 'candidate:09');
+    expect((event['meta']! as Map<String, Object?>)['state'], 'paused');
+    expect(event['prevHash'], isNot('genesis'));
+  });
+
   test(
     'rejects unknown exam codes, audio tokens and teacher requests',
     () async {

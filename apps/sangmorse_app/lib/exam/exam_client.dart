@@ -113,8 +113,19 @@ abstract interface class ExamGateway {
   });
 }
 
+/// Client-side anti-cheat events sent to the server audit log.
+abstract interface class ExamEventReporter {
+  /// Reports [type] with optional [detail]. Implementations must never throw
+  /// for a lost connection: an exam in progress has to keep working offline.
+  Future<void> reportEvent({
+    required ExamJoin join,
+    required String type,
+    Map<String, Object?> detail = const {},
+  });
+}
+
 /// HTTP implementation of [ExamGateway].
-final class ExamClient implements ExamGateway {
+final class ExamClient implements ExamGateway, ExamEventReporter {
   /// Creates a client.
   ///
   /// Pass [httpClient] in tests to use a mock; [timeout] bounds every request.
@@ -183,6 +194,24 @@ final class ExamClient implements ExamGateway {
       signature: signature,
       publicKey: publicKey,
     );
+  }
+
+  @override
+  Future<void> reportEvent({
+    required ExamJoin join,
+    required String type,
+    Map<String, Object?> detail = const {},
+  }) async {
+    final uri = join.baseUri.resolve('/api/exams/${join.joinCode}/events');
+    try {
+      await _post(uri, {
+        'type': type,
+        'at': DateTime.now().toUtc().toIso8601String(),
+        'detail': detail,
+      }, token: join.token);
+    } on Object {
+      // Audit is best-effort; the candidate must be able to submit later.
+    }
   }
 
   Future<Map<String, Object?>> _post(

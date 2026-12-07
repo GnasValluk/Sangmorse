@@ -16,20 +16,20 @@ Nền tảng huấn luyện thu / phát tín hiệu Morse, viết lại từ ph�
 
 Đã có:
 
-- `packages/morse_core`: bảng mã ITU, chuẩn hóa tiếng Việt, timing PARIS ±1 ms, Farnsworth, sinh bản điện theo seed, chấm điểm Damerau–Levenshtein + ma trận nhầm lẫn, Koch, speed ramp, `encodePattern` cho prosign. **58 test xanh.**
+- `packages/morse_core`: bảng mã ITU, chuẩn hóa tiếng Việt, timing PARIS ±1 ms, Farnsworth, sinh bản điện theo seed, chấm điểm Damerau–Levenshtein + ma trận nhầm lẫn, Koch, speed ramp, `encodePattern` cho prosign, lịch ôn **SM-2** cho flashcard. **69 test xanh.**
 - `packages/audio_engine`: tổng hợp sine 48 kHz, envelope raised-cosine 5 ms, âm thử liên tục cho hiệu chỉnh, xuất WAV 16-bit và đọc thời lượng WAV; đã render 3 file mẫu trong `artifacts/`. **16 test xanh.**
 - `packages/ui_kit`: design token navy/teal/amber, theme Material 3 sáng/tối, nút 56 px, bo góc 12–16 px. **2 test xanh.**
 - `packages/exam_protocol`: join code Crockford, seed bản điện theo thí sinh bằng HMAC-SHA256, `ExamSpec`, kết quả ký **Ed25519** với canonical bytes. **11 test xanh.**
-- `apps/exam_server`: server LAN `shelf` + WebSocket, đáp án chỉ nằm ở server, audio WAV stream, audit nối hash, endpoint tạo ca thi/join/submit/health/public-key. Test 5 client join → heartbeat → submit → verify chữ ký. **5 test xanh.**
-- `apps/sangmorse_app`: Android + Windows, màn luyện thu (Farnsworth, tốc độ hiệu dụng đo được, chấm điểm), bảng mã ITU tương tác, màn hiệu chỉnh (âm thử tự dừng, cảnh báo tai nghe, đo độ trễ bằng chạm) và **màn thi LAN** (nhập máy chủ/mã ca/SBD, tải & phát đề từ server, nộp bài, hiển thị điểm ký Ed25519, watermark SBD); phát WAV tổng hợp qua SoLoud, giữ màn hình sáng và dừng đúng khi mất audio focus/rút tai nghe. **21 test xanh.**
+- `apps/exam_server`: server LAN `shelf` + WebSocket, đáp án chỉ nằm ở server, audio WAV stream, audit nối hash, endpoint tạo ca thi/join/submit/events/health/public-key. Test 5 client join → heartbeat → submit → verify chữ ký + audit sự kiện chống gian lận. **6 test xanh.**
+- `apps/sangmorse_app`: Android + Windows, màn luyện thu (Farnsworth, tốc độ hiệu dụng đo được, chấm điểm), bảng mã ITU tương tác, màn hiệu chỉnh (âm thử tự dừng, cảnh báo tai nghe, đo độ trễ bằng chạm), **tab Tiến độ** (chuỗi ngày, điểm trung bình, bản đồ ký tự, ký tự yếu, lịch sử, hồ sơ lưu cục bộ), **ôn tập SRS** và **lộ trình Koch**, cùng **màn thi LAN** (nhập/dán link ca thi, tải & phát đề từ server, nộp bài, điểm ký Ed25519, watermark SBD, kiosk `FLAG_SECURE`, chặn back, audit mất focus); phát WAV tổng hợp qua SoLoud, giữ màn hình sáng và dừng đúng khi mất audio focus/rút tai nghe. **43 test xanh.**
 - Workspace Dart + melos, lint chặt, CI GitHub Actions.
 
 Chưa có:
 
 - Đo latency tuyệt đối/độ trôi audio trên thiết bị Android thật và laptop thật (màn hiệu chỉnh mới đo độ trễ cảm nhận, gồm cả phản xạ tay).
 - Kiểm chứng hành vi audio session trong cuộc gọi thật trên Android (đã có xử lý interruption nhưng chưa test thiết bị).
-- Kiosk cứng cho thi LAN: quét QR, `FLAG_SECURE`, khóa điều hướng, phát hiện mất focus; server hiện lưu in-memory.
-- Lưu hồ sơ/tiến độ (DB) và SRS.
+- Quét QR ca thi bằng camera trên Android (hiện đã dán link `sangmorse://join`); server hiện lưu in-memory.
+- Đồng bộ lệnh ca thi qua WebSocket và chuyển tiến độ từ JSON sang Drift/SQLite khi dữ liệu lớn.
 
 > Ghi chú Windows: nếu Developer Mode đang tắt, `flutter pub get` không tạo được symlink plugin. Bật Developer Mode (`start ms-settings:developers`) hoặc tạo junction trong `apps/sangmorse_app/windows/flutter/ephemeral/.plugin_symlinks` như ghi trong `docs/PROGRESS.md`.
 
@@ -67,5 +67,5 @@ cd apps/exam_server; dart run bin/server.dart --port 8080   # in join code + tea
 
 1. Chạy app trên 1 Android tablet + 1 laptop Windows, đo latency tuyệt đối và độ trôi của SoLoud (E2-02); đối chiếu với số đo trên màn Hiệu chỉnh.
 2. Thử ngắt âm thanh thật: rút tai nghe và nhận cuộc gọi khi đang phát để xác nhận player dừng và phát lại được sau đó (E2-09).
-3. Kiosk cứng cho thi LAN: quét QR join, `FLAG_SECURE`, khóa điều hướng và phát hiện mất focus (E5-06).
-4. Bắt đầu lưu hồ sơ/tiến độ cục bộ (drift/SQLite) và SRS.
+3. Thêm quét QR ca thi bằng camera trên Android và kiểm tra kiosk `FLAG_SECURE` trên tablet thật (E5-06).
+4. Đồng bộ lệnh ca thi qua WebSocket, lưu server bằng SQLite và chuyển tiến độ sang Drift khi cần (E5-02/E0-04).

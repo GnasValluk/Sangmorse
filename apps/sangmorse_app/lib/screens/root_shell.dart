@@ -5,20 +5,26 @@ import 'package:flutter/material.dart';
 import '../audio/audio_session_manager.dart';
 import '../audio/managed_morse_player.dart';
 import '../audio/morse_player.dart';
+import '../data/progress_controller.dart';
 import 'calibration_screen.dart';
 import 'exam_screen.dart';
 import 'home_screen.dart';
 import 'morse_table_screen.dart';
+import 'progress_screen.dart';
 
-/// App shell with navigation between training and the Morse table.
+/// App shell with navigation between training, progress and the Morse table.
 class RootShell extends StatefulWidget {
   /// Creates the shell.
   ///
-  /// [player] is injectable so widget tests run without the native plugin.
-  const RootShell({super.key, this.player});
+  /// [player] and [progress] are injectable so widget tests run without native
+  /// plugins or a real profile file.
+  const RootShell({super.key, this.player, this.progress});
 
   /// Optional audio player override.
   final MorsePlayer? player;
+
+  /// Optional local profile override.
+  final ProgressController? progress;
 
   @override
   State<RootShell> createState() => _RootShellState();
@@ -31,23 +37,42 @@ class _RootShellState extends State<RootShell> {
         inner: SoLoudMorsePlayer(),
         session: PlatformAudioSessionManager(),
       );
+  late final ProgressController _progress =
+      widget.progress ?? ProgressController();
   int _index = 0;
+  bool _examLocked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_progress.load());
+  }
 
   @override
   void dispose() {
     unawaited(_player.dispose());
+    if (widget.progress == null) _progress.dispose();
     super.dispose();
   }
 
-  void _select(int index) => setState(() => _index = index);
+  void _select(int index) {
+    if (_examLocked && index != 3) return;
+    setState(() => _index = index);
+  }
+
+  void _onExamSessionChanged(bool active) {
+    if (_examLocked == active) return;
+    setState(() => _examLocked = active);
+  }
 
   @override
   Widget build(BuildContext context) {
     final pages = <Widget>[
-      HomeScreen(player: _player),
+      HomeScreen(player: _player, progress: _progress),
       MorseTableScreen(player: _player),
       CalibrationScreen(player: _player),
-      ExamScreen(player: _player),
+      ExamScreen(player: _player, onSessionChanged: _onExamSessionChanged),
+      ProgressScreen(player: _player, controller: _progress),
     ];
     final wide = MediaQuery.sizeOf(context).width >= 900;
 
@@ -55,38 +80,45 @@ class _RootShellState extends State<RootShell> {
       return Scaffold(
         body: Row(
           children: [
-            NavigationRail(
-              selectedIndex: _index,
-              onDestinationSelected: _select,
-              labelType: NavigationRailLabelType.all,
-              leading: Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: _BrandMark(compact: true),
+            if (!_examLocked) ...[
+              NavigationRail(
+                selectedIndex: _index,
+                onDestinationSelected: _select,
+                labelType: NavigationRailLabelType.all,
+                leading: Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _BrandMark(compact: true),
+                ),
+                destinations: const [
+                  NavigationRailDestination(
+                    icon: Icon(Icons.headphones),
+                    selectedIcon: Icon(Icons.headphones, color: Colors.black),
+                    label: Text('Luyện tập'),
+                  ),
+                  NavigationRailDestination(
+                    icon: Icon(Icons.grid_view),
+                    selectedIcon: Icon(Icons.grid_view, color: Colors.black),
+                    label: Text('Bảng mã'),
+                  ),
+                  NavigationRailDestination(
+                    icon: Icon(Icons.tune),
+                    selectedIcon: Icon(Icons.tune, color: Colors.black),
+                    label: Text('Hiệu chỉnh'),
+                  ),
+                  NavigationRailDestination(
+                    icon: Icon(Icons.lan),
+                    selectedIcon: Icon(Icons.lan, color: Colors.black),
+                    label: Text('Thi LAN'),
+                  ),
+                  NavigationRailDestination(
+                    icon: Icon(Icons.insights),
+                    selectedIcon: Icon(Icons.insights, color: Colors.black),
+                    label: Text('Tiến độ'),
+                  ),
+                ],
               ),
-              destinations: const [
-                NavigationRailDestination(
-                  icon: Icon(Icons.headphones),
-                  selectedIcon: Icon(Icons.headphones, color: Colors.black),
-                  label: Text('Luyện tập'),
-                ),
-                NavigationRailDestination(
-                  icon: Icon(Icons.grid_view),
-                  selectedIcon: Icon(Icons.grid_view, color: Colors.black),
-                  label: Text('Bảng mã'),
-                ),
-                NavigationRailDestination(
-                  icon: Icon(Icons.tune),
-                  selectedIcon: Icon(Icons.tune, color: Colors.black),
-                  label: Text('Hiệu chỉnh'),
-                ),
-                NavigationRailDestination(
-                  icon: Icon(Icons.lan),
-                  selectedIcon: Icon(Icons.lan, color: Colors.black),
-                  label: Text('Thi LAN'),
-                ),
-              ],
-            ),
-            const VerticalDivider(width: 1),
+              const VerticalDivider(width: 1),
+            ],
             Expanded(
               child: IndexedStack(index: _index, children: pages),
             ),
@@ -97,19 +129,31 @@ class _RootShellState extends State<RootShell> {
 
     return Scaffold(
       body: IndexedStack(index: _index, children: pages),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: _select,
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.headphones),
-            label: 'Luyện tập',
-          ),
-          NavigationDestination(icon: Icon(Icons.grid_view), label: 'Bảng mã'),
-          NavigationDestination(icon: Icon(Icons.tune), label: 'Hiệu chỉnh'),
-          NavigationDestination(icon: Icon(Icons.lan), label: 'Thi LAN'),
-        ],
-      ),
+      bottomNavigationBar: _examLocked
+          ? null
+          : NavigationBar(
+              selectedIndex: _index,
+              onDestinationSelected: _select,
+              destinations: const [
+                NavigationDestination(
+                  icon: Icon(Icons.headphones),
+                  label: 'Luyện tập',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.grid_view),
+                  label: 'Bảng mã',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.tune),
+                  label: 'Hiệu chỉnh',
+                ),
+                NavigationDestination(icon: Icon(Icons.lan), label: 'Thi LAN'),
+                NavigationDestination(
+                  icon: Icon(Icons.insights),
+                  label: 'Tiến độ',
+                ),
+              ],
+            ),
     );
   }
 }

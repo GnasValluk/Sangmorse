@@ -1,0 +1,354 @@
+import 'package:morse_core/morse_core.dart';
+
+/// One completed training attempt, stored locally on the device.
+final class PracticeAttempt {
+  /// Creates an attempt.
+  const PracticeAttempt({
+    required this.id,
+    required this.at,
+    required this.target,
+    required this.input,
+    required this.score,
+    required this.wpm,
+    required this.toneHz,
+    this.farnsworth = false,
+    this.farnsworthWpm,
+    this.confusion = const {},
+  });
+
+  /// Creates an attempt from persisted JSON.
+  factory PracticeAttempt.fromJson(Map<String, Object?> json) {
+    return PracticeAttempt(
+      id: (json['id'] ?? '').toString(),
+      at: DateTime.tryParse((json['at'] ?? '').toString()) ?? DateTime.now(),
+      target: (json['target'] ?? '').toString(),
+      input: (json['input'] ?? '').toString(),
+      score: _int(json['score']),
+      wpm: _double(json['wpm']),
+      toneHz: _double(json['toneHz']),
+      farnsworth: json['farnsworth'] == true,
+      farnsworthWpm: json['farnsworthWpm'] == null
+          ? null
+          : _double(json['farnsworthWpm']),
+      confusion: {
+        for (final entry in _map(json['confusion']).entries)
+          entry.key: _int(entry.value),
+      },
+    );
+  }
+
+  /// Stable identifier, also used by the history list.
+  final String id;
+
+  /// When the attempt was scored.
+  final DateTime at;
+
+  /// Generated target text.
+  final String target;
+
+  /// What the learner typed.
+  final String input;
+
+  /// Score in `0..100`.
+  final int score;
+
+  /// Character speed used for the attempt.
+  final double wpm;
+
+  /// Tone frequency in Hz.
+  final double toneHz;
+
+  /// Whether Farnsworth spacing was enabled.
+  final bool farnsworth;
+
+  /// Effective Farnsworth speed, if enabled.
+  final double? farnsworthWpm;
+
+  /// Confusion counts keyed as `expected->typed` or `expected->·`.
+  final Map<String, int> confusion;
+
+  /// Whether the attempt met the 90% pass threshold.
+  bool get passed => score >= 90;
+
+  /// Persisted JSON representation.
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'at': at.toUtc().toIso8601String(),
+    'target': target,
+    'input': input,
+    'score': score,
+    'wpm': wpm,
+    'toneHz': toneHz,
+    'farnsworth': farnsworth,
+    'farnsworthWpm': farnsworthWpm,
+    'confusion': confusion,
+  };
+}
+
+/// Learner settings that should survive an app restart.
+final class LearnerSettings {
+  /// Creates settings.
+  const LearnerSettings({
+    this.displayName = '',
+    this.wpm = 20,
+    this.toneHz = 650,
+    this.farnsworth = false,
+    this.farnsworthWpm = 12,
+  });
+
+  /// Creates settings from persisted JSON.
+  factory LearnerSettings.fromJson(Map<String, Object?> json) {
+    final wpm = _double(json['wpm'], fallback: 20).clamp(5.0, 40.0).toDouble();
+    final farnsworthWpm = _double(
+      json['farnsworthWpm'],
+      fallback: 12,
+    ).clamp(5.0, wpm).toDouble();
+    return LearnerSettings(
+      displayName: (json['displayName'] ?? '').toString(),
+      wpm: wpm,
+      toneHz: _double(
+        json['toneHz'],
+        fallback: 650,
+      ).clamp(400.0, 1000.0).toDouble(),
+      farnsworth: json['farnsworth'] == true,
+      farnsworthWpm: farnsworthWpm,
+    );
+  }
+
+  /// Optional learner name shown on the dashboard.
+  final String displayName;
+
+  /// Character speed.
+  final double wpm;
+
+  /// Tone frequency.
+  final double toneHz;
+
+  /// Whether Farnsworth spacing is enabled.
+  final bool farnsworth;
+
+  /// Effective Farnsworth speed.
+  final double farnsworthWpm;
+
+  /// Persisted JSON representation.
+  Map<String, Object?> toJson() => {
+    'displayName': displayName,
+    'wpm': wpm,
+    'toneHz': toneHz,
+    'farnsworth': farnsworth,
+    'farnsworthWpm': farnsworthWpm,
+  };
+
+  /// Returns a copy with the given changes.
+  LearnerSettings copyWith({
+    String? displayName,
+    double? wpm,
+    double? toneHz,
+    bool? farnsworth,
+    double? farnsworthWpm,
+  }) {
+    return LearnerSettings(
+      displayName: displayName ?? this.displayName,
+      wpm: wpm ?? this.wpm,
+      toneHz: toneHz ?? this.toneHz,
+      farnsworth: farnsworth ?? this.farnsworth,
+      farnsworthWpm: farnsworthWpm ?? this.farnsworthWpm,
+    );
+  }
+}
+
+/// Everything the trainer persists locally.
+final class ProgressData {
+  /// Creates persisted progress.
+  ProgressData({
+    required this.settings,
+    required this.attempts,
+    required this.deck,
+    required this.koch,
+  });
+
+  /// Creates a fresh profile.
+  factory ProgressData.initial(DateTime now) {
+    return ProgressData(
+      settings: const LearnerSettings(),
+      attempts: const [],
+      deck: SrsDeck.fromCharacters(kochOrder, now),
+      koch: KochState(),
+    );
+  }
+
+  /// Creates progress from persisted JSON, tolerating missing fields.
+  factory ProgressData.fromJson(Map<String, Object?> json, DateTime now) {
+    final settings = LearnerSettings.fromJson(_map(json['settings']));
+    final attempts = [
+      for (final item in _list(json['attempts']))
+        if (item is Map<String, Object?>) PracticeAttempt.fromJson(item),
+    ]..sort((a, b) => b.at.compareTo(a.at));
+    final cards = [
+      for (final item in _list(json['cards']))
+        if (item is Map<String, Object?>) _cardFromJson(item),
+    ].whereType<SrsCard>().toList();
+    final koch = _kochFromJson(_map(json['koch']));
+
+    return ProgressData(
+      settings: settings,
+      attempts: List.unmodifiable(attempts),
+      deck: SrsDeck(
+        cards.isEmpty
+            ? [
+                for (final character in kochOrder)
+                  SrsCard.newCard(character, now),
+              ]
+            : cards,
+      ),
+      koch: koch,
+    );
+  }
+
+  /// Persisted settings.
+  final LearnerSettings settings;
+
+  /// Attempts, newest first.
+  final List<PracticeAttempt> attempts;
+
+  /// Spaced-repetition deck.
+  final SrsDeck deck;
+
+  /// Koch progression state.
+  final KochState koch;
+
+  /// Persisted JSON representation.
+  Map<String, Object?> toJson() => {
+    'version': 1,
+    'settings': settings.toJson(),
+    'attempts': [for (final attempt in attempts) attempt.toJson()],
+    'cards': [for (final card in deck.cards) _cardToJson(card)],
+    'koch': {
+      'unlockedCount': koch.unlockedCount,
+      'wpm': koch.wpm,
+      'highAccuracyStreak': koch.highAccuracyStreak,
+    },
+  };
+
+  /// Number of days in a row with at least one attempt.
+  int streakDays(DateTime now) {
+    if (attempts.isEmpty) return 0;
+    final days = {for (final attempt in attempts) _dayKey(attempt.at)};
+    var cursor = DateTime(now.year, now.month, now.day);
+    if (!days.contains(_dayKey(cursor))) {
+      cursor = cursor.subtract(const Duration(days: 1));
+      if (!days.contains(_dayKey(cursor))) return 0;
+    }
+    var streak = 0;
+    while (days.contains(_dayKey(cursor))) {
+      streak++;
+      cursor = cursor.subtract(const Duration(days: 1));
+    }
+    return streak;
+  }
+
+  /// Average score across all attempts, or `null` when there are none.
+  double? get averageScore {
+    if (attempts.isEmpty) return null;
+    final total = attempts.fold<int>(0, (sum, attempt) => sum + attempt.score);
+    return total / attempts.length;
+  }
+
+  /// Confusion counts aggregated across attempts.
+  Map<String, int> get weakCharacters {
+    final totals = <String, int>{};
+    for (final attempt in attempts) {
+      for (final entry in attempt.confusion.entries) {
+        totals[entry.key] = (totals[entry.key] ?? 0) + entry.value;
+      }
+    }
+    return totals;
+  }
+
+  /// Returns a copy with the given changes.
+  ProgressData copyWith({
+    LearnerSettings? settings,
+    List<PracticeAttempt>? attempts,
+    SrsDeck? deck,
+    KochState? koch,
+  }) {
+    return ProgressData(
+      settings: settings ?? this.settings,
+      attempts: attempts ?? this.attempts,
+      deck: deck ?? this.deck,
+      koch: koch ?? this.koch,
+    );
+  }
+}
+
+String _dayKey(DateTime time) {
+  final local = time.toLocal();
+  return '${local.year}-${local.month.toString().padLeft(2, '0')}-'
+      '${local.day.toString().padLeft(2, '0')}';
+}
+
+Map<String, Object?> _cardToJson(SrsCard card) => {
+  'character': card.character,
+  'dueAt': card.dueAt.toUtc().toIso8601String(),
+  'repetitions': card.repetitions,
+  'intervalDays': card.intervalDays,
+  'easeFactor': card.easeFactor,
+  'lapses': card.lapses,
+  'lastReviewedAt': card.lastReviewedAt?.toUtc().toIso8601String(),
+};
+
+SrsCard? _cardFromJson(Map<String, Object?> json) {
+  final character = (json['character'] ?? '').toString();
+  final dueAt = DateTime.tryParse((json['dueAt'] ?? '').toString());
+  if (character.isEmpty || dueAt == null) return null;
+  final last = DateTime.tryParse((json['lastReviewedAt'] ?? '').toString());
+  return SrsCard(
+    character: character,
+    dueAt: dueAt,
+    repetitions: _int(json['repetitions']),
+    intervalDays: _int(json['intervalDays']),
+    easeFactor: _double(
+      json['easeFactor'],
+      fallback: 2.5,
+    ).clamp(1.3, 3.0).toDouble(),
+    lapses: _int(json['lapses']),
+    lastReviewedAt: last,
+  );
+}
+
+KochState _kochFromJson(Map<String, Object?> json) {
+  final unlocked = _int(
+    json['unlockedCount'],
+    fallback: 2,
+  ).clamp(2, kochOrder.length).toInt();
+  final wpm = _double(json['wpm'], fallback: 20).clamp(10.0, 40.0).toDouble();
+  final streak = _int(json['highAccuracyStreak']).clamp(0, 999).toInt();
+  return KochState(
+    unlockedCount: unlocked,
+    wpm: wpm,
+    highAccuracyStreak: streak,
+  );
+}
+
+Map<String, Object?> _map(Object? value) {
+  if (value is Map<String, Object?>) return value;
+  if (value is Map) {
+    return {
+      for (final entry in value.entries) entry.key.toString(): entry.value,
+    };
+  }
+  return const {};
+}
+
+List<Object?> _list(Object? value) => value is List ? value : const [];
+
+int _int(Object? value, {int fallback = 0}) {
+  if (value is int) return value;
+  if (value is num) return value.round();
+  return int.tryParse('$value') ?? fallback;
+}
+
+double _double(Object? value, {double fallback = 0}) {
+  if (value is num) return value.toDouble();
+  return double.tryParse('$value') ?? fallback;
+}

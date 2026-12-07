@@ -10,4 +10,5 @@ export 'src/generator.dart';
 export 'src/koch.dart';
 export 'src/scoring.dart';
 export 'src/speed_ramp.dart';
+export 'src/srs.dart';
 export 'src/timing.dart';

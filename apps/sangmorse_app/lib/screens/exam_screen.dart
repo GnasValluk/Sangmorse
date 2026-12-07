@@ -1,8 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:ui_kit/ui_kit.dart';
 
 import '../audio/morse_player.dart';
 import '../exam/exam_client.dart';
+import '../exam/join_link.dart';
+import '../exam/kiosk_mode.dart';
 
 /// LAN exam client: join with a code, listen to streamed audio and submit.
 ///
@@ -10,7 +15,14 @@ import '../exam/exam_client.dart';
 /// a signed score, so the message can never be read from the device.
 class ExamScreen extends StatefulWidget {
   /// Creates the exam screen.
-  const ExamScreen({super.key, required this.player, this.gateway});
+  const ExamScreen({
+    super.key,
+    required this.player,
+    this.gateway,
+    this.events,
+    this.kiosk,
+    this.onSessionChanged,
+  });
 
   /// Shared audio player.
   final MorsePlayer player;
@@ -18,12 +30,27 @@ class ExamScreen extends StatefulWidget {
   /// Optional gateway override for tests.
   final ExamGateway? gateway;
 
+  /// Optional anti-cheat event reporter.
+  final ExamEventReporter? events;
+
+  /// Optional kiosk override for tests.
+  final KioskMode? kiosk;
+
+  /// Called when a candidate enters or leaves an active exam.
+  final ValueChanged<bool>? onSessionChanged;
+
   @override
   State<ExamScreen> createState() => _ExamScreenState();
 }
 
-class _ExamScreenState extends State<ExamScreen> {
+class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
   late final ExamGateway _gateway = widget.gateway ?? ExamClient();
+  late final KioskMode _kiosk = widget.kiosk ?? PlatformKioskMode();
+  late final ExamEventReporter? _events =
+      widget.events ??
+      (widget.gateway is ExamEventReporter
+          ? widget.gateway as ExamEventReporter
+          : (widget.gateway == null ? ExamClient() : null));
 
   final TextEditingController _hostController = TextEditingController(
     text: '192.168.1.10',
@@ -35,6 +62,7 @@ class _ExamScreenState extends State<ExamScreen> {
   final TextEditingController _candidateNoController = TextEditingController();
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _answerController = TextEditingController();
+  final TextEditingController _linkController = TextEditingController();
 
   ExamJoin? _join;
   Uint8List? _audio;
@@ -42,10 +70,23 @@ class _ExamScreenState extends State<ExamScreen> {
   bool _joining = false;
   bool _loadingAudio = false;
   bool _submitting = false;
+  bool _inBackground = false;
+  int _focusLosses = 0;
   String? _error;
+  String? _notice;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(_kiosk.disable());
+    widget.onSessionChanged?.call(false);
+    unawaited(widget.player.stop());
     for (final controller in [
       _hostController,
       _portController,
@@ -53,10 +94,53 @@ class _ExamScreenState extends State<ExamScreen> {
       _candidateNoController,
       _nameController,
       _answerController,
+      _linkController,
     ]) {
       controller.dispose();
     }
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final active = _join != null && _submission == null;
+    if (!active) return;
+    switch (state) {
+      case AppLifecycleState.paused:
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.detached:
+        if (!_inBackground) {
+          _inBackground = true;
+          _focusLosses++;
+          _report('exam.focus_lost', {'state': state.name});
+          unawaited(widget.player.stop());
+        }
+      case AppLifecycleState.inactive:
+        if (!_inBackground) {
+          _inBackground = true;
+          _focusLosses++;
+          _report('exam.focus_lost', {'state': state.name});
+        }
+      case AppLifecycleState.resumed:
+        if (_inBackground) {
+          _inBackground = false;
+          _report('exam.focus_resumed', {'focusLosses': _focusLosses});
+          if (mounted) {
+            setState(
+              () => _notice =
+                  'App đã mất focus $_focusLosses lần. '
+                  'Sự kiện đã được ghi vào nhật ký ca thi.',
+            );
+          }
+        }
+    }
+  }
+
+  void _report(String type, [Map<String, Object?> detail = const {}]) {
+    final join = _join;
+    final events = _events;
+    if (join == null || events == null) return;
+    unawaited(events.reportEvent(join: join, type: type, detail: detail));
   }
 
   Uri? _baseUri() {
@@ -98,7 +182,13 @@ class _ExamScreenState extends State<ExamScreen> {
         _joining = false;
         _submission = null;
         _audio = null;
+        _notice = null;
+        _focusLosses = 0;
+        _inBackground = false;
       });
+      widget.onSessionChanged?.call(true);
+      unawaited(_kiosk.enable());
+      _report('exam.joined', {'examId': join.exam.title});
       await _loadAudio();
     } on Object catch (error) {
       if (!mounted) return;
@@ -107,6 +197,35 @@ class _ExamScreenState extends State<ExamScreen> {
         _error = 'Không vào được ca thi: $error';
       });
     }
+  }
+
+  Future<void> _applyJoinLink() async {
+    final link = JoinLink.parse(_linkController.text);
+    if (link == null) {
+      setState(
+        () => _error =
+            'Liên kết không hợp lệ. Cần dạng '
+            'sangmorse://join?host=…&port=…&code=…',
+      );
+      return;
+    }
+    setState(() {
+      _hostController.text = link.host;
+      _portController.text = '${link.port}';
+      _codeController.text = link.joinCode;
+      _error = null;
+    });
+  }
+
+  Future<void> _pasteJoinLink() async {
+    final clipboard = await Clipboard.getData('text/plain');
+    final text = clipboard?.text;
+    if (text == null || text.trim().isEmpty) {
+      setState(() => _error = 'Bộ nhớ tạm không có liên kết ca thi.');
+      return;
+    }
+    _linkController.text = text;
+    await _applyJoinLink();
   }
 
   Future<void> _loadAudio() async {
@@ -122,6 +241,7 @@ class _ExamScreenState extends State<ExamScreen> {
       _audio = wav;
       await widget.player.playWav(wav: wav);
       if (!mounted) return;
+      _report('audio.loaded', {'bytes': wav.length});
       setState(() => _loadingAudio = false);
     } on Object catch (error) {
       if (!mounted) return;
@@ -152,8 +272,12 @@ class _ExamScreenState extends State<ExamScreen> {
       setState(() {
         _submission = submission;
         _submitting = false;
+        _notice = null;
       });
+      _report('exam.submitted', {'score': submission.result.score});
       await widget.player.stop();
+      unawaited(_kiosk.disable());
+      widget.onSessionChanged?.call(false);
     } on Object catch (error) {
       if (!mounted) return;
       setState(() {
@@ -167,9 +291,9 @@ class _ExamScreenState extends State<ExamScreen> {
   Widget build(BuildContext context) {
     final join = _join;
     return PopScope(
-      canPop: join == null,
+      canPop: join == null || _submission != null,
       onPopInvokedWithResult: (didPop, result) {
-        if (didPop || join == null) return;
+        if (didPop || join == null || _submission != null) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Ca thi đang diễn ra — nộp bài trước khi rời màn.'),
@@ -211,6 +335,10 @@ class _ExamScreenState extends State<ExamScreen> {
                           const SizedBox(height: 16),
                           _ErrorBanner(message: _error!),
                         ],
+                        if (_notice != null) ...[
+                          const SizedBox(height: 16),
+                          _FocusBanner(message: _notice!),
+                        ],
                         const SizedBox(height: 16),
                         if (join == null)
                           _buildJoinCard(context)
@@ -231,25 +359,42 @@ class _ExamScreenState extends State<ExamScreen> {
                   child: IgnorePointer(
                     child: Padding(
                       padding: const EdgeInsets.all(8),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.primary.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          'SBD ${join.candidateNo}',
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(
-                                color: Theme.of(context).colorScheme.primary,
-                                fontWeight: FontWeight.w700,
-                              ),
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.primary.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              'SBD ${join.candidateNo}',
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.primary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                            ),
+                          ),
+                          if (_focusLosses > 0) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              'Mất focus: $_focusLosses',
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(
+                                    color: Theme.of(context).colorScheme.error,
+                                  ),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                   ),
@@ -281,6 +426,35 @@ class _ExamScreenState extends State<ExamScreen> {
               ],
             ),
             const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    key: const Key('examJoinLink'),
+                    controller: _linkController,
+                    enabled: !_joining,
+                    decoration: const InputDecoration(
+                      labelText: 'Liên kết / mã QR ca thi',
+                      hintText: 'sangmorse://join?host=…&port=…&code=…',
+                      prefixIcon: Icon(Icons.qr_code_2),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton.filledTonal(
+                  tooltip: 'Dán từ bộ nhớ tạm',
+                  onPressed: _joining ? null : _pasteJoinLink,
+                  icon: const Icon(Icons.content_paste),
+                ),
+                const SizedBox(width: 4),
+                IconButton.filled(
+                  tooltip: 'Điền thông tin',
+                  onPressed: _joining ? null : _applyJoinLink,
+                  icon: const Icon(Icons.arrow_forward),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
             LayoutBuilder(
               builder: (context, constraints) {
                 final wide = constraints.maxWidth >= 560;
@@ -600,6 +774,37 @@ class _ErrorBanner extends StatelessWidget {
             child: Text(
               message,
               style: TextStyle(color: theme.colorScheme.onErrorContainer),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FocusBanner extends StatelessWidget {
+  const _FocusBanner({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.warning.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.warning.withValues(alpha: 0.65)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.visibility_off_outlined, color: AppColors.warning),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(color: theme.colorScheme.onSurface),
             ),
           ),
         ],

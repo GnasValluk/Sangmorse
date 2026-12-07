@@ -5,14 +5,19 @@ import 'package:morse_core/morse_core.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import '../audio/morse_player.dart';
+import '../data/progress_controller.dart';
+import '../data/progress_models.dart';
 
 /// Main training screen: listen, inspect timing, generate and score exercises.
 class HomeScreen extends StatefulWidget {
   /// Creates the home screen.
-  const HomeScreen({super.key, required this.player});
+  const HomeScreen({super.key, required this.player, this.progress});
 
   /// Shared audio player.
   final MorsePlayer player;
+
+  /// Optional local profile; when present, attempts and settings are saved.
+  final ProgressController? progress;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -34,19 +39,57 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _practiceTarget;
   ScoreReport? _report;
   Timer? _uiTimer;
+  bool _settingsSynced = false;
 
   @override
   void initState() {
     super.initState();
     _player = widget.player;
     _messageController.addListener(_onMessageChanged);
+    final progress = widget.progress;
+    if (progress != null) {
+      _applySettings(progress.data.settings);
+      _settingsSynced = progress.isLoaded;
+      progress.addListener(_onProgressChanged);
+    }
   }
 
   void _onMessageChanged() => setState(() {});
 
+  void _onProgressChanged() {
+    final progress = widget.progress;
+    if (progress == null || _settingsSynced || !progress.isLoaded) return;
+    _settingsSynced = true;
+    setState(() => _applySettings(progress.data.settings));
+  }
+
+  void _applySettings(LearnerSettings settings) {
+    _wpm = settings.wpm;
+    _tone = settings.toneHz;
+    _farnsworth = settings.farnsworth;
+    _farnsworthWpm = settings.farnsworthWpm;
+  }
+
+  void _persistSettings() {
+    final progress = widget.progress;
+    if (progress == null) return;
+    unawaited(
+      progress.updateSettings(
+        LearnerSettings(
+          displayName: progress.data.settings.displayName,
+          wpm: _wpm,
+          toneHz: _tone,
+          farnsworth: _farnsworth,
+          farnsworthWpm: _farnsworthWpm,
+        ),
+      ),
+    );
+  }
+
   @override
   void dispose() {
     _uiTimer?.cancel();
+    widget.progress?.removeListener(_onProgressChanged);
     _messageController
       ..removeListener(_onMessageChanged)
       ..dispose();
@@ -111,7 +154,27 @@ class _HomeScreenState extends State<HomeScreen> {
   void _scorePractice() {
     final target = _practiceTarget;
     if (target == null) return;
-    setState(() => _report = score(target, _answerController.text));
+    final report = score(target, _answerController.text);
+    setState(() => _report = report);
+    final progress = widget.progress;
+    if (progress != null) {
+      unawaited(
+        progress.recordAttempt(
+          PracticeAttempt(
+            id: DateTime.now().microsecondsSinceEpoch.toString(),
+            at: DateTime.now(),
+            target: target,
+            input: report.input,
+            score: report.score,
+            wpm: _wpm,
+            toneHz: _tone,
+            farnsworth: _farnsworth,
+            farnsworthWpm: _farnsworth ? _effectiveWpm : null,
+            confusion: report.confusion,
+          ),
+        ),
+      );
+    }
   }
 
   @override
@@ -246,6 +309,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 onChanged: (value) => setState(() {
                   _wpm = value;
                   if (_farnsworthWpm > value) _farnsworthWpm = value;
+                  _persistSettings();
                 }),
               ),
             ),
@@ -258,7 +322,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 max: 1000,
                 divisions: 12,
                 label: '${_tone.round()} Hz',
-                onChanged: (value) => setState(() => _tone = value),
+                onChanged: (value) => setState(() {
+                  _tone = value;
+                  _persistSettings();
+                }),
               ),
             ),
             SwitchListTile.adaptive(
@@ -269,7 +336,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 'Giữ tốc độ ký tự, nới khoảng nghỉ để người mới kịp nhận.',
               ),
               value: _farnsworth,
-              onChanged: (value) => setState(() => _farnsworth = value),
+              onChanged: (value) => setState(() {
+                _farnsworth = value;
+                _persistSettings();
+              }),
             ),
             if (_farnsworth)
               _SliderRow(
@@ -282,7 +352,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   max: _wpm,
                   divisions: 25,
                   label: '${_effectiveWpm.round()} WPM',
-                  onChanged: (value) => setState(() => _farnsworthWpm = value),
+                  onChanged: (value) => setState(() {
+                    _farnsworthWpm = value;
+                    _persistSettings();
+                  }),
                 ),
               ),
             const SizedBox(height: 8),

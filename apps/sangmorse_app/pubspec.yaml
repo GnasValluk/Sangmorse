@@ -20,6 +20,7 @@ dependencies:
   http: ^1.6.0
   morse_core:
     path: ../../packages/morse_core
+  path_provider: ^2.1.6
   ui_kit:
     path: ../../packages/ui_kit
   wakelock_plus: ^1.7.0

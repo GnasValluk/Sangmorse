@@ -5,6 +5,7 @@ import 'package:exam_protocol/exam_protocol.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sangmorse_app/exam/exam_client.dart';
+import 'package:sangmorse_app/exam/kiosk_mode.dart';
 import 'package:sangmorse_app/screens/exam_screen.dart';
 import 'package:ui_kit/ui_kit.dart';
 
@@ -56,15 +57,24 @@ Uint8List _wav() {
 Future<void> _pumpScreen(
   WidgetTester tester,
   FakeMorsePlayer player,
-  FakeExamGateway gateway,
-) async {
-  tester.view.physicalSize = const Size(1280, 1200);
+  FakeExamGateway gateway, {
+  FakeKioskMode? kiosk,
+  FakeExamEventReporter? events,
+  ValueChanged<bool>? onSessionChanged,
+}) async {
+  tester.view.physicalSize = const Size(1280, 1600);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
       theme: AppTheme.dark(),
-      home: ExamScreen(player: player, gateway: gateway),
+      home: ExamScreen(
+        player: player,
+        gateway: gateway,
+        kiosk: kiosk,
+        events: events,
+        onSessionChanged: onSessionChanged,
+      ),
     ),
   );
 }
@@ -133,5 +143,90 @@ void main() {
 
     expect(gateway.joins, 0);
     expect(find.textContaining('số báo danh'), findsOneWidget);
+  });
+
+  testWidgets('fills the form from a QR join link', (tester) async {
+    final player = FakeMorsePlayer();
+    final gateway = FakeExamGateway()..joinResult = _join();
+    await _pumpScreen(tester, player, gateway);
+
+    await tester.enterText(
+      find.byKey(const Key('examJoinLink')),
+      'sangmorse://join?host=10.1.2.3&port=9000&code=abc123',
+    );
+    await tester.tap(find.byTooltip('Điền thông tin'));
+    await tester.pump();
+
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('examHost')))
+          .controller!
+          .text,
+      '10.1.2.3',
+    );
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('examPort')))
+          .controller!
+          .text,
+      '9000',
+    );
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('examCode')))
+          .controller!
+          .text,
+      'ABC123',
+    );
+  });
+
+  testWidgets('enables kiosk, locks navigation and reports focus loss', (
+    tester,
+  ) async {
+    final player = FakeMorsePlayer();
+    final gateway = FakeExamGateway()
+      ..joinResult = _join()
+      ..audio = _wav()
+      ..submissionResult = _submission();
+    final kiosk = FakeKioskMode();
+    final events = FakeExamEventReporter();
+    final sessionChanges = <bool>[];
+    await _pumpScreen(
+      tester,
+      player,
+      gateway,
+      kiosk: kiosk,
+      events: events,
+      onSessionChanged: sessionChanges.add,
+    );
+
+    await _joinExam(tester);
+
+    expect(kiosk.enabled, isTrue);
+    expect(sessionChanges, [true]);
+    expect(events.events.map((event) => event.type), contains('exam.joined'));
+    expect(events.events.map((event) => event.type), contains('audio.loaded'));
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+
+    expect(
+      events.events.map((event) => event.type),
+      containsAll(['exam.focus_lost', 'exam.focus_resumed']),
+    );
+    expect(find.textContaining('mất focus'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('examAnswer')), 'PARIS PARIS');
+    await tester.tap(find.byKey(const Key('examSubmitButton')));
+    await tester.pumpAndSettle();
+
+    expect(kiosk.enabled, isFalse);
+    expect(sessionChanges, [true, false]);
+    expect(
+      events.events.map((event) => event.type),
+      contains('exam.submitted'),
+    );
   });
 }

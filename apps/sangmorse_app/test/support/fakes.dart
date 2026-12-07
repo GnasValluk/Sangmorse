@@ -160,3 +160,20 @@ final class FakeExamGateway implements ExamGateway {
     return submissionResult!;
   }
 }
+
+/// [ExamEventReporter] double that records anti-cheat events.
+final class FakeExamEventReporter implements ExamEventReporter {
+  final List<({String type, Map<String, Object?> detail})> events = [];
+  Object? error;
+
+  @override
+  Future<void> reportEvent({
+    required ExamJoin join,
+    required String type,
+    Map<String, Object?> detail = const {},
+  }) async {
+    final failure = error;
+    if (failure != null) throw failure;
+    events.add((type: type, detail: detail));
+  }
+}
