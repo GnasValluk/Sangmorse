@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../audio/audio_session_manager.dart';
+import '../audio/managed_morse_player.dart';
 import '../audio/morse_player.dart';
 import 'calibration_screen.dart';
 import 'home_screen.dart';
@@ -22,7 +24,12 @@ class RootShell extends StatefulWidget {
 }
 
 class _RootShellState extends State<RootShell> {
-  late final MorsePlayer _player = widget.player ?? SoLoudMorsePlayer();
+  late final MorsePlayer _player =
+      widget.player ??
+      ManagedMorsePlayer(
+        inner: SoLoudMorsePlayer(),
+        session: PlatformAudioSessionManager(),
+      );
   int _index = 0;
 
   @override

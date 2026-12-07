@@ -4,59 +4,7 @@ import 'package:morse_core/morse_core.dart';
 import 'package:sangmorse_app/app.dart';
 import 'package:sangmorse_app/audio/morse_player.dart';
 
-final class FakeMorsePlayer implements MorsePlayer {
-  final List<String> played = [];
-  final List<({String label, String pattern})> patterns = [];
-  final List<({double frequencyHz, double amplitude, Duration duration})>
-  tones = [];
-  bool stopped = false;
-  bool disposed = false;
-
-  @override
-  Future<void> play({
-    required String text,
-    required double wpm,
-    required double frequencyHz,
-    double? farnsworthWpm,
-    double amplitude = 0.8,
-  }) async {
-    played.add(text);
-  }
-
-  @override
-  Future<void> playPattern({
-    required String pattern,
-    required String label,
-    required double wpm,
-    required double frequencyHz,
-    double amplitude = 0.8,
-  }) async {
-    patterns.add((label: label, pattern: pattern));
-  }
-
-  @override
-  Future<void> playTone({
-    required double frequencyHz,
-    required double amplitude,
-    required Duration duration,
-  }) async {
-    tones.add((
-      frequencyHz: frequencyHz,
-      amplitude: amplitude,
-      duration: duration,
-    ));
-  }
-
-  @override
-  Future<void> stop() async {
-    stopped = true;
-  }
-
-  @override
-  Future<void> dispose() async {
-    disposed = true;
-  }
-}
+import 'support/fakes.dart';
 
 Future<void> _pumpApp(WidgetTester tester, MorsePlayer player) async {
   // Use a laptop/tablet-sized surface so both cards are laid out side by side

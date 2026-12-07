@@ -21,13 +21,13 @@ Nền tảng huấn luyện thu / phát tín hiệu Morse, viết lại từ ph�
 - `packages/ui_kit`: design token navy/teal/amber, theme Material 3 sáng/tối, nút 56 px, bo góc 12–16 px. **2 test xanh.**
 - `packages/exam_protocol`: join code Crockford, seed bản điện theo thí sinh bằng HMAC-SHA256, `ExamSpec`, kết quả ký **Ed25519** với canonical bytes. **11 test xanh.**
 - `apps/exam_server`: server LAN `shelf` + WebSocket, đáp án chỉ nằm ở server, audio WAV stream, audit nối hash, endpoint tạo ca thi/join/submit/health/public-key. Test 5 client join → heartbeat → submit → verify chữ ký. **5 test xanh.**
-- `apps/sangmorse_app`: Android + Windows, màn luyện thu (Farnsworth, tốc độ hiệu dụng đo được, chấm điểm), bảng mã ITU tương tác và màn hiệu chỉnh (âm thử tự dừng, cảnh báo tai nghe, đo độ trễ bằng chạm); phát WAV tổng hợp qua SoLoud. **8 widget test xanh.**
+- `apps/sangmorse_app`: Android + Windows, màn luyện thu (Farnsworth, tốc độ hiệu dụng đo được, chấm điểm), bảng mã ITU tương tác và màn hiệu chỉnh (âm thử tự dừng, cảnh báo tai nghe, đo độ trễ bằng chạm); phát WAV tổng hợp qua SoLoud, giữ màn hình sáng và dừng đúng khi mất audio focus/rút tai nghe. **14 test xanh.**
 - Workspace Dart + melos, lint chặt, CI GitHub Actions.
 
 Chưa có:
 
 - Đo latency tuyệt đối/độ trôi audio trên thiết bị Android thật và laptop thật (màn hiệu chỉnh mới đo độ trễ cảm nhận, gồm cả phản xạ tay).
-- Audio session/focus và wakelock khi có cuộc gọi.
+- Kiểm chứng hành vi audio session trong cuộc gọi thật trên Android (đã có xử lý interruption nhưng chưa test thiết bị).
 - Client join ca thi LAN trong app (QR/nhập code), kiosk và `FLAG_SECURE`; server hiện lưu in-memory.
 - Lưu hồ sơ/tiến độ (DB) và SRS.
 
@@ -66,6 +66,6 @@ cd apps/exam_server; dart run bin/server.dart --port 8080   # in join code + tea
 ## Bước tiếp theo
 
 1. Chạy app trên 1 Android tablet + 1 laptop Windows, đo latency tuyệt đối và độ trôi của SoLoud (E2-02); đối chiếu với số đo trên màn Hiệu chỉnh.
-2. Thêm audio session/focus + wakelock để không mất tiếng khi có cuộc gọi (E2-09).
+2. Thử ngắt âm thanh thật: rút tai nghe và nhận cuộc gọi khi đang phát để xác nhận player dừng và phát lại được sau đó (E2-09).
 3. Client join ca thi LAN trong app: nhập/quét join code, tải audio, nộp bài qua WebSocket (E5-03), kèm kiosk/watermark.
 4. Bắt đầu lưu hồ sơ/tiến độ cục bộ (drift/SQLite) và SRS.
