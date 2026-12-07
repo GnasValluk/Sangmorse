@@ -199,6 +199,80 @@ void main() {
     expect(event['prevHash'], isNot('genesis'));
   });
 
+  test(
+    'load test: 50 roster candidates join and submit without loss',
+    () async {
+      final csv = [
+        'candidateNo,name',
+        for (var i = 1; i <= 50; i++)
+          '${i.toString().padLeft(2, '0')},Học viên $i',
+      ].join('\n');
+      final created = await _createExam(server, extra: {'candidatesCsv': csv});
+      final code = created['joinCode']! as String;
+      expect(created['rosterSize'], 50);
+
+      final clients = <_WsClient>[];
+      try {
+        final joins = await Future.wait([
+          for (var i = 1; i <= 50; i++)
+            _post(server, '/api/exams/$code/join', {
+              'candidateNo': i.toString().padLeft(2, '0'),
+            }),
+        ]);
+        expect(joins, hasLength(50));
+
+        for (final join in joins) {
+          final client = _WsClient(
+            server.url.replace(
+              scheme: 'ws',
+              path: '/ws',
+              queryParameters: {'token': join['token']! as String},
+            ),
+          );
+          clients.add(client);
+          final welcome = await client.next();
+          expect(welcome['type'], 'welcome');
+        }
+
+        final submitClock = Stopwatch()..start();
+        await Future.wait([
+          for (var i = 0; i < 50; i++)
+            () async {
+              final token = joins[i]['token']! as String;
+              clients[i].send({
+                'type': 'submit',
+                'input': server.serverSideAnswerFor(token)!,
+              });
+              final result = await clients[i].next();
+              expect(result['type'], 'result');
+              expect(result['score'], 100);
+            }(),
+        ]);
+        submitClock.stop();
+        expect(
+          submitClock.elapsed,
+          lessThan(const Duration(seconds: 10)),
+          reason: '50 concurrent submissions took ${submitClock.elapsed}',
+        );
+
+        final status = await _get(
+          server,
+          '/api/exams/$code',
+          token: created['teacherToken']! as String,
+        );
+        expect(status['results'], hasLength(50));
+        expect(status['candidates'], hasLength(50));
+        // create + roster + 50 joins + 50 submits.
+        expect(status['audit'], hasLength(102));
+      } finally {
+        for (final client in clients) {
+          await client.close();
+        }
+      }
+    },
+    timeout: const Timeout(Duration(seconds: 90)),
+  );
+
   test('roster limits joins and teacher can export results CSV', () async {
     final created = await _createExam(
       server,
