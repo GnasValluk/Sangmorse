@@ -4,10 +4,7 @@ library;
 import 'dart:typed_data';
 
 /// Encodes mono Float32 [samples] as a 16-bit PCM WAV file.
-Uint8List encodeWav16(
-  Float32List samples, {
-  int sampleRate = 48000,
-}) {
+Uint8List encodeWav16(Float32List samples, {int sampleRate = 48000}) {
   if (sampleRate <= 0) {
     throw ArgumentError.value(sampleRate, 'sampleRate', 'must be > 0');
   }

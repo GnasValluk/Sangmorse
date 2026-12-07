@@ -7,6 +7,8 @@ import 'package:sangmorse_app/audio/morse_player.dart';
 final class FakeMorsePlayer implements MorsePlayer {
   final List<String> played = [];
   final List<({String label, String pattern})> patterns = [];
+  final List<({double frequencyHz, double amplitude, Duration duration})>
+  tones = [];
   bool stopped = false;
   bool disposed = false;
 
@@ -16,6 +18,7 @@ final class FakeMorsePlayer implements MorsePlayer {
     required double wpm,
     required double frequencyHz,
     double? farnsworthWpm,
+    double amplitude = 0.8,
   }) async {
     played.add(text);
   }
@@ -26,8 +29,22 @@ final class FakeMorsePlayer implements MorsePlayer {
     required String label,
     required double wpm,
     required double frequencyHz,
+    double amplitude = 0.8,
   }) async {
     patterns.add((label: label, pattern: pattern));
+  }
+
+  @override
+  Future<void> playTone({
+    required double frequencyHz,
+    required double amplitude,
+    required Duration duration,
+  }) async {
+    tones.add((
+      frequencyHz: frequencyHz,
+      amplitude: amplitude,
+      duration: duration,
+    ));
   }
 
   @override
@@ -89,27 +106,28 @@ void main() {
     expect(player.stopped, isTrue);
   });
 
-  testWidgets('practice flow generates, plays and scores 100 for a perfect answer', (
-    tester,
-  ) async {
-    final player = FakeMorsePlayer();
-    await _pumpApp(tester, player);
+  testWidgets(
+    'practice flow generates, plays and scores 100 for a perfect answer',
+    (tester) async {
+      final player = FakeMorsePlayer();
+      await _pumpApp(tester, player);
 
-    await tester.tap(find.byKey(const Key('practiceButton')));
-    await tester.pump();
+      await tester.tap(find.byKey(const Key('practiceButton')));
+      await tester.pump();
 
-    final target = player.played.single;
-    expect(target.split(' '), hasLength(5));
-    expect(score(target, target).score, 100);
+      final target = player.played.single;
+      expect(target.split(' '), hasLength(5));
+      expect(score(target, target).score, 100);
 
-    await tester.enterText(find.byKey(const Key('answerField')), target);
-    await tester.tap(find.byKey(const Key('scoreButton')));
-    await tester.pump();
+      await tester.enterText(find.byKey(const Key('answerField')), target);
+      await tester.tap(find.byKey(const Key('scoreButton')));
+      await tester.pump();
 
-    expect(find.text('100'), findsOneWidget);
-    expect(find.textContaining('Đạt'), findsOneWidget);
-    expect(find.widgetWithText(SelectableText, target), findsOneWidget);
-  });
+      expect(find.text('100'), findsOneWidget);
+      expect(find.textContaining('Đạt'), findsOneWidget);
+      expect(find.widgetWithText(SelectableText, target), findsOneWidget);
+    },
+  );
 
   testWidgets('Farnsworth switch shows the measured effective speed', (
     tester,
@@ -141,5 +159,45 @@ void main() {
     await tester.pump();
 
     expect(player.patterns, [(label: 'A', pattern: '.-')]);
+  });
+
+  testWidgets('calibration screen plays a short, quiet test tone', (
+    tester,
+  ) async {
+    final player = FakeMorsePlayer();
+    await _pumpApp(tester, player);
+
+    await tester.tap(find.text('Hiệu chỉnh'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Hiệu chỉnh âm thanh'), findsOneWidget);
+    expect(find.text('An toàn tai nghe'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('testToneButton')));
+    await tester.pump();
+
+    expect(player.tones, hasLength(1));
+    expect(player.tones.single.duration, const Duration(seconds: 6));
+    expect(player.tones.single.amplitude, 0.3);
+    expect(find.text('Dừng âm thử'), findsOneWidget);
+
+    // The tone stops itself so it can never play indefinitely.
+    await tester.pump(const Duration(seconds: 7));
+    expect(find.text('Phát âm thử'), findsOneWidget);
+  });
+
+  testWidgets('latency probe plays one beep per trial', (tester) async {
+    final player = FakeMorsePlayer();
+    await _pumpApp(tester, player);
+
+    await tester.tap(find.text('Hiệu chỉnh'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('latencyButton')));
+    await tester.pump();
+
+    expect(player.tones, hasLength(1));
+    expect(player.tones.single.duration, const Duration(milliseconds: 80));
+    expect(find.text('Bấm ngay khi nghe thấy'), findsOneWidget);
   });
 }

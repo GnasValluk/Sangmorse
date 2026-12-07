@@ -12,6 +12,7 @@ abstract interface class MorsePlayer {
     required double wpm,
     required double frequencyHz,
     double? farnsworthWpm,
+    double amplitude = 0.8,
   });
 
   /// Renders and plays a raw Morse [pattern] (dots and dashes).
@@ -23,6 +24,17 @@ abstract interface class MorsePlayer {
     required String label,
     required double wpm,
     required double frequencyHz,
+    double amplitude = 0.8,
+  });
+
+  /// Renders and plays a continuous sine tone for calibration.
+  ///
+  /// [amplitude] is in 0..1; callers should keep calibration tones short and
+  /// quiet. Playback starts immediately and runs for [duration].
+  Future<void> playTone({
+    required double frequencyHz,
+    required double amplitude,
+    required Duration duration,
   });
 
   /// Stops any current playback.
@@ -43,13 +55,12 @@ final class SoLoudMorsePlayer implements MorsePlayer {
     required double wpm,
     required double frequencyHz,
     double? farnsworthWpm,
+    double amplitude = 0.8,
   }) {
     return _playSchedule(
-      scheduleText(
-        text,
-        TimingConfig(wpm: wpm, farnsworthWpm: farnsworthWpm),
-      ),
+      scheduleText(text, TimingConfig(wpm: wpm, farnsworthWpm: farnsworthWpm)),
       frequencyHz: frequencyHz,
+      amplitude: amplitude,
     );
   }
 
@@ -59,6 +70,7 @@ final class SoLoudMorsePlayer implements MorsePlayer {
     required String label,
     required double wpm,
     required double frequencyHz,
+    double amplitude = 0.8,
   }) {
     return _playSchedule(
       schedule(
@@ -66,20 +78,41 @@ final class SoLoudMorsePlayer implements MorsePlayer {
         TimingConfig(wpm: wpm, includeTrailingWordGap: false),
       ),
       frequencyHz: frequencyHz,
+      amplitude: amplitude,
+    );
+  }
+
+  @override
+  Future<void> playTone({
+    required double frequencyHz,
+    required double amplitude,
+    required Duration duration,
+  }) {
+    return _playAudio(
+      synthesizeTone(
+        duration,
+        config: ToneConfig(frequencyHz: frequencyHz, amplitude: amplitude),
+      ),
     );
   }
 
   Future<void> _playSchedule(
     ScheduleResult schedule, {
     required double frequencyHz,
-  }) async {
+    double amplitude = 0.8,
+  }) {
+    return _playAudio(
+      synthesizeMorse(
+        schedule,
+        config: ToneConfig(frequencyHz: frequencyHz, amplitude: amplitude),
+      ),
+    );
+  }
+
+  Future<void> _playAudio(SynthesizedAudio audio) async {
     await _ensureInitialized();
     await stop();
 
-    final audio = synthesizeMorse(
-      schedule,
-      config: ToneConfig(frequencyHz: frequencyHz),
-    );
     final Uint8List wav = encodeWav16(
       audio.samples,
       sampleRate: audio.sampleRate,

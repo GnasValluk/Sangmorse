@@ -327,13 +327,15 @@ class _MorseKey extends StatelessWidget {
             width: 78,
             padding: const EdgeInsets.symmetric(vertical: 10),
             decoration: BoxDecoration(
-              color: highlight ??
+              color:
+                  highlight ??
                   theme.colorScheme.surfaceContainerHighest.withValues(
                     alpha: 0.45,
                   ),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: highlight ??
+                color:
+                    highlight ??
                     theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
               ),
             ),

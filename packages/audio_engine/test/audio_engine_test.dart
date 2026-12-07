@@ -26,9 +26,7 @@ void main() {
     });
 
     test('gaps are pure silence', () {
-      final audio = synthesizeMorse(
-        scheduleText('E', TimingConfig(wpm: 20)),
-      );
+      final audio = synthesizeMorse(scheduleText('E', TimingConfig(wpm: 20)));
       // Dot = 2880 samples at 48 kHz; the intra/trailing gap follows.
       for (var i = 2880; i < audio.samples.length; i++) {
         expect(audio.samples[i], 0, reason: 'sample $i should be silent');
@@ -36,15 +34,10 @@ void main() {
     });
 
     test('marks start and end at zero (raised-cosine envelope)', () {
-      final audio = synthesizeMorse(
-        scheduleText('E', TimingConfig(wpm: 20)),
-      );
+      final audio = synthesizeMorse(scheduleText('E', TimingConfig(wpm: 20)));
       expect(audio.samples.first, 0);
       expect(audio.samples[2879].abs(), lessThan(1e-9));
-      expect(
-        audio.samples.sublist(0, 2880).reduce(math.max),
-        greaterThan(0.7),
-      );
+      expect(audio.samples.sublist(0, 2880).reduce(math.max), greaterThan(0.7));
     });
 
     test('generates the requested tone frequency', () {
@@ -72,9 +65,7 @@ void main() {
 
     test('Farnsworth audio is longer with the same mark durations', () {
       const text = 'PARIS PARIS';
-      final plain = synthesizeMorse(
-        scheduleText(text, TimingConfig(wpm: 25)),
-      );
+      final plain = synthesizeMorse(scheduleText(text, TimingConfig(wpm: 25)));
       final farnsworth = synthesizeMorse(
         scheduleText(text, TimingConfig(wpm: 25, farnsworthWpm: 10)),
       );
@@ -91,6 +82,43 @@ void main() {
       final audio = synthesizeMorse(scheduleText('', TimingConfig(wpm: 20)));
       expect(audio.samples, isEmpty);
       expect(audio.duration, Duration.zero);
+    });
+  });
+
+  group('synthesizeTone', () {
+    test('sample count matches the requested duration', () {
+      final audio = synthesizeTone(const Duration(seconds: 2));
+      expect(audio.samples, hasLength(96000));
+      expect(audio.duration, const Duration(seconds: 2));
+      expect(audio.sampleRate, 48000);
+    });
+
+    test('starts and ends at zero with the configured peak', () {
+      final audio = synthesizeTone(
+        const Duration(milliseconds: 500),
+        config: const ToneConfig(amplitude: 0.4),
+      );
+      expect(audio.samples.first, 0);
+      expect(audio.samples.last.abs(), lessThan(1e-9));
+      expect(audio.peak, closeTo(0.4, 0.01));
+      expect(audio.peak, lessThanOrEqualTo(1));
+    });
+
+    test('generates the requested frequency', () {
+      final audio = synthesizeTone(
+        const Duration(seconds: 1),
+        config: const ToneConfig(frequencyHz: 550),
+      );
+      final frequency = estimateFrequency(audio.samples, audio.sampleRate);
+      expect(frequency, closeTo(550, 550 * 0.02));
+    });
+
+    test('zero duration is empty and negative duration is rejected', () {
+      expect(synthesizeTone(Duration.zero).samples, isEmpty);
+      expect(
+        () => synthesizeTone(const Duration(milliseconds: -1)),
+        throwsArgumentError,
+      );
     });
   });
 
@@ -127,9 +155,7 @@ void main() {
           (i) => 0.5 * math.sin(2 * math.pi * 440 * i / 48000),
         ),
       );
-      final decoded = decodeWav16(
-        encodeWav16(sine, sampleRate: 48000),
-      );
+      final decoded = decodeWav16(encodeWav16(sine, sampleRate: 48000));
       expect(decoded, hasLength(sine.length));
       for (var i = 0; i < sine.length; i++) {
         expect(decoded[i], closeTo(sine[i], 1 / 32000));

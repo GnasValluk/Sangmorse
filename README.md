@@ -17,14 +17,15 @@ Nền tảng huấn luyện thu / phát tín hiệu Morse, viết lại từ ph�
 Đã có:
 
 - `packages/morse_core`: bảng mã ITU, chuẩn hóa tiếng Việt, timing PARIS ±1 ms, Farnsworth, sinh bản điện theo seed, chấm điểm Damerau–Levenshtein + ma trận nhầm lẫn, Koch, speed ramp, `encodePattern` cho prosign. **58 test xanh.**
-- `packages/audio_engine`: tổng hợp sine 48 kHz, envelope raised-cosine 5 ms, xuất WAV 16-bit; đã render 3 file mẫu trong `artifacts/`. **11 test xanh.**
+- `packages/audio_engine`: tổng hợp sine 48 kHz, envelope raised-cosine 5 ms, âm thử liên tục cho hiệu chỉnh, xuất WAV 16-bit; đã render 3 file mẫu trong `artifacts/`. **15 test xanh.**
 - `packages/ui_kit`: design token navy/teal/amber, theme Material 3 sáng/tối, nút 56 px, bo góc 12–16 px. **2 test xanh.**
-- `apps/sangmorse_app`: Android + Windows, màn luyện thu (Farnsworth, tốc độ hiệu dụng đo được, chấm điểm) và bảng mã ITU tương tác; phát WAV tổng hợp qua SoLoud. **6 widget test xanh.**
+- `apps/sangmorse_app`: Android + Windows, màn luyện thu (Farnsworth, tốc độ hiệu dụng đo được, chấm điểm), bảng mã ITU tương tác và màn hiệu chỉnh (âm thử tự dừng, cảnh báo tai nghe, đo độ trễ bằng chạm); phát WAV tổng hợp qua SoLoud. **8 widget test xanh.**
 - Workspace Dart + melos, lint chặt, CI GitHub Actions.
 
 Chưa có:
 
-- Đo latency/độ trôi audio trên thiết bị Android thật và laptop thật.
+- Đo latency tuyệt đối/độ trôi audio trên thiết bị Android thật và laptop thật (màn hiệu chỉnh mới đo độ trễ cảm nhận, gồm cả phản xạ tay).
+- Audio session/focus và wakelock khi có cuộc gọi.
 - Exam server LAN và kiosk.
 - Lưu hồ sơ/tiến độ (DB) và SRS.
 
@@ -59,7 +60,7 @@ cd packages/audio_engine; dart run tool/render_demo.dart   # render artifacts/*.
 
 ## Bước tiếp theo
 
-1. Chạy app trên 1 Android tablet + 1 laptop Windows, đo latency và độ trôi của SoLoud (E2-02).
-2. Thêm calibration/test tone và đo mức âm lượng (E2-08).
+1. Chạy app trên 1 Android tablet + 1 laptop Windows, đo latency tuyệt đối và độ trôi của SoLoud (E2-02); đối chiếu với số đo trên màn Hiệu chỉnh.
+2. Thêm audio session/focus + wakelock để không mất tiếng khi có cuộc gọi (E2-09).
 3. Spike exam server `shelf` + WebSocket với 5 client, QR join (E5-01).
 4. Bắt đầu lưu hồ sơ/tiến độ cục bộ (drift/SQLite) và SRS.

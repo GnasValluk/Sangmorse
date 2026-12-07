@@ -46,7 +46,10 @@ void _render(
 
   final markWindow = _longestMarkWindow(schedule, audio.sampleRate);
   final frequency = _estimateFrequency(
-    audio.samples.sublist(markWindow.start, markWindow.start + markWindow.length),
+    audio.samples.sublist(
+      markWindow.start,
+      markWindow.start + markWindow.length,
+    ),
     audio.sampleRate,
   );
   stdout.writeln(
@@ -71,7 +74,8 @@ void _render(
   var bestStart = 0;
   var bestLength = 0;
   for (final segment in schedule.segments) {
-    final count = (segment.duration.inMicroseconds * sampleRate / 1000000).round();
+    final count = (segment.duration.inMicroseconds * sampleRate / 1000000)
+        .round();
     if (segment.on && count > bestLength) {
       bestStart = offset;
       bestLength = count;
@@ -81,10 +85,7 @@ void _render(
   return (start: bestStart, length: bestLength);
 }
 
-double _estimateFrequency(
-  List<double> samples,
-  int sampleRate,
-) {
+double _estimateFrequency(List<double> samples, int sampleRate) {
   final window = samples;
   var crossings = 0;
   for (var i = 1; i < window.length; i++) {

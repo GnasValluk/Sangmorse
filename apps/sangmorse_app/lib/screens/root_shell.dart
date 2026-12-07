@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../audio/morse_player.dart';
+import 'calibration_screen.dart';
 import 'home_screen.dart';
 import 'morse_table_screen.dart';
 
@@ -37,6 +38,7 @@ class _RootShellState extends State<RootShell> {
     final pages = <Widget>[
       HomeScreen(player: _player),
       MorseTableScreen(player: _player),
+      CalibrationScreen(player: _player),
     ];
     final wide = MediaQuery.sizeOf(context).width >= 900;
 
@@ -63,6 +65,11 @@ class _RootShellState extends State<RootShell> {
                   selectedIcon: Icon(Icons.grid_view, color: Colors.black),
                   label: Text('Bảng mã'),
                 ),
+                NavigationRailDestination(
+                  icon: Icon(Icons.tune),
+                  selectedIcon: Icon(Icons.tune, color: Colors.black),
+                  label: Text('Hiệu chỉnh'),
+                ),
               ],
             ),
             const VerticalDivider(width: 1),
@@ -84,10 +91,8 @@ class _RootShellState extends State<RootShell> {
             icon: Icon(Icons.headphones),
             label: 'Luyện tập',
           ),
-          NavigationDestination(
-            icon: Icon(Icons.grid_view),
-            label: 'Bảng mã',
-          ),
+          NavigationDestination(icon: Icon(Icons.grid_view), label: 'Bảng mã'),
+          NavigationDestination(icon: Icon(Icons.tune), label: 'Hiệu chỉnh'),
         ],
       ),
     );

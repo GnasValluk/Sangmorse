@@ -20,8 +20,9 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   late final MorsePlayer _player;
-  final TextEditingController _messageController =
-      TextEditingController(text: 'PARIS PARIS');
+  final TextEditingController _messageController = TextEditingController(
+    text: 'PARIS PARIS',
+  );
   final TextEditingController _answerController = TextEditingController();
 
   double _wpm = 20;
@@ -56,8 +57,10 @@ class _HomeScreenState extends State<HomeScreen> {
   double get _effectiveWpm =>
       _farnsworth && _farnsworthWpm < _wpm ? _farnsworthWpm : _wpm;
 
-  TimingConfig get _timing =>
-      TimingConfig(wpm: _wpm, farnsworthWpm: _farnsworth ? _effectiveWpm : null);
+  TimingConfig get _timing => TimingConfig(
+    wpm: _wpm,
+    farnsworthWpm: _farnsworth ? _effectiveWpm : null,
+  );
 
   Future<void> _play(String text) async {
     _uiTimer?.cancel();
@@ -163,7 +166,10 @@ class _HomeScreenState extends State<HomeScreen> {
                           children: [
                             Expanded(flex: 3, child: _buildListenCard(context)),
                             const SizedBox(width: 20),
-                            Expanded(flex: 2, child: _buildPracticeCard(context)),
+                            Expanded(
+                              flex: 2,
+                              child: _buildPracticeCard(context),
+                            ),
                           ],
                         );
                       }
@@ -276,8 +282,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   max: _wpm,
                   divisions: 25,
                   label: '${_effectiveWpm.round()} WPM',
-                  onChanged: (value) =>
-                      setState(() => _farnsworthWpm = value),
+                  onChanged: (value) => setState(() => _farnsworthWpm = value),
                 ),
               ),
             const SizedBox(height: 8),
@@ -287,10 +292,7 @@ class _HomeScreenState extends State<HomeScreen> {
               spacing: 10,
               runSpacing: 10,
               children: [
-                _InfoChip(
-                  label: 'dot',
-                  value: '${unit.toStringAsFixed(0)} ms',
-                ),
+                _InfoChip(label: 'dot', value: '${unit.toStringAsFixed(0)} ms'),
                 _InfoChip(
                   label: 'dash',
                   value: '${(unit * 3).toStringAsFixed(0)} ms',
@@ -315,7 +317,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     onPressed: _isPlaying
                         ? null
                         : () => _play(_messageController.text),
-                    icon: Icon(_isPlaying ? Icons.graphic_eq : Icons.play_arrow),
+                    icon: Icon(
+                      _isPlaying ? Icons.graphic_eq : Icons.play_arrow,
+                    ),
                     label: Text(_isPlaying ? 'Đang phát…' : 'Phát'),
                   ),
                 ),
@@ -378,8 +382,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(width: 12),
                 IconButton.filledTonal(
                   tooltip: 'Phát lại',
-                  onPressed:
-                      _practiceTarget == null ? null : () => _play(_practiceTarget!),
+                  onPressed: _practiceTarget == null
+                      ? null
+                      : () => _play(_practiceTarget!),
                   icon: const Icon(Icons.replay),
                 ),
               ],
@@ -408,10 +413,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             if (report != null) ...[
               const SizedBox(height: 20),
-              _ScorePanel(
-                report: report,
-                target: _practiceTarget ?? '',
-              ),
+              _ScorePanel(report: report, target: _practiceTarget ?? ''),
             ],
           ],
         ),
@@ -618,7 +620,9 @@ class _MorseCell extends StatelessWidget {
       width: 56,
       padding: const EdgeInsets.symmetric(vertical: 8),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
+        color: theme.colorScheme.surfaceContainerHighest.withValues(
+          alpha: 0.45,
+        ),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
           color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
@@ -726,6 +730,9 @@ class _ScorePanel extends StatelessWidget {
   String _topConfusions(Map<String, int> confusion) {
     final entries = confusion.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
-    return entries.take(3).map((entry) => '${entry.key} ×${entry.value}').join(', ');
+    return entries
+        .take(3)
+        .map((entry) => '${entry.key} ×${entry.value}')
+        .join(', ');
   }
 }

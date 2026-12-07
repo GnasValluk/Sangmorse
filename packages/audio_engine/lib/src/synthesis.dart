@@ -14,10 +14,10 @@ final class ToneConfig {
     this.sampleRate = 48000,
     this.amplitude = 0.8,
     this.rampMs = 5,
-  })  : assert(frequencyHz > 0),
-        assert(sampleRate > 0),
-        assert(amplitude > 0 && amplitude <= 1),
-        assert(rampMs >= 0);
+  }) : assert(frequencyHz > 0),
+       assert(sampleRate > 0),
+       assert(amplitude > 0 && amplitude <= 1),
+       assert(rampMs >= 0);
 
   /// Tone frequency in Hz.
   final double frequencyHz;
@@ -32,9 +32,8 @@ final class ToneConfig {
   final double rampMs;
 
   /// Ramp length in samples (at least 1 when rampMs > 0).
-  int get rampSamples => rampMs <= 0
-      ? 0
-      : math.max(1, (rampMs * sampleRate / 1000).round());
+  int get rampSamples =>
+      rampMs <= 0 ? 0 : math.max(1, (rampMs * sampleRate / 1000).round());
 
   @override
   String toString() =>
@@ -101,25 +100,12 @@ SynthesizedAudio synthesizeMorse(
     config.sampleRate,
   );
   final output = Float32List(totalSamples);
-  final ramp = config.rampSamples;
-  final angularStep = 2 * math.pi * config.frequencyHz / config.sampleRate;
   var offset = 0;
 
   for (final segment in schedule.segments) {
     final count = _samplesForDuration(segment.duration, config.sampleRate);
     if (segment.on) {
-      final localRamp = math.min(ramp, count ~/ 2);
-      for (var i = 0; i < count; i++) {
-        var envelope = config.amplitude;
-        if (localRamp > 0) {
-          if (i < localRamp) {
-            envelope *= 0.5 * (1 - math.cos(math.pi * i / localRamp));
-          } else if (i >= count - localRamp) {
-            envelope *= 0.5 * (1 - math.cos(math.pi * (count - 1 - i) / localRamp));
-          }
-        }
-        output[offset + i] = envelope * math.sin(angularStep * i);
-      }
+      _writeTone(output, offset, count, config);
     }
     offset += count;
   }
@@ -129,6 +115,48 @@ SynthesizedAudio synthesizeMorse(
     sampleRate: config.sampleRate,
     tone: config,
   );
+}
+
+/// Renders a continuous sine tone of [duration] for calibration and testing.
+///
+/// The tone is windowed with the same raised-cosine ramps as Morse marks, so it
+/// starts and ends at zero and never produces a key click. Playback length is
+/// limited by the caller; the app caps test tones at a few seconds.
+SynthesizedAudio synthesizeTone(
+  Duration duration, {
+  ToneConfig config = const ToneConfig(),
+}) {
+  if (duration.isNegative) {
+    throw ArgumentError.value(duration, 'duration', 'must not be negative');
+  }
+  final totalSamples = _samplesForDuration(duration, config.sampleRate);
+  final output = Float32List(totalSamples);
+  _writeTone(output, 0, totalSamples, config);
+
+  return SynthesizedAudio(
+    samples: output,
+    sampleRate: config.sampleRate,
+    tone: config,
+  );
+}
+
+/// Writes [count] samples of the configured sine tone at [offset].
+void _writeTone(Float32List output, int offset, int count, ToneConfig config) {
+  if (count <= 0) return;
+  final ramp = math.min(config.rampSamples, count ~/ 2);
+  final angularStep = 2 * math.pi * config.frequencyHz / config.sampleRate;
+
+  for (var i = 0; i < count; i++) {
+    var envelope = config.amplitude;
+    if (ramp > 0) {
+      if (i < ramp) {
+        envelope *= 0.5 * (1 - math.cos(math.pi * i / ramp));
+      } else if (i >= count - ramp) {
+        envelope *= 0.5 * (1 - math.cos(math.pi * (count - 1 - i) / ramp));
+      }
+    }
+    output[offset + i] = envelope * math.sin(angularStep * i);
+  }
 }
 
 int _samplesForDuration(Duration duration, int sampleRate) {
