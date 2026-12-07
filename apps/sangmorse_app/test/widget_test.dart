@@ -92,6 +92,19 @@ void main() {
     expect(find.textContaining('hiệu dụng'), findsOneWidget);
   });
 
+  testWidgets('opens the timed self-test from the practice card', (
+    tester,
+  ) async {
+    await _pumpApp(tester, FakeMorsePlayer());
+
+    await tester.ensureVisible(find.byKey(const Key('openSelfTest')));
+    await tester.tap(find.byKey(const Key('openSelfTest')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Cấu hình bài kiểm tra'), findsOneWidget);
+    expect(find.byKey(const Key('selfTestStart')), findsOneWidget);
+  });
+
   testWidgets('Morse table plays a raw pattern for the tapped character', (
     tester,
   ) async {

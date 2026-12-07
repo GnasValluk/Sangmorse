@@ -94,9 +94,12 @@ final class ExamServer {
   ///
   /// [publicUri] is the URI the teacher used to reach the server; it is used to
   /// build the QR join URI. When omitted, the first LAN address is used.
+  /// [candidates] pre-seeds the roster: when non-empty, only listed candidate
+  /// numbers may join and their names come from the roster.
   Future<Map<String, Object?>> createExam(
     ExamSpec spec, {
     Uri? publicUri,
+    List<RosterEntry> candidates = const [],
   }) async {
     final exam = _Exam(
       id: newEntityId(random: _random),
@@ -108,14 +111,52 @@ final class ExamServer {
       spec: spec,
       createdAt: _clock(),
     );
+
+    final seen = <String>{};
+    for (final entry in candidates) {
+      final candidateNo = entry.candidateNo.trim();
+      if (candidateNo.isEmpty) {
+        throw const FormatException('candidateNo must not be empty');
+      }
+      if (!seen.add(candidateNo)) {
+        throw FormatException('duplicate candidateNo: $candidateNo');
+      }
+      final id = newEntityId(random: _random);
+      final candidate = _Candidate(
+        exam: exam,
+        id: id,
+        no: candidateNo,
+        name: entry.name.trim(),
+        token: randomCode(length: 40, random: _random),
+        message: generateCandidateMessage(
+          masterSeed: exam.masterSeed,
+          candidateId: id,
+          config: spec.messageConfig,
+        ),
+        joinedAt: null,
+      );
+      exam.candidatesByNo[candidateNo] = candidate;
+      _candidatesByToken[candidate.token] = candidate;
+    }
+
     _exams[exam.code] = exam;
+    exam.rosterEnforced = candidates.isNotEmpty;
     _audit(
       exam,
       actor: 'teacher',
       action: 'exam.create',
       target: exam.id,
-      meta: {'title': spec.title},
+      meta: {'title': spec.title, 'rosterSize': candidates.length},
     );
+    if (candidates.isNotEmpty) {
+      _audit(
+        exam,
+        actor: 'teacher',
+        action: 'exam.roster',
+        target: exam.id,
+        meta: {'candidates': candidates.length},
+      );
+    }
 
     final host = publicUri?.host ?? await _bestLanHost();
     final effectivePort = publicUri?.port ?? port;
@@ -136,6 +177,7 @@ final class ExamServer {
       'teacherToken': exam.teacherToken,
       'createdAt': exam.createdAt.toUtc().toIso8601String(),
       'endsAt': exam.endsAt?.toUtc().toIso8601String(),
+      'rosterSize': candidates.length,
     };
   }
 
@@ -200,7 +242,11 @@ final class ExamServer {
         final spec = ExamSpec.fromJson(
           specJson is Map<String, Object?> ? specJson : body,
         );
-        final summary = await createExam(spec, publicUri: request.requestedUri);
+        final summary = await createExam(
+          spec,
+          candidates: _rosterFromBody(body),
+          publicUri: request.requestedUri,
+        );
         return _json(201, summary);
       }
 
@@ -217,6 +263,9 @@ final class ExamServer {
         }
         if (request.method == 'POST' && segments[3] == 'events') {
           return await _clientEvent(request, exam);
+        }
+        if (request.method == 'GET' && segments[3] == 'results.csv') {
+          return _resultsCsv(request, exam);
         }
       }
 
@@ -269,6 +318,9 @@ final class ExamServer {
 
     var candidate = exam.candidatesByNo[candidateNo];
     if (candidate == null) {
+      if (exam.rosterEnforced) {
+        return _json(403, {'error': 'not_on_roster'});
+      }
       if (exam.candidatesByNo.length >= 500) {
         return _json(409, {'error': 'exam_full'});
       }
@@ -284,16 +336,23 @@ final class ExamServer {
           candidateId: id,
           config: exam.spec.messageConfig,
         ),
-        joinedAt: _clock(),
+        joinedAt: null,
       );
       exam.candidatesByNo[candidateNo] = candidate;
       _candidatesByToken[candidate.token] = candidate;
+    }
+
+    if (candidate.joinedAt == null) {
+      candidate.joinedAt = _clock();
+      if (candidate.name.isEmpty && name.isNotEmpty) {
+        candidate.name = name;
+      }
       _audit(
         exam,
         actor: 'candidate:$candidateNo',
         action: 'exam.join',
         target: candidate.id,
-        meta: {'name': name},
+        meta: {'name': candidate.name, 'roster': exam.rosterEnforced},
       );
     }
 
@@ -354,6 +413,27 @@ final class ExamServer {
       },
     );
     return _json(202, {'ok': true});
+  }
+
+  /// Parses `candidatesCsv` or `candidates` from the create-exam body.
+  static List<RosterEntry> _rosterFromBody(Map<String, Object?> body) {
+    final rawCsv = body['candidatesCsv'];
+    if (rawCsv is String && rawCsv.trim().isNotEmpty) {
+      return parseCandidateCsv(rawCsv);
+    }
+    final rawList = body['candidates'];
+    if (rawList == null) return const [];
+    if (rawList is! List) {
+      throw const FormatException('candidates must be a list or CSV string');
+    }
+    final entries = <RosterEntry>[];
+    for (final item in rawList) {
+      if (item is! Map<String, Object?>) {
+        throw const FormatException('each candidate must be an object');
+      }
+      entries.add(RosterEntry.fromJson(item));
+    }
+    return entries;
   }
 
   _Candidate? _candidateFromRequest(Request request, _Exam exam) {
@@ -425,7 +505,7 @@ final class ExamServer {
             'candidateId': candidate.id,
             'candidateNo': candidate.no,
             'name': candidate.name,
-            'joinedAt': candidate.joinedAt.toUtc().toIso8601String(),
+            'joinedAt': candidate.joinedAt?.toUtc().toIso8601String(),
             'submittedAt': candidate.signedResult?['submittedAt'],
             'score': candidate.score,
           },
@@ -436,6 +516,59 @@ final class ExamServer {
       ],
       'audit': [for (final entry in exam.audit) entry.toJson()],
     });
+  }
+
+  /// Teacher-only CSV export, including candidates who have not submitted yet.
+  Response _resultsCsv(Request request, _Exam exam) {
+    if (!_isTeacher(request, exam)) {
+      return _json(401, {'error': 'unauthorized'});
+    }
+    final rows = <List<String>>[
+      const [
+        'candidateNo',
+        'name',
+        'score',
+        'submittedAt',
+        'correctCharacters',
+        'substitutions',
+        'missing',
+        'extra',
+      ],
+      for (final candidate in exam.candidatesByNo.values)
+        [
+          candidate.no,
+          candidate.name,
+          _csvValue(candidate.signedResult?['score']),
+          _csvValue(candidate.signedResult?['submittedAt']),
+          _csvValue(candidate.signedResult?['correctCharacters']),
+          _csvValue(candidate.signedResult?['substitutions']),
+          _csvValue(candidate.signedResult?['missing']),
+          _csvValue(candidate.signedResult?['extra']),
+        ],
+    ];
+    final csv =
+        '\uFEFF${rows.map((row) => row.map(_csvCell).join(',')).join('\r\n')}\r\n';
+    return Response.ok(
+      csv,
+      headers: {
+        'content-type': 'text/csv; charset=utf-8',
+        'content-disposition':
+            'attachment; filename="exam-${exam.code}-results.csv"',
+        'cache-control': 'no-store',
+      },
+    );
+  }
+
+  static String _csvValue(Object? value) => value == null ? '' : '$value';
+
+  static String _csvCell(String value) {
+    final needsQuotes =
+        value.contains(',') ||
+        value.contains('"') ||
+        value.contains('\n') ||
+        value.contains('\r');
+    if (!needsQuotes) return value;
+    return '"${value.replaceAll('"', '""')}"';
   }
 
   bool _isTeacher(Request request, _Exam exam) {
@@ -594,6 +727,7 @@ final class _Exam {
   final DateTime createdAt;
 
   DateTime? startedAt;
+  bool rosterEnforced = false;
   final Map<String, _Candidate> candidatesByNo = {};
   final List<_AuditEntry> audit = [];
 
@@ -615,11 +749,11 @@ final class _Candidate {
   final _Exam exam;
   final String id;
   final String no;
-  final String name;
   final String token;
   final String message;
-  final DateTime joinedAt;
 
+  String name;
+  DateTime? joinedAt;
   Uint8List? wav;
   int? score;
   Map<String, Object?>? signedResult;

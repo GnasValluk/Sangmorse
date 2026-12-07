@@ -7,6 +7,7 @@ import 'package:ui_kit/ui_kit.dart';
 import '../audio/morse_player.dart';
 import '../data/progress_controller.dart';
 import '../data/progress_models.dart';
+import 'self_test_screen.dart';
 
 /// Main training screen: listen, inspect timing, generate and score exercises.
 class HomeScreen extends StatefulWidget {
@@ -488,6 +489,27 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 20),
               _ScorePanel(report: report, target: _practiceTarget ?? ''),
             ],
+            const Divider(height: 32),
+            ListTile(
+              key: const Key('openSelfTest'),
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.assignment_turned_in),
+              title: const Text('Bài kiểm tra 50 nhóm'),
+              subtitle: const Text(
+                'Chữ, số hoặc hỗn hợp; hẹn giờ, tự nộp, xem lỗi từng ký tự.',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => SelfTestScreen(
+                      player: _player,
+                      progress: widget.progress,
+                    ),
+                  ),
+                );
+              },
+            ),
           ],
         ),
       ),

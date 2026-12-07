@@ -1,0 +1,875 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:morse_core/morse_core.dart';
+import 'package:ui_kit/ui_kit.dart';
+
+import '../audio/morse_player.dart';
+import '../data/progress_controller.dart';
+import '../data/progress_models.dart';
+
+/// Timed self-test with 1–50 groups of letters, digits or both.
+///
+/// The learner hears the message once, may replay it a configurable number of
+/// times while the clock runs, and submits before or when the timer expires.
+/// Results show per-character differences and are stored in the local profile.
+class SelfTestScreen extends StatefulWidget {
+  /// Creates the self-test screen.
+  const SelfTestScreen({
+    super.key,
+    required this.player,
+    this.progress,
+    this.seed,
+    this.initialGroups = 50,
+    this.initialTimeLimitMinutes = 8,
+    this.initialWpm,
+  });
+
+  /// Shared audio player.
+  final MorsePlayer player;
+
+  /// Optional local profile; when present, attempts and settings are saved.
+  final ProgressController? progress;
+
+  /// Optional generation seed for deterministic tests.
+  final int? seed;
+
+  /// Default number of groups in the setup form.
+  final int initialGroups;
+
+  /// Default time limit in minutes.
+  final int initialTimeLimitMinutes;
+
+  /// Optional starting speed, otherwise taken from the profile.
+  final double? initialWpm;
+
+  @override
+  State<SelfTestScreen> createState() => _SelfTestScreenState();
+}
+
+enum _Phase { setup, running, finished }
+
+class _SelfTestScreenState extends State<SelfTestScreen> {
+  static const _groupSize = 5;
+
+  final TextEditingController _answer = TextEditingController();
+  late double _wpm;
+  late double _tone;
+  late int _groups;
+  late int _timeLimitMinutes;
+  MessageKind _kind = MessageKind.letters;
+  int _replaysAllowed = 1;
+  int _replaysUsed = 0;
+
+  _Phase _phase = _Phase.setup;
+  String? _target;
+  int? _previousScore;
+  ScoreReport? _report;
+  List<DiffSegment> _diff = const [];
+  String? _error;
+  bool _playingAudio = false;
+  int _remainingSeconds = 0;
+  int _durationSeconds = 0;
+  Timer? _ticker;
+  Timer? _playTimer;
+  bool _settingsSynced = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _groups = widget.initialGroups.clamp(5, 50).toInt();
+    _timeLimitMinutes = widget.initialTimeLimitMinutes.clamp(1, 30).toInt();
+    final settings = widget.progress?.data.settings;
+    _wpm = (widget.initialWpm ?? settings?.wpm ?? 20)
+        .clamp(15.0, 50.0)
+        .toDouble();
+    _tone = settings?.toneHz ?? 650;
+    final progress = widget.progress;
+    if (progress != null) {
+      _settingsSynced = progress.isLoaded;
+      progress.addListener(_onProgressChanged);
+    }
+  }
+
+  void _onProgressChanged() {
+    final progress = widget.progress;
+    if (progress == null ||
+        _settingsSynced ||
+        !progress.isLoaded ||
+        _phase != _Phase.setup) {
+      return;
+    }
+    _settingsSynced = true;
+    setState(() {
+      _wpm = progress.data.settings.wpm.clamp(15.0, 50.0).toDouble();
+      _tone = progress.data.settings.toneHz;
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    _playTimer?.cancel();
+    widget.progress?.removeListener(_onProgressChanged);
+    _answer.dispose();
+    unawaited(widget.player.stop());
+    super.dispose();
+  }
+
+  int get _secondsLeft => _remainingSeconds.clamp(0, 1 << 30);
+
+  void _start() {
+    _ticker?.cancel();
+    _playTimer?.cancel();
+    final generated = generateMessage(
+      MessageConfig(groups: _groups, groupSize: _groupSize, kind: _kind),
+      seed: widget.seed,
+    );
+    PracticeAttempt? previous;
+    for (final attempt in widget.progress?.data.attempts ?? const []) {
+      if (attempt.mode == 'self_test') {
+        previous = attempt;
+        break;
+      }
+    }
+
+    setState(() {
+      _target = generated.text;
+      _report = null;
+      _diff = const [];
+      _error = null;
+      _phase = _Phase.running;
+      _remainingSeconds = _timeLimitMinutes * 60;
+      _durationSeconds = 0;
+      _replaysUsed = 0;
+      _previousScore = previous?.score;
+      _answer.clear();
+    });
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+    unawaited(_playTarget(consumeReplay: false));
+  }
+
+  void _tick() {
+    if (_phase != _Phase.running) return;
+    if (_remainingSeconds <= 1) {
+      setState(() => _remainingSeconds = 0);
+      unawaited(_submit(auto: true));
+      return;
+    }
+    setState(() => _remainingSeconds--);
+  }
+
+  Future<void> _playTarget({bool consumeReplay = true}) async {
+    final target = _target;
+    if (target == null) return;
+    if (_phase == _Phase.running &&
+        consumeReplay &&
+        _replaysUsed >= _replaysAllowed) {
+      return;
+    }
+    if (_phase == _Phase.running && consumeReplay) {
+      _replaysUsed++;
+    }
+
+    _playTimer?.cancel();
+    setState(() {
+      _playingAudio = true;
+      _error = null;
+    });
+    try {
+      await widget.player.play(text: target, wpm: _wpm, frequencyHz: _tone);
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _playingAudio = false;
+        _error = 'Không phát được: $error';
+      });
+      return;
+    }
+    if (!mounted) return;
+    final duration = scheduleText(
+      target,
+      TimingConfig(wpm: _wpm),
+    ).totalDuration;
+    _playTimer = Timer(duration + const Duration(milliseconds: 200), () {
+      if (mounted) setState(() => _playingAudio = false);
+    });
+  }
+
+  Future<void> _submit({bool auto = false}) async {
+    if (_phase != _Phase.running) return;
+    final target = _target;
+    if (target == null) return;
+
+    _ticker?.cancel();
+    final report = score(target, _answer.text);
+    final diff = diffCharacters(target, _answer.text);
+    final durationSeconds = _timeLimitMinutes * 60 - _remainingSeconds;
+
+    setState(() {
+      _phase = _Phase.finished;
+      _report = report;
+      _diff = diff;
+      _durationSeconds = durationSeconds;
+      _error = auto ? 'Hết giờ, bài được nộp tự động.' : null;
+    });
+
+    final progress = widget.progress;
+    if (progress == null) return;
+    await progress.recordAttempt(
+      PracticeAttempt(
+        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        at: DateTime.now(),
+        target: target,
+        input: report.input,
+        score: report.score,
+        wpm: _wpm,
+        toneHz: _tone,
+        confusion: report.confusion,
+        mode: 'self_test',
+      ),
+    );
+    await progress.updateSettings(
+      progress.data.settings.copyWith(wpm: _wpm, toneHz: _tone),
+    );
+  }
+
+  void _reset() {
+    _ticker?.cancel();
+    _playTimer?.cancel();
+    unawaited(widget.player.stop());
+    setState(() {
+      _phase = _Phase.setup;
+      _target = null;
+      _report = null;
+      _diff = const [];
+      _error = null;
+      _playingAudio = false;
+      _remainingSeconds = 0;
+      _replaysUsed = 0;
+      _previousScore = null;
+      _durationSeconds = 0;
+      _answer.clear();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Tự kiểm tra'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: Chip(
+              avatar: const Icon(Icons.timer_outlined, size: 18),
+              label: Text(
+                _phase == _Phase.running
+                    ? _formatClock(_secondsLeft)
+                    : '$_timeLimitMinutes phút',
+              ),
+            ),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 900),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Nghe một lần, nhập lại, xem lỗi từng ký tự.',
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Bài kiểm tra chuẩn 50 nhóm, hết giờ tự nộp. '
+                    'Đáp án chỉ hiện sau khi nộp.',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  if (_error != null) ...[
+                    const SizedBox(height: 12),
+                    _Notice(
+                      message: _error!,
+                      isError: _phase != _Phase.finished,
+                    ),
+                  ],
+                  const SizedBox(height: 20),
+                  switch (_phase) {
+                    _Phase.setup => _buildSetup(context),
+                    _Phase.running => _buildRunning(context),
+                    _Phase.finished => _buildResult(context),
+                  },
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSetup(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Cấu hình bài kiểm tra',
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 16),
+            SegmentedButton<MessageKind>(
+              key: const Key('selfTestKind'),
+              segments: const [
+                ButtonSegment(value: MessageKind.letters, label: Text('Chữ')),
+                ButtonSegment(value: MessageKind.digits, label: Text('Số')),
+                ButtonSegment(value: MessageKind.mixed, label: Text('Hỗn hợp')),
+              ],
+              selected: {_kind},
+              onSelectionChanged: (selection) =>
+                  setState(() => _kind = selection.first),
+            ),
+            const SizedBox(height: 16),
+            _SliderRow(
+              label: 'Số nhóm',
+              value: '$_groups',
+              child: Slider(
+                key: const Key('selfTestGroups'),
+                value: _groups.toDouble(),
+                min: 5,
+                max: 50,
+                divisions: 45,
+                label: '$_groups nhóm',
+                onChanged: (value) => setState(() => _groups = value.round()),
+              ),
+            ),
+            _SliderRow(
+              label: 'Tốc độ',
+              value: '${_wpm.round()} WPM',
+              child: Slider(
+                key: const Key('selfTestWpm'),
+                value: _wpm,
+                min: 15,
+                max: 50,
+                divisions: 35,
+                label: '${_wpm.round()} WPM',
+                onChanged: (value) => setState(() => _wpm = value),
+              ),
+            ),
+            _SliderRow(
+              label: 'Âm sắc',
+              value: '${_tone.round()} Hz',
+              child: Slider(
+                value: _tone,
+                min: 400,
+                max: 1000,
+                divisions: 12,
+                label: '${_tone.round()} Hz',
+                onChanged: (value) => setState(() => _tone = value),
+              ),
+            ),
+            _SliderRow(
+              label: 'Thời gian',
+              value: '$_timeLimitMinutes phút',
+              child: Slider(
+                key: const Key('selfTestMinutes'),
+                value: _timeLimitMinutes.toDouble(),
+                min: 1,
+                max: 30,
+                divisions: 29,
+                label: '$_timeLimitMinutes phút',
+                onChanged: (value) =>
+                    setState(() => _timeLimitMinutes = value.round()),
+              ),
+            ),
+            _SliderRow(
+              label: 'Nghe lại',
+              value: '$_replaysAllowed lần',
+              child: Slider(
+                key: const Key('selfTestReplays'),
+                value: _replaysAllowed.toDouble(),
+                min: 0,
+                max: 3,
+                divisions: 3,
+                label: '$_replaysAllowed lần',
+                onChanged: (value) =>
+                    setState(() => _replaysAllowed = value.round()),
+              ),
+            ),
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              key: const Key('selfTestStart'),
+              onPressed: _start,
+              icon: const Icon(Icons.play_circle_outline),
+              label: const Text('Bắt đầu kiểm tra'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRunning(BuildContext context) {
+    final theme = Theme.of(context);
+    final lowTime = _remainingSeconds <= 60;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      _playingAudio ? Icons.graphic_eq : Icons.headphones,
+                      color: theme.colorScheme.primary,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      _playingAudio ? 'Đang phát đề…' : 'Đề đã phát xong',
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    const Spacer(),
+                    Container(
+                      key: const Key('selfTestClock'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: (lowTime ? AppColors.red : AppColors.teal)
+                            .withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        _formatClock(_secondsLeft),
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: lowTime ? AppColors.red : AppColors.teal,
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '$_groups nhóm · ${_wpm.round()} WPM · '
+                  'còn ${_replaysAllowed - _replaysUsed} lần nghe lại',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  key: const Key('selfTestAnswer'),
+                  controller: _answer,
+                  maxLines: 5,
+                  minLines: 2,
+                  textCapitalization: TextCapitalization.characters,
+                  decoration: const InputDecoration(
+                    labelText: 'Bản điện thu được',
+                    hintText: 'Nhập những gì bạn nghe được…',
+                    prefixIcon: Icon(Icons.keyboard),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  children: [
+                    OutlinedButton.icon(
+                      key: const Key('selfTestReplay'),
+                      onPressed:
+                          _replaysUsed >= _replaysAllowed || _playingAudio
+                          ? null
+                          : () => _playTarget(),
+                      icon: const Icon(Icons.replay),
+                      label: Text(
+                        'Nghe lại (${_replaysAllowed - _replaysUsed})',
+                      ),
+                    ),
+                    FilledButton.icon(
+                      key: const Key('selfTestSubmit'),
+                      onPressed: () => _submit(),
+                      icon: const Icon(Icons.send),
+                      label: const Text('Nộp bài'),
+                    ),
+                    TextButton.icon(
+                      onPressed: _reset,
+                      icon: const Icon(Icons.close),
+                      label: const Text('Hủy'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          'Bài tự nộp khi hết giờ. Nghe lại chỉ tính từ lần thứ hai.',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildResult(BuildContext context) {
+    final theme = Theme.of(context);
+    final report = _report;
+    if (report == null) return const SizedBox.shrink();
+    final passed = report.passed;
+    final color = passed ? AppColors.green : AppColors.red;
+    final previous = _previousScore;
+    final delta = previous == null ? null : report.score - previous;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      '${report.score}',
+                      key: const Key('selfTestScore'),
+                      style: theme.textTheme.displayMedium?.copyWith(
+                        color: color,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10, left: 6),
+                      child: Text(
+                        '/100 · ${passed ? 'Đạt' : 'Chưa đạt'}',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: color,
+                        ),
+                      ),
+                    ),
+                    const Spacer(),
+                    Chip(
+                      avatar: const Icon(Icons.schedule, size: 18),
+                      label: Text(_formatClock(_durationSeconds)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Đúng ${report.correctCharacters} · '
+                  'Sai ${report.substitutions} · '
+                  'Thiếu ${report.missing} · '
+                  'Thừa ${report.extra}',
+                  style: theme.textTheme.bodyMedium,
+                ),
+                if (delta != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    delta == 0
+                        ? 'Bằng lần kiểm tra trước ($previous điểm).'
+                        : delta > 0
+                        ? 'Tăng $delta điểm so với lần trước ($previous).'
+                        : 'Giảm ${-delta} điểm so với lần trước ($previous).',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+                if (report.confusion.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    'Nhầm lẫn: ${_topConfusions(report.confusion)}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                Text(
+                  'Đối chiếu từng ký tự',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                _DiffView(diff: _diff),
+                const SizedBox(height: 16),
+                Text(
+                  'Đáp án',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                SelectableText(
+                  _target ?? '',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontFamily: 'monospace',
+                    letterSpacing: 1,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  children: [
+                    OutlinedButton.icon(
+                      key: const Key('selfTestReplayAnswer'),
+                      onPressed: _playingAudio ? null : () => _playTarget(),
+                      icon: const Icon(Icons.volume_up),
+                      label: const Text('Nghe lại đáp án'),
+                    ),
+                    FilledButton.icon(
+                      key: const Key('selfTestAgain'),
+                      onPressed: _start,
+                      icon: const Icon(Icons.replay),
+                      label: const Text('Thi lại'),
+                    ),
+                    TextButton.icon(
+                      onPressed: _reset,
+                      icon: const Icon(Icons.tune),
+                      label: const Text('Đổi cấu hình'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  _suggestion(report),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  String _suggestion(ScoreReport report) {
+    if (report.score >= 95) {
+      return 'Rất tốt. Thử tăng tốc độ thêm 2 WPM ở lần sau.';
+    }
+    if (report.score >= 90) {
+      return 'Đạt. Giữ tốc độ này thêm một phiên rồi tăng 2 WPM.';
+    }
+    if (report.score >= 70) {
+      return 'Gần đạt. Ôn các ký tự nhầm ở tốc độ thấp hơn 2–3 WPM.';
+    }
+    return 'Nên giảm tốc độ 3–5 WPM và luyện lại nhóm ký tự hay nhầm.';
+  }
+
+  static String _formatClock(int seconds) {
+    final minutes = seconds ~/ 60;
+    final rest = (seconds % 60).toString().padLeft(2, '0');
+    return '$minutes:$rest';
+  }
+
+  static String _topConfusions(Map<String, int> confusion) {
+    final entries = confusion.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    return entries
+        .take(3)
+        .map((entry) => '${entry.key} ×${entry.value}')
+        .join(', ');
+  }
+}
+
+class _DiffView extends StatelessWidget {
+  const _DiffView({required this.diff});
+
+  final List<DiffSegment> diff;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Semantics(
+      label: 'Đối chiếu từng ký tự giữa đáp án và bài làm',
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainerHighest.withValues(
+            alpha: 0.35,
+          ),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Wrap(
+          spacing: 3,
+          runSpacing: 4,
+          children: [for (final segment in diff) _DiffChip(segment: segment)],
+        ),
+      ),
+    );
+  }
+}
+
+class _DiffChip extends StatelessWidget {
+  const _DiffChip({required this.segment});
+
+  final DiffSegment segment;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    if (segment.kind == DiffKind.match && segment.expected.trim().isEmpty) {
+      return const SizedBox(width: 10);
+    }
+
+    final (label, color, description) = switch (segment.kind) {
+      DiffKind.match => (
+        segment.expected,
+        AppColors.green,
+        'đúng ${segment.expected}',
+      ),
+      DiffKind.substitution => (
+        '${segment.expected}→${segment.input}',
+        AppColors.red,
+        'sai ${segment.expected}, đã nhập ${segment.input}',
+      ),
+      DiffKind.missing => (
+        '${segment.expected}·',
+        AppColors.warning,
+        'thiếu ${segment.expected}',
+      ),
+      DiffKind.extra => (
+        '+${segment.input}',
+        AppColors.amber,
+        'thừa ${segment.input}',
+      ),
+      DiffKind.transposition => (
+        '${segment.expected}↔${segment.input}',
+        AppColors.amber,
+        'đảo ${segment.expected} thành ${segment.input}',
+      ),
+    };
+
+    return Tooltip(
+      message: description,
+      child: Semantics(
+        label: description,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.18),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: color.withValues(alpha: 0.55)),
+          ),
+          child: Text(
+            label,
+            style: theme.textTheme.labelLarge?.copyWith(
+              fontFamily: 'monospace',
+              color: segment.kind == DiffKind.match
+                  ? theme.colorScheme.onSurface
+                  : color,
+              fontWeight: segment.kind == DiffKind.match
+                  ? FontWeight.w500
+                  : FontWeight.w700,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Notice extends StatelessWidget {
+  const _Notice({required this.message, required this.isError});
+
+  final String message;
+  final bool isError;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = isError ? theme.colorScheme.error : AppColors.warning;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.5)),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            isError ? Icons.error_outline : Icons.timer_off_outlined,
+            color: color,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(color: theme.colorScheme.onSurface),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SliderRow extends StatelessWidget {
+  const _SliderRow({
+    required this.label,
+    required this.value,
+    required this.child,
+  });
+
+  final String label;
+  final String value;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        SizedBox(
+          width: 80,
+          child: Text(
+            label,
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+        Expanded(child: child),
+        SizedBox(
+          width: 76,
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            style: theme.textTheme.labelLarge,
+          ),
+        ),
+      ],
+    );
+  }
+}

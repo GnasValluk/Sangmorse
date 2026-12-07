@@ -6,6 +6,10 @@ import 'package:exam_server/exam_server.dart';
 
 Future<void> main(List<String> args) async {
   final port = _intArg(args, '--port') ?? 8080;
+  final rosterPath = _stringArg(args, '--roster');
+  final roster = rosterPath == null
+      ? const <RosterEntry>[]
+      : parseCandidateCsv(File(rosterPath).readAsStringSync());
   final server = ExamServer();
   await server.start(port: port);
 
@@ -17,6 +21,7 @@ Future<void> main(List<String> args) async {
       wpm: 18,
       durationMinutes: 15,
     ),
+    candidates: roster,
   );
 
   stdout.writeln('Sangmorse exam server');
@@ -25,6 +30,9 @@ Future<void> main(List<String> args) async {
   stdout.writeln('  Join URI  : ${summary['joinUri']}');
   stdout.writeln('  Teacher   : ${summary['teacherToken']}');
   stdout.writeln('  Public key: ${server.publicKeyBase64}');
+  if (roster.isNotEmpty) {
+    stdout.writeln('  Roster    : ${roster.length} thí sinh ($rosterPath)');
+  }
   stdout.writeln('Press Ctrl+C to stop.');
 
   await ProcessSignal.sigint.watch().first;
@@ -36,4 +44,10 @@ int? _intArg(List<String> args, String name) {
   final index = args.indexOf(name);
   if (index < 0 || index + 1 >= args.length) return null;
   return int.tryParse(args[index + 1]);
+}
+
+String? _stringArg(List<String> args, String name) {
+  final index = args.indexOf(name);
+  if (index < 0 || index + 1 >= args.length) return null;
+  return args[index + 1];
 }

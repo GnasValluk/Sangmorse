@@ -8,9 +8,7 @@ import 'alphabet.dart';
 /// Scoring options.
 final class ScoringConfig {
   /// Creates a scoring configuration.
-  const ScoringConfig({
-    this.passThreshold = 0.9,
-  });
+  const ScoringConfig({this.passThreshold = 0.9});
 
   /// Accuracy needed to pass (0..1).
   final double passThreshold;
@@ -66,10 +64,7 @@ int damerauLevenshteinDistance(String a, String b) {
         math.min(previous[j] + 1, current[j - 1] + 1),
         previous[j - 1] + cost,
       );
-      if (i > 1 &&
-          j > 1 &&
-          a[i - 1] == b[j - 2] &&
-          a[i - 2] == b[j - 1]) {
+      if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1]) {
         current[j] = math.min(current[j], previousPrevious[j - 2] + 1);
       }
     }
@@ -78,6 +73,68 @@ int damerauLevenshteinDistance(String a, String b) {
   }
 
   return previous[m];
+}
+
+/// Kind of one character-level diff segment.
+enum DiffKind {
+  /// Expected and typed character are the same.
+  match,
+
+  /// Expected character was typed as a different one.
+  substitution,
+
+  /// Expected character was not typed.
+  missing,
+
+  /// Extra character was typed.
+  extra,
+
+  /// Two adjacent characters were typed in the wrong order.
+  transposition,
+}
+
+/// One aligned piece of a character-by-character diff.
+///
+/// A [DiffKind.transposition] segment carries two characters on each side;
+/// every other kind carries exactly one character, or none for the missing
+/// side of an [DiffKind.extra] segment.
+final class DiffSegment {
+  /// Creates a diff segment.
+  const DiffSegment({
+    required this.kind,
+    required this.expected,
+    required this.input,
+  });
+
+  /// What happened at this position.
+  final DiffKind kind;
+
+  /// Expected characters; empty for an extra input.
+  final String expected;
+
+  /// Typed characters; empty for a missing answer character.
+  final String input;
+
+  @override
+  String toString() => 'DiffSegment(${kind.name}: $expected -> $input)';
+}
+
+/// Aligns [input] against [answer] and returns the edit operations in reading
+/// order, using the same normalization and OSA algorithm as [score].
+///
+/// The result is intended for showing character-level feedback: matches keep
+/// their place, substitutions show both characters, missing and extra
+/// characters are marked on the side where they occurred.
+List<DiffSegment> diffCharacters(
+  String answer,
+  String input, {
+  MorseAlphabet alphabet = MorseAlphabet.itu,
+}) {
+  final normalizedAnswer = normalizeForScoring(answer, alphabet: alphabet);
+  final normalizedInput = normalizeForScoring(input, alphabet: alphabet);
+  return List.unmodifiable(
+    _align(normalizedAnswer, normalizedInput).operations,
+  );
 }
 
 /// Score for one group of characters.
@@ -190,7 +247,9 @@ ScoreReport score(
   final answerGroups = normalizedAnswer.isEmpty
       ? <String>[]
       : normalizedAnswer.split(' ');
-  final inputGroups = normalizedInput.isEmpty ? <String>[] : normalizedInput.split(' ');
+  final inputGroups = normalizedInput.isEmpty
+      ? <String>[]
+      : normalizedInput.split(' ');
   final groupScores = <GroupScore>[];
   if (answerGroups.length > 1 || inputGroups.length > 1) {
     final count = math.max(answerGroups.length, inputGroups.length);
@@ -237,6 +296,7 @@ final class _Alignment {
     required this.insertions,
     required this.transpositions,
     required this.confusion,
+    required this.operations,
   });
 
   final int distance;
@@ -246,15 +306,15 @@ final class _Alignment {
   final int insertions;
   final int transpositions;
   final Map<String, int> confusion;
+
+  /// Edit operations in reading order.
+  final List<DiffSegment> operations;
 }
 
 _Alignment _align(String a, String b) {
   final n = a.length;
   final m = b.length;
-  final d = List<List<int>>.generate(
-    n + 1,
-    (_) => List<int>.filled(m + 1, 0),
-  );
+  final d = List<List<int>>.generate(n + 1, (_) => List<int>.filled(m + 1, 0));
 
   for (var i = 0; i <= n; i++) {
     d[i][0] = i;
@@ -270,10 +330,7 @@ _Alignment _align(String a, String b) {
         math.min(d[i - 1][j] + 1, d[i][j - 1] + 1),
         d[i - 1][j - 1] + cost,
       );
-      if (i > 1 &&
-          j > 1 &&
-          a[i - 1] == b[j - 2] &&
-          a[i - 2] == b[j - 1]) {
+      if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1]) {
         best = math.min(best, d[i - 2][j - 2] + 1);
       }
       d[i][j] = best;
@@ -286,6 +343,7 @@ _Alignment _align(String a, String b) {
   var insertions = 0;
   var transpositions = 0;
   final confusion = <String, int>{};
+  final reversedOperations = <DiffSegment>[];
 
   void confuse(String key) {
     confusion[key] = (confusion[key] ?? 0) + 1;
@@ -296,6 +354,9 @@ _Alignment _align(String a, String b) {
   while (i > 0 || j > 0) {
     if (i > 0 && j > 0 && a[i - 1] == b[j - 1] && d[i][j] == d[i - 1][j - 1]) {
       matches++;
+      reversedOperations.add(
+        DiffSegment(kind: DiffKind.match, expected: a[i - 1], input: b[j - 1]),
+      );
       i--;
       j--;
       continue;
@@ -307,6 +368,13 @@ _Alignment _align(String a, String b) {
         d[i][j] == d[i - 2][j - 2] + 1) {
       transpositions++;
       confuse('${a[i - 2]}${a[i - 1]}->${b[j - 2]}${b[j - 1]}');
+      reversedOperations.add(
+        DiffSegment(
+          kind: DiffKind.transposition,
+          expected: a.substring(i - 2, i),
+          input: b.substring(j - 2, j),
+        ),
+      );
       i -= 2;
       j -= 2;
       continue;
@@ -314,6 +382,13 @@ _Alignment _align(String a, String b) {
     if (i > 0 && j > 0 && d[i][j] == d[i - 1][j - 1] + 1) {
       substitutions++;
       confuse('${a[i - 1]}->${b[j - 1]}');
+      reversedOperations.add(
+        DiffSegment(
+          kind: DiffKind.substitution,
+          expected: a[i - 1],
+          input: b[j - 1],
+        ),
+      );
       i--;
       j--;
       continue;
@@ -321,12 +396,18 @@ _Alignment _align(String a, String b) {
     if (i > 0 && d[i][j] == d[i - 1][j] + 1) {
       deletions++;
       confuse('${a[i - 1]}->∅');
+      reversedOperations.add(
+        DiffSegment(kind: DiffKind.missing, expected: a[i - 1], input: ''),
+      );
       i--;
       continue;
     }
     if (j > 0 && d[i][j] == d[i][j - 1] + 1) {
       insertions++;
       confuse('∅->${b[j - 1]}');
+      reversedOperations.add(
+        DiffSegment(kind: DiffKind.extra, expected: '', input: b[j - 1]),
+      );
       j--;
       continue;
     }
@@ -343,5 +424,6 @@ _Alignment _align(String a, String b) {
     insertions: insertions,
     transpositions: transpositions,
     confusion: confusion,
+    operations: reversedOperations.reversed.toList(growable: false),
   );
 }

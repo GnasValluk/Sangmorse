@@ -14,6 +14,7 @@ final class PracticeAttempt {
     this.farnsworth = false,
     this.farnsworthWpm,
     this.confusion = const {},
+    this.mode = 'practice',
   });
 
   /// Creates an attempt from persisted JSON.
@@ -34,6 +35,7 @@ final class PracticeAttempt {
         for (final entry in _map(json['confusion']).entries)
           entry.key: _int(entry.value),
       },
+      mode: (json['mode'] ?? 'practice').toString(),
     );
   }
 
@@ -67,6 +69,9 @@ final class PracticeAttempt {
   /// Confusion counts keyed as `expected->typed` or `expected->·`.
   final Map<String, int> confusion;
 
+  /// Where the attempt came from, e.g. `practice`, `koch` or `self_test`.
+  final String mode;
+
   /// Whether the attempt met the 90% pass threshold.
   bool get passed => score >= 90;
 
@@ -82,6 +87,7 @@ final class PracticeAttempt {
     'farnsworth': farnsworth,
     'farnsworthWpm': farnsworthWpm,
     'confusion': confusion,
+    'mode': mode,
   };
 }
 

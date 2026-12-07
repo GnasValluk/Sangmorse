@@ -121,7 +121,10 @@ void main() {
       String randomText(int maxLength) {
         final length = random.nextInt(maxLength + 1);
         return String.fromCharCodes(
-          List.generate(length, (_) => pool.codeUnitAt(random.nextInt(pool.length))),
+          List.generate(
+            length,
+            (_) => pool.codeUnitAt(random.nextInt(pool.length)),
+          ),
         );
       }
 
@@ -138,6 +141,105 @@ void main() {
           score(b, a).editDistance,
           report.editDistance,
           reason: 'symmetry #$i',
+        );
+      }
+    });
+  });
+
+  group('diffCharacters', () {
+    test('marks identical characters as matches', () {
+      final diff = diffCharacters('PARIS', 'paris');
+      expect(diff, hasLength(5));
+      expect(diff.every((segment) => segment.kind == DiffKind.match), isTrue);
+    });
+
+    test('reports a substitution with both characters', () {
+      final diff = diffCharacters('PARIS', 'PARIX');
+      expect(diff, hasLength(5));
+      final last = diff.last;
+      expect(last.kind, DiffKind.substitution);
+      expect(last.expected, 'S');
+      expect(last.input, 'X');
+    });
+
+    test('reports a missing answer character', () {
+      final diff = diffCharacters('PARIS', 'PARI');
+      expect(diff.last.kind, DiffKind.missing);
+      expect(diff.last.expected, 'S');
+      expect(diff.last.input, isEmpty);
+    });
+
+    test('reports an extra typed character', () {
+      final diff = diffCharacters('PARIS', 'PARISS');
+      final extra = diff.firstWhere(
+        (segment) => segment.kind == DiffKind.extra,
+      );
+      expect(extra.expected, isEmpty);
+      expect(extra.input, 'S');
+    });
+
+    test('reports an adjacent transposition as one segment', () {
+      final diff = diffCharacters('PARIS', 'PRAIS');
+      expect(
+        diff.where((segment) => segment.kind == DiffKind.transposition),
+        hasLength(1),
+      );
+      final segment = diff.firstWhere(
+        (segment) => segment.kind == DiffKind.transposition,
+      );
+      expect(segment.expected, 'AR');
+      expect(segment.input, 'RA');
+    });
+
+    test('normalizes diacritics and spacing like score', () {
+      final diff = diffCharacters('ĐÀ NẴNG', '  da   nang ');
+      expect(diff.every((segment) => segment.kind == DiffKind.match), isTrue);
+      expect(diff.map((segment) => segment.expected).join(), 'DA NANG');
+    });
+
+    test('operations reconstruct both sides and agree with score counts', () {
+      final random = Random(7);
+      const pool = 'ABC ';
+      String randomText(int maxLength) {
+        final length = random.nextInt(maxLength + 1);
+        return String.fromCharCodes(
+          List.generate(
+            length,
+            (_) => pool.codeUnitAt(random.nextInt(pool.length)),
+          ),
+        );
+      }
+
+      for (var i = 0; i < 500; i++) {
+        final answer = randomText(12);
+        final input = randomText(12);
+        final diff = diffCharacters(answer, input);
+        final report = score(answer, input);
+        expect(
+          diff.map((segment) => segment.expected).join(),
+          report.answer,
+          reason: 'answer side #$i',
+        );
+        expect(
+          diff.map((segment) => segment.input).join(),
+          report.input,
+          reason: 'input side #$i',
+        );
+        expect(
+          diff.where((segment) => segment.kind == DiffKind.substitution),
+          hasLength(report.substitutions),
+        );
+        expect(
+          diff.where((segment) => segment.kind == DiffKind.missing),
+          hasLength(report.missing),
+        );
+        expect(
+          diff.where((segment) => segment.kind == DiffKind.extra),
+          hasLength(report.extra),
+        );
+        expect(
+          diff.where((segment) => segment.kind == DiffKind.transposition),
+          hasLength(report.transpositions),
         );
       }
     });

@@ -134,6 +134,7 @@ class _KochScreenState extends State<KochScreen> {
         wpm: _state.wpm,
         toneHz: widget.controller.data.settings.toneHz,
         confusion: report.confusion,
+        mode: 'koch',
       ),
     );
   }

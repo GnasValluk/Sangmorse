@@ -1,0 +1,201 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sangmorse_app/data/progress_controller.dart';
+import 'package:sangmorse_app/data/progress_models.dart';
+import 'package:sangmorse_app/screens/self_test_screen.dart';
+import 'package:ui_kit/ui_kit.dart';
+
+import 'support/fakes.dart';
+
+ProgressController _controller() {
+  return ProgressController(
+    store: MemoryProgressStore(),
+    clock: () => DateTime.utc(2026, 12, 7, 9),
+  );
+}
+
+Future<void> _pump(WidgetTester tester, MorsePlayerFixture fixture) async {
+  tester.view.physicalSize = const Size(1000, 1400);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: AppTheme.dark(),
+      home: SelfTestScreen(
+        player: fixture.player,
+        progress: fixture.controller,
+        seed: 42,
+        initialGroups: 5,
+        initialTimeLimitMinutes: 1,
+      ),
+    ),
+  );
+}
+
+void main() {
+  testWidgets('runs a self-test, scores it and stores the attempt', (
+    tester,
+  ) async {
+    final controller = _controller();
+    await controller.load();
+    final player = FakeMorsePlayer();
+    await _pump(tester, MorsePlayerFixture(player, controller));
+
+    expect(find.text('Cấu hình bài kiểm tra'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('selfTestStart')));
+    await tester.pump();
+
+    expect(player.played, hasLength(1));
+    final target = player.played.single;
+    expect(target.split(' '), hasLength(5));
+    expect(find.byKey(const Key('selfTestClock')), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('selfTestAnswer')), target);
+    await tester.tap(find.byKey(const Key('selfTestSubmit')));
+    await tester.pump();
+
+    expect(find.byKey(const Key('selfTestScore')), findsOneWidget);
+    expect(find.text('100'), findsOneWidget);
+    expect(find.textContaining('Đạt'), findsOneWidget);
+    expect(controller.data.attempts, hasLength(1));
+    expect(controller.data.attempts.single.mode, 'self_test');
+    expect(controller.data.attempts.single.score, 100);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('auto-submits when the clock runs out', (tester) async {
+    final controller = _controller();
+    await controller.load();
+    final player = FakeMorsePlayer();
+    await _pump(tester, MorsePlayerFixture(player, controller));
+
+    await tester.tap(find.byKey(const Key('selfTestStart')));
+    await tester.pump();
+    expect(player.played, hasLength(1));
+
+    await tester.enterText(
+      find.byKey(const Key('selfTestAnswer')),
+      player.played.single,
+    );
+
+    for (var i = 0; i < 61; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    expect(find.byKey(const Key('selfTestScore')), findsOneWidget);
+    expect(find.text('Hết giờ, bài được nộp tự động.'), findsOneWidget);
+    expect(controller.data.attempts, hasLength(1));
+    expect(controller.data.attempts.single.score, 100);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('limits replays and shows a character diff after submitting', (
+    tester,
+  ) async {
+    final controller = _controller();
+    await controller.load();
+    final player = FakeMorsePlayer();
+    await _pump(tester, MorsePlayerFixture(player, controller));
+
+    await tester.tap(find.byKey(const Key('selfTestStart')));
+    await tester.pump();
+    final target = player.played.single;
+
+    // The first pass must finish before a replay is allowed.
+    await tester.pump(const Duration(seconds: 30));
+    expect(find.text('Đề đã phát xong'), findsOneWidget);
+    expect(find.text('Nghe lại (1)'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('selfTestReplay')));
+    await tester.pump();
+    expect(player.played, hasLength(2));
+    expect(find.text('Nghe lại (0)'), findsOneWidget);
+
+    final wrong = 'Z${target.substring(1)}';
+    await tester.enterText(find.byKey(const Key('selfTestAnswer')), wrong);
+    await tester.tap(find.byKey(const Key('selfTestSubmit')));
+    await tester.pump();
+
+    expect(find.textContaining('→'), findsWidgets);
+    expect(find.text('Đối chiếu từng ký tự'), findsOneWidget);
+    expect(controller.data.attempts.single.score, lessThan(100));
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('compares the score with the previous self-test', (tester) async {
+    final controller = _controller();
+    await controller.load();
+    await controller.recordAttempt(
+      PracticeAttempt(
+        id: 'previous',
+        at: DateTime.utc(2026, 12, 7, 8),
+        target: 'PARIS',
+        input: 'PARIX',
+        score: 80,
+        wpm: 20,
+        toneHz: 650,
+        mode: 'self_test',
+      ),
+    );
+    final player = FakeMorsePlayer();
+    await _pump(tester, MorsePlayerFixture(player, controller));
+
+    await tester.tap(find.byKey(const Key('selfTestStart')));
+    await tester.pump();
+    await tester.enterText(
+      find.byKey(const Key('selfTestAnswer')),
+      player.played.single,
+    );
+    await tester.tap(find.byKey(const Key('selfTestSubmit')));
+    await tester.pump();
+
+    expect(find.text('Tăng 20 điểm so với lần trước (80).'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('digits mode only generates digits', (tester) async {
+    final controller = _controller();
+    await controller.load();
+    final player = FakeMorsePlayer();
+    await _pump(tester, MorsePlayerFixture(player, controller));
+
+    await tester.tap(find.text('Số'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('selfTestStart')));
+    await tester.pump();
+
+    final target = player.played.single;
+    expect(RegExp(r'^[0-9 ]+$').hasMatch(target), isTrue, reason: target);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('the default exercise has 50 groups', (tester) async {
+    final player = FakeMorsePlayer();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: SelfTestScreen(player: player, seed: 9),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('selfTestStart')));
+    await tester.pump();
+
+    expect(player.played.single.split(' '), hasLength(50));
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+}
+
+/// Small holder so tests pass the same player and controller around.
+final class MorsePlayerFixture {
+  const MorsePlayerFixture(this.player, this.controller);
+
+  final FakeMorsePlayer player;
+  final ProgressController controller;
+}

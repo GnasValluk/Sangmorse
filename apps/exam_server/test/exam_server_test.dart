@@ -163,16 +163,26 @@ void main() {
     });
     final token = join['token']! as String;
 
-    final accepted = await _post(server, '/api/exams/$code/events', {
-      'type': 'exam.focus_lost',
-      'at': '2026-12-07T09:00:00Z',
-      'detail': {'state': 'paused', 'focusLosses': 1},
-    }, token: token, expectStatus: 202);
+    final accepted = await _post(
+      server,
+      '/api/exams/$code/events',
+      {
+        'type': 'exam.focus_lost',
+        'at': '2026-12-07T09:00:00Z',
+        'detail': {'state': 'paused', 'focusLosses': 1},
+      },
+      token: token,
+      expectStatus: 202,
+    );
     expect(accepted['ok'], isTrue);
 
-    final unauthorized = await _post(server, '/api/exams/$code/events', {
-      'type': 'exam.focus_lost',
-    }, token: 'not-a-token', expectStatus: 401);
+    final unauthorized = await _post(
+      server,
+      '/api/exams/$code/events',
+      {'type': 'exam.focus_lost'},
+      token: 'not-a-token',
+      expectStatus: 401,
+    );
     expect(unauthorized['error'], 'unauthorized');
 
     final status = await _get(
@@ -181,12 +191,96 @@ void main() {
       token: created['teacherToken']! as String,
     );
     final audit = status['audit']! as List<Object?>;
-    final event = audit
-        .cast<Map<String, Object?>>()
-        .firstWhere((entry) => entry['action'] == 'client.exam.focus_lost');
+    final event = audit.cast<Map<String, Object?>>().firstWhere(
+      (entry) => entry['action'] == 'client.exam.focus_lost',
+    );
     expect(event['actor'], 'candidate:09');
     expect((event['meta']! as Map<String, Object?>)['state'], 'paused');
     expect(event['prevHash'], isNot('genesis'));
+  });
+
+  test('roster limits joins and teacher can export results CSV', () async {
+    final created = await _createExam(
+      server,
+      extra: {
+        'candidatesCsv':
+            'candidateNo,name\r\n'
+            '01,"Nguyễn An"\r\n'
+            '02,Trần Bình\r\n',
+      },
+    );
+    expect(created['rosterSize'], 2);
+    final code = created['joinCode']! as String;
+
+    final rejected = await _post(server, '/api/exams/$code/join', {
+      'candidateNo': '99',
+      'name': 'Người lạ',
+    }, expectStatus: 403);
+    expect(rejected['error'], 'not_on_roster');
+
+    final join = await _post(server, '/api/exams/$code/join', {
+      'candidateNo': '01',
+      'name': 'Tên khác',
+    });
+    expect(join['candidateName'], 'Nguyễn An');
+    final token = join['token']! as String;
+
+    final rejoin = await _post(server, '/api/exams/$code/join', {
+      'candidateNo': '01',
+      'name': 'Tên khác',
+    });
+    expect(rejoin['token'], token);
+
+    final answer = server.serverSideAnswerFor(token)!;
+    await _post(server, '/api/exams/$code/submit', {
+      'input': answer,
+    }, token: token);
+
+    final status = await _get(
+      server,
+      '/api/exams/$code',
+      token: created['teacherToken']! as String,
+    );
+    final candidates = (status['candidates']! as List<Object?>)
+        .cast<Map<String, Object?>>();
+    expect(candidates, hasLength(2));
+    expect(candidates.first['joinedAt'], isNotNull);
+    expect(candidates.first['score'], 100);
+    expect(candidates.last['joinedAt'], isNull);
+    expect(candidates.last['score'], isNull);
+    expect(status['audit'], hasLength(4));
+
+    final csv = await http.get(
+      server.url.resolve('/api/exams/$code/results.csv'),
+      headers: {'authorization': 'Bearer ${created['teacherToken']}'},
+    );
+    expect(csv.statusCode, 200);
+    expect(csv.headers['content-type'], startsWith('text/csv'));
+    expect(csv.headers['content-disposition'], contains('results.csv'));
+    expect(
+      csv.body,
+      contains('candidateNo,name,score,submittedAt,correctCharacters'),
+    );
+    expect(csv.body, contains('01,Nguyễn An,100,'));
+    expect(csv.body, contains('02,Trần Bình,,,'));
+
+    final unauthorized = await http.get(
+      server.url.resolve('/api/exams/$code/results.csv'),
+    );
+    expect(unauthorized.statusCode, 401);
+  });
+
+  test('invalid or duplicate roster CSV is rejected with 400', () async {
+    final response = await http.post(
+      server.url.resolve('/api/exams'),
+      headers: {'content-type': 'application/json'},
+      body: jsonEncode({
+        'spec': const ExamSpec(title: 'Trùng SBD').toJson(),
+        'candidatesCsv': '01,An\n01,Binh\n',
+      }),
+    );
+    expect(response.statusCode, 400);
+    expect(response.body, contains('duplicate candidateNo'));
   });
 
   test(
@@ -209,7 +303,10 @@ void main() {
   );
 }
 
-Future<Map<String, Object?>> _createExam(ExamServer server) async {
+Future<Map<String, Object?>> _createExam(
+  ExamServer server, {
+  Map<String, Object?> extra = const {},
+}) async {
   const spec = ExamSpec(
     title: 'Thi thử 5 máy',
     groups: 2,
@@ -220,9 +317,9 @@ Future<Map<String, Object?>> _createExam(ExamServer server) async {
   final response = await http.post(
     server.url.resolve('/api/exams'),
     headers: {'content-type': 'application/json'},
-    body: jsonEncode({'spec': spec.toJson()}),
+    body: jsonEncode({'spec': spec.toJson(), ...extra}),
   );
-  expect(response.statusCode, 201);
+  expect(response.statusCode, 201, reason: response.body);
   return jsonDecode(response.body) as Map<String, Object?>;
 }
 

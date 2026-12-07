@@ -5,5 +5,6 @@ library;
 
 export 'src/ids.dart';
 export 'src/result.dart';
+export 'src/roster.dart';
 export 'src/seed.dart';
 export 'src/spec.dart';
