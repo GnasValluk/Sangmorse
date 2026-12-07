@@ -1,0 +1,7 @@
+/// Sangmorse design system.
+///
+/// Design tokens from the product plan (section 6.2): navy, teal and amber,
+/// 12–16 px radii and 56 px primary controls.
+library;
+
+export 'src/app_theme.dart';

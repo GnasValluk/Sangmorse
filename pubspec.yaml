@@ -1,0 +1,12 @@
+name: sangmorse_workspace
+description: Workspace root for the Sangmorse monorepo.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+workspace:
+  - packages/morse_core
+  - packages/audio_engine
+  - packages/ui_kit
+  - apps/sangmorse_app

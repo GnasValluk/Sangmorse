@@ -1,0 +1,65 @@
+# Sangmorse
+
+Nền tảng huấn luyện thu / phát tín hiệu Morse, viết lại từ phần mềm mẫu **Morse 10 (VB6)** bằng **Flutter + Dart**, hướng tới phát hành đa nền tảng (Android, Windows, iOS, macOS, Linux, Web).
+
+## Tài liệu
+
+- [Kế hoạch phát triển chi tiết](docs/KE_HOACH_SANGMORSE.md) — phân tích bản mẫu, phạm vi, kiến trúc, đặc tả chức năng, UX/UI, dữ liệu, lộ trình, QA, rủi ro.
+- [Backlog ưu tiên](docs/BACKLOG.csv) — 71 story, estimate theo ngày công, phase và tiêu chí nghiệm thu.
+- [Nhật ký tiến độ](docs/PROGRESS.md) — việc đã làm, bằng chứng kiểm thử, việc kế tiếp.
+- [ADR tổng hợp](docs/adr/0001-pham-vi-va-nen-tang.md) — D1–D10 và hệ quả kiến trúc.
+- [Kế hoạch Sprint 1](docs/SPRINT_1.md).
+
+## Trạng thái
+
+Đang ở **P0/P1** — đã chốt đủ quyết định D1–D10, khởi tạo monorepo, hoàn thành lõi Morse + tổng hợp audio và **walking skeleton Flutter** chạy trên Android + Windows.
+
+Đã có:
+
+- `packages/morse_core`: bảng mã ITU, chuẩn hóa tiếng Việt, timing PARIS ±1 ms, Farnsworth, sinh bản điện theo seed, chấm điểm Damerau–Levenshtein + ma trận nhầm lẫn, Koch, speed ramp, `encodePattern` cho prosign. **58 test xanh.**
+- `packages/audio_engine`: tổng hợp sine 48 kHz, envelope raised-cosine 5 ms, xuất WAV 16-bit; đã render 3 file mẫu trong `artifacts/`. **11 test xanh.**
+- `packages/ui_kit`: design token navy/teal/amber, theme Material 3 sáng/tối, nút 56 px, bo góc 12–16 px. **2 test xanh.**
+- `apps/sangmorse_app`: Android + Windows, màn luyện thu (Farnsworth, tốc độ hiệu dụng đo được, chấm điểm) và bảng mã ITU tương tác; phát WAV tổng hợp qua SoLoud. **6 widget test xanh.**
+- Workspace Dart + melos, lint chặt, CI GitHub Actions.
+
+Chưa có:
+
+- Đo latency/độ trôi audio trên thiết bị Android thật và laptop thật.
+- Exam server LAN và kiosk.
+- Lưu hồ sơ/tiến độ (DB) và SRS.
+
+> Ghi chú Windows: nếu Developer Mode đang tắt, `flutter pub get` không tạo được symlink plugin. Bật Developer Mode (`start ms-settings:developers`) hoặc tạo junction trong `apps/sangmorse_app/windows/flutter/ephemeral/.plugin_symlinks` như ghi trong `docs/PROGRESS.md`.
+
+## Quyết định đã chốt (07/12/2026)
+
+- D1 — v1.0 chỉ thu + thi LAN, luyện phát để v1.1.
+- D2 — iOS dời sang v1.1; v1.0 phát hành Android + Windows.
+- D3 — offline + LAN server, cloud để v1.1.
+- D4 — phục vụ cả trung tâm/quân sự và ham radio.
+- D5 — tiếng Việt + tiếng Anh.
+- D6 — miễn phí core + license trường/đơn vị, không quảng cáo.
+- D7 — 16 tuần với 2 dev.
+- D8 — được dùng lại toàn bộ tài liệu/âm thanh bản mẫu (ghi nguồn).
+- D9 — baseline ATTT: local-first, đáp án thi ở server, ký Ed25519, audit append-only.
+- D10 — thi trên Android tablet + Windows laptop.
+
+## Lệnh thường dùng
+
+```powershell
+dart pub get                                   # workspace root
+dart analyze
+dart test packages/morse_core
+dart test packages/audio_engine
+cd packages/ui_kit; flutter test
+cd apps/sangmorse_app; flutter test
+cd apps/sangmorse_app; flutter build windows --debug
+cd apps/sangmorse_app; flutter build apk --debug
+cd packages/audio_engine; dart run tool/render_demo.dart   # render artifacts/*.wav
+```
+
+## Bước tiếp theo
+
+1. Chạy app trên 1 Android tablet + 1 laptop Windows, đo latency và độ trôi của SoLoud (E2-02).
+2. Thêm calibration/test tone và đo mức âm lượng (E2-08).
+3. Spike exam server `shelf` + WebSocket với 5 client, QR join (E5-01).
+4. Bắt đầu lưu hồ sơ/tiến độ cục bộ (drift/SQLite) và SRS.

@@ -1,0 +1,18 @@
+name: sangmorse
+packages:
+  - packages/morse_core
+  - packages/audio_engine
+  - packages/ui_kit
+  - apps/sangmorse_app
+
+command:
+  bootstrap:
+    runPubGetInParallel: true
+
+scripts:
+  analyze:
+    description: Analyze every package in the workspace.
+    run: dart analyze .
+  test:
+    description: Run all package tests.
+    run: dart test
