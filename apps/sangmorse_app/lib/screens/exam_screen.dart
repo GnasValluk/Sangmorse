@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:ui_kit/ui_kit.dart';
@@ -8,6 +9,7 @@ import '../audio/morse_player.dart';
 import '../exam/exam_client.dart';
 import '../exam/join_link.dart';
 import '../exam/kiosk_mode.dart';
+import '../exam/qr_scan_screen.dart';
 
 /// LAN exam client: join with a code, listen to streamed audio and submit.
 ///
@@ -228,6 +230,22 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
     await _applyJoinLink();
   }
 
+  bool get _canScanQr {
+    if (kIsWeb) return true;
+    return defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS ||
+        defaultTargetPlatform == TargetPlatform.macOS;
+  }
+
+  Future<void> _scanJoinLink() async {
+    final link = await Navigator.of(context).push<JoinLink>(
+      MaterialPageRoute<JoinLink>(builder: (_) => const QrScanScreen()),
+    );
+    if (link == null || !mounted) return;
+    _linkController.text = link.toString();
+    await _applyJoinLink();
+  }
+
   Future<void> _loadAudio() async {
     final join = _join;
     if (join == null) return;
@@ -441,6 +459,15 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
                   ),
                 ),
                 const SizedBox(width: 8),
+                if (_canScanQr) ...[
+                  IconButton.filledTonal(
+                    key: const Key('examScanQr'),
+                    tooltip: 'Quét mã QR',
+                    onPressed: _joining ? null : _scanJoinLink,
+                    icon: const Icon(Icons.qr_code_scanner),
+                  ),
+                  const SizedBox(width: 4),
+                ],
                 IconButton.filledTonal(
                   tooltip: 'Dán từ bộ nhớ tạm',
                   onPressed: _joining ? null : _pasteJoinLink,
