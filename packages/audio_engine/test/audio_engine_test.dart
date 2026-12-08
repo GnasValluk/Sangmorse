@@ -101,6 +101,17 @@ void main() {
       );
     });
 
+    test('rounds segments without writing past the buffer', () {
+      // 22 WPM used to round the segments to one sample more than the total
+      // duration, so the last tone element threw a RangeError.
+      final schedule = scheduleText('AA', TimingConfig(wpm: 22));
+      expect(
+        () => synthesizeMorse(schedule),
+        returnsNormally,
+        reason: 'segment rounding must not overflow the output buffer',
+      );
+    });
+
     test('empty schedule produces an empty buffer', () {
       final audio = synthesizeMorse(scheduleText('', TimingConfig(wpm: 20)));
       expect(audio.samples, isEmpty);

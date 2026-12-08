@@ -44,9 +44,10 @@ cd apps/sangmorse_app; flutter test
    in both languages.
 2. Run `dart format --output=none --set-exit-if-changed .`, `dart analyze` and
    every test command above.
-3. Build the Android APK and the Windows x64 zip; compute SHA-256 checksums.
-4. Tag `vX.Y.Z`, publish the GitHub release with both artifacts and the
-   checksums, and mark it as latest.
+3. Build the Android APK, Windows x64 zip, macOS app and iOS simulator app;
+   compute SHA-256 checksums.
+4. Tag `vX.Y.Z`; the `Release` workflow publishes every artifact and the
+   checksums, and marks the release as latest.
 5. Update the README download table and the repository description if the
    supported platforms changed.
 
@@ -54,9 +55,10 @@ cd apps/sangmorse_app; flutter test
    `CHANGELOG.md` bằng cả hai ngôn ngữ.
 2. Chạy `dart format --output=none --set-exit-if-changed .`, `dart analyze` và
    toàn bộ lệnh test ở trên.
-3. Build APK Android và zip Windows x64; tính checksum SHA-256.
-4. Gắn tag `vX.Y.Z`, phát hành GitHub release kèm hai file và checksum, đặt làm
-   bản mới nhất.
+3. Build APK Android, zip Windows x64, app macOS và app iOS simulator; tính
+   checksum SHA-256.
+4. Gắn tag `vX.Y.Z`; workflow `Release` phát hành mọi artifact và checksum, đặt
+   làm bản mới nhất.
 5. Cập nhật bảng tải trong README và mô tả repository nếu nền tảng hỗ trợ thay
    đổi.
 

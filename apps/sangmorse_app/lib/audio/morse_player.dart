@@ -1,6 +1,5 @@
-import 'dart:typed_data';
-
 import 'package:audio_engine/audio_engine.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_soloud/flutter_soloud.dart';
 import 'package:morse_core/morse_core.dart';
 
@@ -79,10 +78,16 @@ abstract interface class MorsePlayer {
 }
 
 /// Plays Morse through SoLoud using PCM rendered by `audio_engine`.
+///
+/// Rendering is CPU heavy (especially with the shortwave receiver simulation),
+/// so it runs on a worker isolate. A generation counter discards any render
+/// that was superseded by a newer tap while it was still running; this keeps
+/// rapid tapping responsive instead of queueing minutes of stale audio.
 final class SoLoudMorsePlayer implements MorsePlayer {
   SoundHandle? _handle;
   bool _initialized = false;
   RadioConfig _radio = const RadioConfig();
+  int _generation = 0;
 
   @override
   void setRadioConfig(RadioConfig config) => _radio = config;
@@ -107,15 +112,18 @@ final class SoLoudMorsePlayer implements MorsePlayer {
         'Bản điện không có nội dung. Hãy nhập ký tự rồi phát lại.',
       );
     }
-    return _playSchedule(
-      scheduleText(
-        dien.playable,
-        TimingConfig(wpm: wpm, farnsworthWpm: farnsworthWpm),
-        alphabet: dien.alphabet,
-      ),
-      frequencyHz: frequencyHz,
-      amplitude: amplitude,
-    );
+    return _playRequest({
+      'kind': 'text',
+      'text': text,
+      'numeralStyle': numeralStyle.name,
+      'codes': dien.alphabet.codes,
+      'alphabetName': dien.alphabet.name,
+      'wpm': wpm,
+      'farnsworthWpm': farnsworthWpm,
+      'frequencyHz': frequencyHz,
+      'amplitude': amplitude,
+      'radio': _radioRequest(),
+    });
   }
 
   @override
@@ -126,14 +134,15 @@ final class SoLoudMorsePlayer implements MorsePlayer {
     required double frequencyHz,
     double amplitude = 0.8,
   }) {
-    return _playSchedule(
-      schedule(
-        encodePattern(pattern, character: label),
-        TimingConfig(wpm: wpm, includeTrailingWordGap: false),
-      ),
-      frequencyHz: frequencyHz,
-      amplitude: amplitude,
-    );
+    return _playRequest({
+      'kind': 'pattern',
+      'pattern': pattern,
+      'label': label,
+      'wpm': wpm,
+      'frequencyHz': frequencyHz,
+      'amplitude': amplitude,
+      'radio': _radioRequest(),
+    });
   }
 
   @override
@@ -142,22 +151,22 @@ final class SoLoudMorsePlayer implements MorsePlayer {
     required double amplitude,
     required Duration duration,
   }) {
-    return _playAudio(
-      synthesizeTone(
-        duration,
-        config: ToneConfig(frequencyHz: frequencyHz, amplitude: amplitude),
-      ),
-    );
+    return _playRequest({
+      'kind': 'tone',
+      'durationMicros': duration.inMicroseconds,
+      'frequencyHz': frequencyHz,
+      'amplitude': amplitude,
+    });
   }
 
   @override
-  Future<void> playWav({required Uint8List wav}) => _playWavBytes(wav);
+  Future<void> playWav({required Uint8List wav}) async {
+    final generation = ++_generation;
+    await _stopVoice();
+    await _playWavBytes(wav, generation);
+  }
 
-  Future<void> _playSchedule(
-    ScheduleResult schedule, {
-    required double frequencyHz,
-    double amplitude = 0.8,
-  }) {
+  Map<String, Object?> _radioRequest() {
     // Fresh static on every transmission: a real receiver never repeats its
     // noise floor exactly, and the learner should not memorise the QRN.
     final radio = _radio.enabled
@@ -165,27 +174,47 @@ final class SoLoudMorsePlayer implements MorsePlayer {
             seed: DateTime.now().microsecondsSinceEpoch & 0x7fffffff,
           )
         : _radio;
-    return _playAudio(
-      synthesizeMorse(
-        schedule,
-        config: ToneConfig(frequencyHz: frequencyHz, amplitude: amplitude),
-        radio: radio,
-      ),
-    );
+    return {
+      'enabled': radio.enabled,
+      'noise': radio.noise,
+      'fading': radio.fading,
+      'crackle': radio.crackle,
+      'bandwidthHz': radio.bandwidthHz,
+      'drive': radio.drive,
+      'hum': radio.hum,
+      'seed': radio.seed,
+    };
   }
 
-  Future<void> _playAudio(SynthesizedAudio audio) async {
-    if (audio.samples.isEmpty) {
-      throw const MorseAudioException(
-        'Bản điện không có nội dung âm thanh. Hãy nhập ký tự rồi phát lại.',
+  Future<void> _playRequest(Map<String, Object?> request) async {
+    final generation = ++_generation;
+    // Stop the previous voice immediately so a new tap never plays on top of
+    // the old transmission.
+    await _stopVoice();
+
+    final Uint8List wav;
+    try {
+      wav = await _renderWav(request);
+    } on MorseAudioException {
+      rethrow;
+    } on Object catch (error) {
+      logEvent('audio.render_failed', error);
+      throw MorseAudioException(
+        'Không phát được âm thanh. Hãy thử lại.',
+        cause: error,
       );
     }
-    await _playWavBytes(
-      encodeWav16(audio.samples, sampleRate: audio.sampleRate),
-    );
+    if (generation != _generation) return;
+    await _playWavBytes(wav, generation);
   }
 
-  Future<void> _playWavBytes(Uint8List wav) async {
+  /// Renders [request] on a worker isolate. `compute` falls back to the
+  /// current thread on platforms without isolates (web).
+  Future<Uint8List> _renderWav(Map<String, Object?> request) {
+    return compute(_renderWavSync, request);
+  }
+
+  Future<void> _playWavBytes(Uint8List wav, int generation) async {
     try {
       validateWav16(wav, label: 'sangmorse');
     } on FormatException catch (error) {
@@ -197,7 +226,8 @@ final class SoLoudMorsePlayer implements MorsePlayer {
     }
 
     await _ensureInitialized();
-    await stop();
+    if (generation != _generation) return;
+    await _stopVoice();
 
     final name = 'sangmorse_${DateTime.now().microsecondsSinceEpoch}.wav';
     try {
@@ -206,6 +236,16 @@ final class SoLoudMorsePlayer implements MorsePlayer {
         wav,
         autoDispose: true,
       );
+      if (generation != _generation) {
+        // A newer tap superseded this render before it started. The source
+        // never played, so autoDispose will not release it; do it here.
+        try {
+          await SoLoud.instance.disposeSource(source);
+        } on Object {
+          // The engine may already be shutting down; nothing else to do.
+        }
+        return;
+      }
       _handle = SoLoud.instance.play(source);
       logEvent('audio.play', '${wav.length} bytes');
     } on SoLoudFileLoadFailedException catch (error) {
@@ -233,8 +273,7 @@ final class SoLoudMorsePlayer implements MorsePlayer {
     _initialized = true;
   }
 
-  @override
-  Future<void> stop() async {
+  Future<void> _stopVoice() async {
     final handle = _handle;
     _handle = null;
     if (handle == null || !_initialized) return;
@@ -243,11 +282,95 @@ final class SoLoudMorsePlayer implements MorsePlayer {
   }
 
   @override
+  Future<void> stop() async {
+    ++_generation;
+    await _stopVoice();
+  }
+
+  @override
   Future<void> dispose() async {
-    await stop();
+    ++_generation;
+    await _stopVoice();
     if (_initialized) {
       SoLoud.instance.deinit();
       _initialized = false;
     }
   }
+}
+
+/// Worker-isolate entry point for PCM rendering.
+///
+/// The request only contains primitive values and maps so it can be copied
+/// between isolates without sharing mutable state with the UI.
+Uint8List _renderWavSync(Map<String, Object?> request) {
+  final frequencyHz = (request['frequencyHz'] as num).toDouble();
+  final amplitude = (request['amplitude'] as num?)?.toDouble() ?? 0.8;
+  final config = ToneConfig(frequencyHz: frequencyHz, amplitude: amplitude);
+  final kind = request['kind'] as String;
+
+  if (kind == 'tone') {
+    final duration = Duration(
+      microseconds: (request['durationMicros'] as num).toInt(),
+    );
+    final audio = synthesizeTone(duration, config: config);
+    if (audio.samples.isEmpty) {
+      throw const FormatException('empty tone');
+    }
+    return encodeWav16(audio.samples, sampleRate: audio.sampleRate);
+  }
+
+  final ScheduleResult scheduleResult;
+  if (kind == 'pattern') {
+    scheduleResult = schedule(
+      encodePattern(
+        request['pattern'] as String,
+        character: (request['label'] as String?) ?? '?',
+      ),
+      TimingConfig(
+        wpm: (request['wpm'] as num).toDouble(),
+        includeTrailingWordGap: false,
+      ),
+    );
+  } else {
+    final codes = (request['codes'] as Map?)?.cast<String, String>();
+    final alphabet = codes == null
+        ? null
+        : MorseAlphabet(
+            codes,
+            name: (request['alphabetName'] as String?) ?? 'custom',
+          );
+    final dien = BanDien.fromInput(
+      request['text'] as String,
+      numeralStyle: NumeralStyle.fromName(request['numeralStyle'] as String?),
+      alphabet: alphabet,
+    );
+    scheduleResult = scheduleText(
+      dien.playable,
+      TimingConfig(
+        wpm: (request['wpm'] as num).toDouble(),
+        farnsworthWpm: (request['farnsworthWpm'] as num?)?.toDouble(),
+      ),
+      alphabet: dien.alphabet,
+    );
+  }
+
+  final rawRadio = request['radio'] as Map?;
+  final radio = rawRadio == null
+      ? const RadioConfig()
+      : RadioConfig(
+          enabled: rawRadio['enabled'] as bool? ?? false,
+          noise: (rawRadio['noise'] as num?)?.toDouble() ?? 0.35,
+          fading: (rawRadio['fading'] as num?)?.toDouble() ?? 0.28,
+          crackle: (rawRadio['crackle'] as num?)?.toDouble() ?? 0.22,
+          bandwidthHz: (rawRadio['bandwidthHz'] as num?)?.toDouble() ?? 2600,
+          drive: (rawRadio['drive'] as num?)?.toDouble() ?? 0.18,
+          hum: (rawRadio['hum'] as num?)?.toDouble() ?? 0.015,
+          seed: (rawRadio['seed'] as num?)?.toInt() ?? 20260408,
+        );
+
+  final audio = synthesizeMorse(scheduleResult, config: config, radio: radio);
+  if (audio.samples.isEmpty) {
+    throw const FormatException('empty message');
+  }
+  return encodeWav16(audio.samples, sampleRate: audio.sampleRate);
 }

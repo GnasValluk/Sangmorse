@@ -340,6 +340,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _newPractice() async {
+    if (_isPlaying) return;
     final message = generateMessage(
       const MessageConfig(groups: 5, groupSize: 5),
       alphabet: _dien.alphabet,
@@ -566,6 +567,7 @@ class _HomeScreenState extends State<HomeScreen> {
               key: const Key('messageField'),
               controller: _messageController,
               maxLines: 2,
+              maxLength: 2000,
               textCapitalization: TextCapitalization.characters,
               style: TextStyle(
                 fontFamily: AppTheme.monoFamily,
@@ -578,6 +580,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   'Ví dụ: PARIS PARIS',
                   'Example: PARIS PARIS',
                 ),
+                counterText: '',
                 prefixIcon: const Icon(Icons.edit_note),
               ),
             ),
@@ -776,7 +779,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 IconButton.filledTonal(
                   key: const Key('practiceReplay'),
                   tooltip: context.tr('Nghe lại', 'Replay'),
-                  onPressed: hasTarget ? () => _play(_practiceTarget!) : null,
+                  onPressed: hasTarget && !_isPlaying
+                      ? () => _play(_practiceTarget!)
+                      : null,
                   icon: const Icon(Icons.replay),
                 ),
               ],
@@ -799,6 +804,7 @@ class _HomeScreenState extends State<HomeScreen> {
               controller: _answerController,
               enabled: hasTarget,
               maxLines: 3,
+              maxLength: 2000,
               textCapitalization: TextCapitalization.characters,
               style: TextStyle(
                 fontFamily: AppTheme.monoFamily,
@@ -815,6 +821,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         'Bấm “Tạo bản điện” để bắt đầu.',
                         'Tap “Generate transmission” to start.',
                       ),
+                counterText: '',
                 prefixIcon: const Icon(Icons.keyboard_outlined),
               ),
             ),
@@ -2007,7 +2014,7 @@ class _SliderRow extends StatelessWidget {
   }
 }
 
-class _MorsePreview extends StatelessWidget {
+class _MorsePreview extends StatefulWidget {
   const _MorsePreview({
     required this.text,
     required this.alphabet,
@@ -2023,10 +2030,54 @@ class _MorsePreview extends StatelessWidget {
   final int startIndex;
 
   @override
+  State<_MorsePreview> createState() => _MorsePreviewState();
+}
+
+class _MorsePreviewState extends State<_MorsePreview> {
+  int? _currentIndex;
+  bool _keyDown = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentIndex = widget.tracker?.characterIndex;
+    _keyDown = widget.tracker?.keyDown ?? false;
+    widget.tracker?.addListener(_onTrackerChanged);
+  }
+
+  @override
+  void didUpdateWidget(_MorsePreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.tracker != widget.tracker) {
+      oldWidget.tracker?.removeListener(_onTrackerChanged);
+      _currentIndex = widget.tracker?.characterIndex;
+      _keyDown = widget.tracker?.keyDown ?? false;
+      widget.tracker?.addListener(_onTrackerChanged);
+    }
+  }
+
+  void _onTrackerChanged() {
+    final index = widget.tracker?.characterIndex;
+    final keyDown = widget.tracker?.keyDown ?? false;
+    if (index == _currentIndex && keyDown == _keyDown) return;
+    if (!mounted) return;
+    setState(() {
+      _currentIndex = index;
+      _keyDown = keyDown;
+    });
+  }
+
+  @override
+  void dispose() {
+    widget.tracker?.removeListener(_onTrackerChanged);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final characters = text
-        .split('')
+    final characters = widget.text.runes
+        .map(String.fromCharCode)
         .where((char) => char.trim().isNotEmpty)
         .toList();
     final visible = characters.take(24).toList();
@@ -2043,39 +2094,28 @@ class _MorsePreview extends StatelessWidget {
       );
     }
 
-    Widget cells(BuildContext context) {
-      final index = tracker?.characterIndex;
-      final keyDown = tracker?.keyDown ?? false;
-      return Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        children: [
-          for (var i = 0; i < visible.length; i++)
-            _MorseCell(
-              character: visible[i],
-              pattern: alphabet.codeFor(visible[i]) ?? '?',
-              current: index == startIndex + i,
-              keyDown: keyDown,
-            ),
-          if (characters.length > visible.length)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Text(
-                '+${characters.length - visible.length}',
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        for (var i = 0; i < visible.length; i++)
+          _MorseCell(
+            character: visible[i],
+            pattern: widget.alphabet.codeFor(visible[i]) ?? '?',
+            current: _currentIndex == widget.startIndex + i,
+            keyDown: _keyDown,
+          ),
+        if (characters.length > visible.length)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Text(
+              '+${characters.length - visible.length}',
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-        ],
-      );
-    }
-
-    final source = tracker;
-    if (source == null) return cells(context);
-    return AnimatedBuilder(
-      animation: source,
-      builder: (context, _) => cells(context),
+          ),
+      ],
     );
   }
 }

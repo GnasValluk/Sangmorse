@@ -10,10 +10,11 @@ Nền tảng luyện thu tín hiệu Morse song ngữ, mô phỏng máy thu són
 chức thi trên mạng LAN, viết bằng Flutter và Dart.
 
 [![CI](https://github.com/GnasValluk/Sangmorse/actions/workflows/ci.yml/badge.svg)](https://github.com/GnasValluk/Sangmorse/actions/workflows/ci.yml)
+[![Apple builds](https://github.com/GnasValluk/Sangmorse/actions/workflows/apple.yml/badge.svg)](https://github.com/GnasValluk/Sangmorse/actions/workflows/apple.yml)
 [![Bản phát hành](https://img.shields.io/github/v/release/GnasValluk/Sangmorse?sort=semver&display_name=release)](https://github.com/GnasValluk/Sangmorse/releases/latest)
 [![Giấy phép](https://img.shields.io/badge/gi%E1%BA%A5y%20ph%C3%A9p-Apache%202.0-blue.svg)](LICENSE)
 [![Flutter](https://img.shields.io/badge/Flutter-3.41%2B-02569B?logo=flutter)](https://flutter.dev)
-[![Nền tảng](https://img.shields.io/badge/n%E1%BB%81n%20t%E1%BA%A3ng-Android%20%C2%B7%20Windows-2ea44f)](#tải-về)
+[![Nền tảng](https://img.shields.io/badge/n%E1%BB%81n%20t%E1%BA%A3ng-Android%20%C2%B7%20Windows%20%C2%B7%20iOS%20%C2%B7%20macOS-2ea44f)](#tải-về)
 
 [English](README.md) · [Tiếng Việt](README.vi.md) · [Kiến trúc](ARCHITECTURE.md) · [Lộ trình](ROADMAP.md) · [Đóng góp](CONTRIBUTING.md)
 
@@ -28,9 +29,9 @@ nghe. Ứng dụng sinh bản điện Morse tái lặp được theo seed, phát
 gian chuẩn PARIS, mô phỏng máy thu sóng ngắn, chấm từng ký tự và có thể tổ chức
 một ca thi LAN hoàn chỉnh với kết quả ký Ed25519.
 
-Bản phát hành hiện tại là **0.1.6** cho **Android** và **Windows x64**. Toàn bộ
-mã nguồn nằm trong workspace Dart/Flutter để dùng chung lõi cho app, server thi
-LAN và các công cụ dòng lệnh.
+Bản phát hành hiện tại là **0.1.7** cho **Android**, **Windows x64**, **macOS**
+và **iOS simulator**. Toàn bộ mã nguồn nằm trong workspace Dart/Flutter để dùng
+chung lõi cho app, server thi LAN và các công cụ dòng lệnh.
 
 ## Vì sao chọn Sangmorse?
 
@@ -70,14 +71,30 @@ LAN và các công cụ dòng lệnh.
 
 | Nền tảng | Tệp | Ghi chú |
 | --- | --- | --- |
-| Windows 10/11 x64 | `Sangmorse-0.1.6-windows-x64.zip` | Giải nén, chạy `Sangmorse\sangmorse_app.exe` |
-| Android 6.0+ | `Sangmorse-0.1.6-android.apk` | Cần bật "Cài đặt từ nguồn không xác định" |
+| Windows 10/11 x64 | `Sangmorse-0.1.7-windows-x64.zip` | Giải nén, chạy `Sangmorse\sangmorse_app.exe` |
+| Android 6.0+ | `Sangmorse-0.1.7-android.apk` | Cần bật "Cài đặt từ nguồn không xác định" |
+| macOS 10.15+ | `Sangmorse-0.1.7-macos.zip` | Giải nén, mở `Sangmorse.app`; lần đầu bấm chuột phải → Open |
+| iOS simulator | `Sangmorse-0.1.7-ios-simulator.zip` | Zip chứa `Runner.app` cho Appetize.io hoặc Xcode Simulator |
 
 Checksum, bản cũ và ghi chú chi tiết nằm trên
 [trang phát hành](https://github.com/GnasValluk/Sangmorse/releases).
 
 > APK Android được ký bằng debug key để thử nghiệm nội bộ, chưa phát hành lên
-> Google Play. Đọc ghi chú phát hành trước khi cài.
+> Google Play. Đọc ghi chú phát hành trước khi cài. Artifact iOS dành cho
+> simulator; cài lên iPhone/iPad thật cần chứng chỉ Apple Developer và
+> provisioning profile.
+
+### Thử iOS không cần máy Mac
+
+1. Push mã nguồn lên GitHub. Workflow **Apple builds** tự chạy; bạn cũng có thể
+   bấm chạy tay ở tab **Actions**.
+2. Mở run vừa chạy, tải artifact `ios-simulator-app` (file zip chứa
+   `Runner.app`).
+3. Upload file zip đó lên [Appetize.io](https://appetize.io) và mở app ngay trên
+   trình duyệt Windows, Linux hoặc Android.
+
+Workflow **Release** cũng dựng zip iOS simulator này, cùng gói Android, Windows
+và macOS, khi push tag `v*` (hoặc chạy tay với tag).
 
 ## Cách hoạt động
 
@@ -107,7 +124,7 @@ packages/
   exam_protocol/     mã vào thi, seed, kết quả ký, roster CSV, lệnh
   ui_kit/            design token, theme, logo, widget dùng chung
 apps/
-  sangmorse_app/     app Flutter (Android, Windows, web)
+  sangmorse_app/     app Flutter (Android, Windows, iOS, macOS)
   exam_server/       server thi LAN (shelf HTTP + WebSocket + SQLite)
 ```
 
@@ -116,6 +133,7 @@ apps/
 - Flutter **3.41+** / Dart **3.11+**
 - Windows: Visual Studio 2022 **Desktop development with C++**
 - Android: Android SDK 36, JDK 17
+- iOS/macOS: Xcode 16+, CocoaPods và máy chủ macOS
 
 > **Lưu ý Windows:** nếu chưa bật Developer Mode, `flutter pub get` không tạo được
 > symlink plugin. Bật Developer Mode (`start ms-settings:developers`) hoặc tạo
@@ -141,6 +159,8 @@ cd apps/sangmorse_app; flutter test
 cd apps/sangmorse_app
 flutter build windows --release
 flutter build apk --release
+flutter build macos --release
+flutter build ios --simulator --debug
 
 # Công cụ phụ trợ
 cd packages/audio_engine; dart run tool/render_demo.dart

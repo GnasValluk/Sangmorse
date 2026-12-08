@@ -381,7 +381,7 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
 
   Future<void> _loadAudio() async {
     final join = _join;
-    if (join == null) return;
+    if (join == null || _loadingAudio) return;
     setState(() {
       _loadingAudio = true;
       _error = null;
@@ -982,6 +982,7 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
               enabled: submission == null && !_submitting,
               minLines: 3,
               maxLines: 6,
+              maxLength: 2000,
               textCapitalization: TextCapitalization.characters,
               decoration: InputDecoration(
                 labelText: context.tr(
@@ -992,6 +993,7 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
                   'Ví dụ: PARIS PARIS',
                   'Example: PARIS PARIS',
                 ),
+                counterText: '',
                 alignLabelWithHint: true,
               ),
             ),

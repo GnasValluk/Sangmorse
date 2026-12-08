@@ -13,7 +13,7 @@ answers off candidate devices.
 | `audio_engine` | Dart only | Sine synthesis, envelopes, WAV encoding, shortwave receiver model |
 | `exam_protocol` | Dart only | Exam specs, join codes, deterministic seeds, signed results, roster CSV, commands |
 | `ui_kit` | Flutter | Design tokens, light/dark themes, logo, shared widgets |
-| `sangmorse_app` | all packages | Flutter client for Android, Windows and web |
+| `sangmorse_app` | all packages | Flutter client for Android, Windows, iOS and macOS |
 | `exam_server` | `morse_core`, `audio_engine`, `exam_protocol` | shelf HTTP + WebSocket server with SQLite persistence |
 
 The three pure packages must never import Flutter or plugin code. That rule keeps

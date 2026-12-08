@@ -9,7 +9,7 @@ import '../l10n/app_language.dart';
 /// The framed [text] may include the `=` and `+` markers; whitespace is skipped
 /// because the encoder counts only encoded characters. The text highlights the
 /// same zero-based index that [PlaybackTracker] reports.
-class MorsePlaybackText extends StatelessWidget {
+class MorsePlaybackText extends StatefulWidget {
   /// Creates a highlighted playback text.
   const MorsePlaybackText({
     super.key,
@@ -32,51 +32,88 @@ class MorsePlaybackText extends StatelessWidget {
   final bool selectable;
 
   @override
+  State<MorsePlaybackText> createState() => _MorsePlaybackTextState();
+}
+
+class _MorsePlaybackTextState extends State<MorsePlaybackText> {
+  int? _currentIndex;
+  bool _keyDown = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentIndex = widget.tracker.characterIndex;
+    _keyDown = widget.tracker.keyDown;
+    widget.tracker.addListener(_onTrackerChanged);
+  }
+
+  @override
+  void didUpdateWidget(MorsePlaybackText oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.tracker != widget.tracker) {
+      oldWidget.tracker.removeListener(_onTrackerChanged);
+      _currentIndex = widget.tracker.characterIndex;
+      _keyDown = widget.tracker.keyDown;
+      widget.tracker.addListener(_onTrackerChanged);
+    }
+  }
+
+  void _onTrackerChanged() {
+    final index = widget.tracker.characterIndex;
+    final keyDown = widget.tracker.keyDown;
+    if (index == _currentIndex && keyDown == _keyDown) return;
+    if (!mounted) return;
+    setState(() {
+      _currentIndex = index;
+      _keyDown = keyDown;
+    });
+  }
+
+  @override
+  void dispose() {
+    widget.tracker.removeListener(_onTrackerChanged);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return AnimatedBuilder(
-      animation: tracker,
-      builder: (context, _) {
-        final currentIndex = tracker.characterIndex;
-        final keyDown = tracker.keyDown;
-        final spans = <InlineSpan>[];
-        var index = 0;
-        for (final rune in text.runes) {
-          final char = String.fromCharCode(rune);
-          if (char.trim().isEmpty) {
-            spans.add(TextSpan(text: char));
-            continue;
-          }
-          final current = index == currentIndex;
-          spans.add(
-            TextSpan(
-              text: char,
-              style: current
-                  ? TextStyle(
-                      color: keyDown
-                          ? theme.colorScheme.onPrimary
-                          : theme.colorScheme.onPrimaryContainer,
-                      backgroundColor: keyDown
-                          ? theme.colorScheme.primary
-                          : theme.colorScheme.primaryContainer,
-                      fontWeight: FontWeight.w800,
-                      decoration: TextDecoration.underline,
-                      decorationColor: theme.colorScheme.primary,
-                      decorationThickness: 2.2,
-                    )
-                  : null,
-            ),
-          );
-          index++;
-        }
+    final spans = <InlineSpan>[];
+    var index = 0;
+    for (final rune in widget.text.runes) {
+      final char = String.fromCharCode(rune);
+      if (char.trim().isEmpty) {
+        spans.add(TextSpan(text: char));
+        continue;
+      }
+      final current = index == _currentIndex;
+      spans.add(
+        TextSpan(
+          text: char,
+          style: current
+              ? TextStyle(
+                  color: _keyDown
+                      ? theme.colorScheme.onPrimary
+                      : theme.colorScheme.onPrimaryContainer,
+                  backgroundColor: _keyDown
+                      ? theme.colorScheme.primary
+                      : theme.colorScheme.primaryContainer,
+                  fontWeight: FontWeight.w800,
+                  decoration: TextDecoration.underline,
+                  decorationColor: theme.colorScheme.primary,
+                  decorationThickness: 2.2,
+                )
+              : null,
+        ),
+      );
+      index++;
+    }
 
-        final rich = TextSpan(style: style, children: spans);
-        if (selectable) {
-          return SelectableText.rich(rich);
-        }
-        return Text.rich(rich);
-      },
-    );
+    final rich = TextSpan(style: widget.style, children: spans);
+    if (widget.selectable) {
+      return SelectableText.rich(rich);
+    }
+    return Text.rich(rich);
   }
 }
 

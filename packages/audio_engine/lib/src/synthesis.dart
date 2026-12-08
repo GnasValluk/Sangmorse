@@ -101,19 +101,28 @@ SynthesizedAudio synthesizeMorse(
   ToneConfig config = const ToneConfig(),
   RadioConfig radio = const RadioConfig(),
 }) {
-  final totalSamples = _samplesForDuration(
-    schedule.totalDuration,
-    config.sampleRate,
-  );
+  // Allocate from the actual per-segment sample counts, not from the rounded
+  // total duration. Rounding every segment independently can add up to a few
+  // samples more than rounding the total once, which used to make the last
+  // tone write past the end of the buffer (RangeError) for some speeds.
+  final counts = <int>[];
+  var totalSamples = 0;
+  for (final segment in schedule.segments) {
+    final count = _samplesForDuration(segment.duration, config.sampleRate);
+    counts.add(count);
+    totalSamples += count;
+  }
+
   final output = Float32List(totalSamples);
   final marks = <(int, int)>[];
   var offset = 0;
 
-  for (final segment in schedule.segments) {
-    final count = _samplesForDuration(segment.duration, config.sampleRate);
+  for (var i = 0; i < schedule.segments.length; i++) {
+    final segment = schedule.segments[i];
+    final count = counts[i];
     if (segment.on) {
-      _writeTone(output, offset, count, config);
-      marks.add((offset, count));
+      final written = _writeTone(output, offset, count, config);
+      if (written > 0) marks.add((offset, written));
     }
     offset += count;
   }
@@ -183,22 +192,28 @@ SynthesizedAudio synthesizeTone(
 }
 
 /// Writes [count] samples of the configured sine tone at [offset].
-void _writeTone(Float32List output, int offset, int count, ToneConfig config) {
-  if (count <= 0) return;
-  final ramp = math.min(config.rampSamples, count ~/ 2);
+///
+/// Returns how many samples were actually written. The clamp is a defensive
+/// guard: callers should allocate the buffer from the same counts, but audio
+/// playback must never crash because of a one-sample rounding difference.
+int _writeTone(Float32List output, int offset, int count, ToneConfig config) {
+  if (count <= 0 || offset < 0 || offset >= output.length) return 0;
+  final available = math.min(count, output.length - offset);
+  final ramp = math.min(config.rampSamples, available ~/ 2);
   final angularStep = 2 * math.pi * config.frequencyHz / config.sampleRate;
 
-  for (var i = 0; i < count; i++) {
+  for (var i = 0; i < available; i++) {
     var envelope = config.amplitude;
     if (ramp > 0) {
       if (i < ramp) {
         envelope *= 0.5 * (1 - math.cos(math.pi * i / ramp));
-      } else if (i >= count - ramp) {
-        envelope *= 0.5 * (1 - math.cos(math.pi * (count - 1 - i) / ramp));
+      } else if (i >= available - ramp) {
+        envelope *= 0.5 * (1 - math.cos(math.pi * (available - 1 - i) / ramp));
       }
     }
     output[offset + i] = envelope * math.sin(angularStep * i);
   }
+  return available;
 }
 
 int _samplesForDuration(Duration duration, int sampleRate) {

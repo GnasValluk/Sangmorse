@@ -747,7 +747,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Sangmorse 0.1.6 · Apache-2.0',
+                                'Sangmorse 0.1.7 · Apache-2.0',
                                 style: theme.textTheme.titleMedium,
                               ),
                               const SizedBox(height: 4),

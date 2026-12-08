@@ -21,6 +21,7 @@ final class PlaybackTracker extends ChangeNotifier {
   String? _pattern;
   bool _tracking = false;
   bool _keyDown = false;
+  bool _disposed = false;
   double _progress = 0;
 
   /// Whether playback is currently being followed.
@@ -43,8 +44,11 @@ final class PlaybackTracker extends ChangeNotifier {
 
   /// Starts following [schedule]. Calling it again replaces the previous run.
   void start(ScheduleResult schedule) {
+    if (_disposed) return;
     _timer?.cancel();
+    _timer = null;
     _watch?.stop();
+    _watch = null;
     _characterIndex = null;
     _character = null;
     _pattern = null;
@@ -53,6 +57,9 @@ final class PlaybackTracker extends ChangeNotifier {
     _keyDown = false;
 
     if (schedule.segments.isEmpty) {
+      _segmentEnds = const [];
+      _lastSegments = const [];
+      _total = Duration.zero;
       _tracking = false;
       notifyListeners();
       return;
@@ -76,6 +83,7 @@ final class PlaybackTracker extends ChangeNotifier {
 
   /// Stops following playback and clears the current character.
   void stop() {
+    if (_disposed) return;
     _timer?.cancel();
     _timer = null;
     _watch?.stop();
@@ -95,8 +103,9 @@ final class PlaybackTracker extends ChangeNotifier {
   }
 
   void _tick() {
+    if (_disposed) return;
     final watch = _watch;
-    if (watch == null) return;
+    if (watch == null || _segmentEnds.isEmpty || _lastSegments.isEmpty) return;
     final elapsed = watch.elapsed;
     if (elapsed >= _total) {
       _progress = 1;
@@ -112,6 +121,7 @@ final class PlaybackTracker extends ChangeNotifier {
   }
 
   void _update(Duration elapsed) {
+    if (_segmentEnds.isEmpty || _lastSegments.isEmpty) return;
     var index = _segmentIndex.clamp(0, _segmentEnds.length - 1);
     while (index < _segmentEnds.length - 1 && elapsed >= _segmentEnds[index]) {
       index++;
@@ -121,7 +131,10 @@ final class PlaybackTracker extends ChangeNotifier {
         ? 0
         : (elapsed.inMicroseconds / _total.inMicroseconds).clamp(0.0, 1.0);
 
-    final segment = _lastSegments[index];
+    final segment =
+        _lastSegments[index < _lastSegments.length
+            ? index
+            : _lastSegments.length - 1];
     if (segment.character != null) {
       _character = segment.character;
       _characterIndex = segment.characterIndex;
@@ -138,8 +151,11 @@ final class PlaybackTracker extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _timer?.cancel();
+    _timer = null;
     _watch?.stop();
+    _watch = null;
     super.dispose();
   }
 }

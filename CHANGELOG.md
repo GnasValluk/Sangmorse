@@ -6,6 +6,79 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 Mọi thay đổi đáng chú ý được ghi ở đây bằng cả tiếng Anh và tiếng Việt.
 
+## [0.1.7] — 2026-12-08
+
+### Added / Thêm mới
+
+- **iOS and macOS builds** — the Flutter project now has iOS and macOS
+  runners. A new `Apple builds` workflow runs on every push to `main` and on
+  manual dispatch; it uploads the `ios-simulator-app` artifact (a zip containing
+  `Runner.app`) for Appetize.io and a runnable macOS app.
+  **Bản dựng iOS và macOS** — dự án Flutter nay có runner iOS và macOS. Workflow
+  `Apple builds` chạy mỗi lần push lên `main` và khi bấm chạy tay; workflow tải
+  lên artifact `ios-simulator-app` (zip chứa `Runner.app`) để thử trên
+  Appetize.io và bản app macOS chạy được.
+- **Automated releases** — the `Release` workflow builds Android, Windows,
+  macOS and the iOS simulator app for a `v*` tag (or manual dispatch) and
+  publishes them to the GitHub release.
+  **Phát hành tự động** — workflow `Release` dựng Android, Windows, macOS và app
+  iOS simulator cho tag `v*` (hoặc chạy tay) rồi đăng lên GitHub release.
+
+### Changed / Thay đổi
+
+- **Responsive audio rendering** — PCM synthesis and the shortwave receiver
+  simulation now run on a worker isolate, so the interface stays responsive
+  while a transmission is prepared. A generation counter cancels stale renders
+  when the learner taps again.
+  **Phát âm thanh mượt hơn** — tổng hợp PCM và mô phỏng máy thu nay chạy trên
+  isolate riêng để giao diện không bị đứng khi chuẩn bị bản điện. Bộ đếm thế hệ
+  hủy các lần dựng cũ khi người học bấm tiếp.
+- **Fewer redundant rebuilds** — playback highlighting and the character preview
+  only rebuild when the keyed character or key state changes, not on every
+  32 ms progress tick.
+  **Giảm dựng lại giao diện** — phần tô sáng và xem trước ký tự chỉ dựng lại khi
+  ký tự đang phát hoặc trạng thái phím thay đổi, không phải mỗi nhịp 32 ms.
+- **Tap guards and input limits** — the trainer, Morse table, Koch, self-test and
+  exam screens ignore repeated play taps while audio is loading, and message
+  inputs are capped at 2000 characters to avoid pathological layout work.
+  **Chặn bấm lặp và giới hạn nhập** — màn luyện, bảng Morse, Koch, tự kiểm tra và
+  thi bỏ qua các lần bấm phát lặp khi âm thanh đang tải; ô nhập bản điện giới hạn
+  2000 ký tự để tránh xử lý bố cục quá nặng.
+- Version bumped to `0.1.7+7`.
+  Nâng phiên bản lên `0.1.7+7`.
+
+### Fixed / Sửa lỗi
+
+- **`RangeError` during playback** — sample counts are now allocated from the
+  sum of the rounded segment durations instead of the rounded total duration.
+  Some speeds (for example 22 WPM) rounded each segment one sample past the
+  buffer, so the last tone element crashed with `RangeError`.
+  **`RangeError` khi phát** — số mẫu nay được cấp phát theo tổng thời lượng từng
+  đoạn đã làm tròn thay vì tổng thời lượng làm tròn một lần. Một số tốc độ (ví dụ
+  22 WPM) làm tròn vượt buffer một mẫu khiến phần tử tín hiệu cuối bị
+  `RangeError`.
+- **Rapid taps no longer queue stale audio** — a new tap stops the current voice
+  and supersedes any render still in flight, instead of playing a backlog.
+  **Bấm nhanh không còn xếp hàng âm thanh cũ** — lần bấm mới dừng giọng đang phát
+  và thay thế lần dựng còn dang dở thay vì phát tồn đọng.
+- **Playback tracker hardening** — the tracker ignores ticks after disposal and
+  mismatched schedule/segment lists, so leaving a screen during playback cannot
+  throw.
+  **Ổn định bộ theo dõi phát** — bộ theo dõi bỏ qua nhịp sau khi dispose và khi
+  danh sách đoạn không khớp, nên rời màn hình khi đang phát không còn lỗi.
+- **Apple permissions** — iOS declares camera, local-network and local HTTP
+  access; macOS release builds allow network client and server access for LAN
+  exams.
+  **Quyền trên Apple** — iOS khai báo quyền camera, mạng cục bộ và HTTP nội bộ;
+  bản macOS release cho phép kết nối client/server để thi LAN.
+
+### Verification / Kiểm chứng
+
+- `dart analyze`: clean; 253 tests pass across `morse_core` (96),
+  `audio_engine` (31), `exam_protocol` (27), `exam_server` (12), `ui_kit` (5)
+  and `sangmorse_app` (82).
+  `dart analyze`: sạch; 253 test xanh trên toàn bộ package và app.
+
 ## [0.1.6] — 2026-12-08
 
 ### Added / Thêm mới
@@ -46,6 +119,8 @@ Mọi thay đổi đáng chú ý được ghi ở đây bằng cả tiếng Anh 
   rút gọn.
 
 
+
+## [0.1.5] — 2026-12-08
 
 ### Added / Thêm mới
 

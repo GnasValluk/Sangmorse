@@ -1,0 +1,214 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to publish (for example v0.1.7)
+        required: true
+        type: string
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    name: Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.41.8
+          channel: stable
+          cache: true
+
+      - name: Resolve workspace
+        run: flutter pub get
+
+      - name: Build APK
+        working-directory: apps/sangmorse_app
+        run: flutter build apk --release
+
+      - name: Name APK
+        run: |
+          version="${{ inputs.tag || github.ref_name }}"
+          version="${version#v}"
+          cp apps/sangmorse_app/build/app/outputs/flutter-apk/app-release.apk \
+            "Sangmorse-${version}-android.apk"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: Sangmorse-*-android.apk
+          if-no-files-found: error
+
+  windows:
+    name: Windows x64
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.41.8
+          channel: stable
+          cache: true
+
+      - name: Resolve workspace
+        run: flutter pub get
+
+      - name: Build Windows app
+        working-directory: apps/sangmorse_app
+        run: flutter build windows --release
+
+      - name: Package Windows app
+        shell: pwsh
+        run: |
+          $version = "${{ inputs.tag || github.ref_name }}".TrimStart('v')
+          Compress-Archive -Path "apps\sangmorse_app\build\windows\x64\runner\Release\*" `
+            -DestinationPath "Sangmorse-$version-windows-x64.zip"
+
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: Sangmorse-*-windows-x64.zip
+          if-no-files-found: error
+
+  macos:
+    name: macOS app
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.41.8
+          channel: stable
+          cache: true
+
+      - name: Resolve workspace
+        run: flutter pub get
+
+      - name: Build macOS app
+        working-directory: apps/sangmorse_app
+        run: flutter build macos --release
+
+      - name: Package macOS app
+        run: |
+          version="${{ inputs.tag || github.ref_name }}"
+          version="${version#v}"
+          app="apps/sangmorse_app/build/macos/Build/Products/Release/Sangmorse.app"
+          ditto -c -k --sequesterRsrc --keepParent "$app" \
+            "Sangmorse-${version}-macos.zip"
+
+      - name: Upload macOS build
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: Sangmorse-*-macos.zip
+          if-no-files-found: error
+
+  ios-simulator:
+    name: iOS simulator app
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.41.8
+          channel: stable
+          cache: true
+
+      - name: Resolve workspace
+        run: flutter pub get
+
+      - name: Build iOS simulator app
+        working-directory: apps/sangmorse_app
+        run: flutter build ios --simulator --debug
+
+      - name: Package Runner.app
+        run: |
+          version="${{ inputs.tag || github.ref_name }}"
+          version="${version#v}"
+          cd apps/sangmorse_app/build/ios/iphonesimulator
+          ditto -c -k --sequesterRsrc --keepParent Runner.app \
+            "Sangmorse-${version}-ios-simulator.zip"
+
+      - name: Upload iOS simulator build
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-simulator
+          path: apps/sangmorse_app/build/ios/iphonesimulator/Sangmorse-*-ios-simulator.zip
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub release
+    runs-on: ubuntu-latest
+    needs: [android, windows, macos, ios-simulator]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Write checksums
+        run: |
+          cd dist
+          sha256sum * > SHA256SUMS.txt
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${{ inputs.tag || github.ref_name }}"
+          version="${tag#v}"
+          notes=".github/release-notes/${version}.md"
+          if [ ! -f "$notes" ]; then
+            notes="release/RELEASE_NOTES_${version}.md"
+          fi
+          if [ -f "$notes" ]; then
+            note_args=(--notes-file "$notes")
+          else
+            note_args=(--generate-notes)
+          fi
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" dist/* --clobber
+            gh release edit "$tag" --title "Sangmorse $version" "${note_args[@]}"
+          else
+            gh release create "$tag" dist/* \
+              --title "Sangmorse $version" \
+              "${note_args[@]}"
+          fi

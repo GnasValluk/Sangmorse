@@ -62,6 +62,7 @@ class _KochScreenState extends State<KochScreen> {
   );
 
   Future<void> _start() async {
+    if (_playing) return;
     _timer?.cancel();
     final generated = generateMessage(
       MessageConfig(

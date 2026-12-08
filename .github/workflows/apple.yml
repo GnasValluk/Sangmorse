@@ -1,0 +1,82 @@
+name: Apple builds
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: apple-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ios-simulator:
+    name: iOS simulator app
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.41.8
+          channel: stable
+          cache: true
+
+      - name: Resolve workspace
+        run: flutter pub get
+
+      - name: Build iOS simulator app
+        working-directory: apps/sangmorse_app
+        run: flutter build ios --simulator --debug
+
+      - name: Package Runner.app
+        run: |
+          cd apps/sangmorse_app/build/ios/iphonesimulator
+          ditto -c -k --sequesterRsrc --keepParent Runner.app \
+            "$RUNNER_TEMP/ios-simulator-app.zip"
+
+      - name: Upload iOS simulator artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-simulator-app
+          path: ${{ runner.temp }}/ios-simulator-app.zip
+          if-no-files-found: error
+
+  macos:
+    name: macOS app
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.41.8
+          channel: stable
+          cache: true
+
+      - name: Resolve workspace
+        run: flutter pub get
+
+      - name: Build macOS app
+        working-directory: apps/sangmorse_app
+        run: flutter build macos --release
+
+      - name: Package Sangmorse.app
+        run: |
+          cd apps/sangmorse_app/build/macos/Build/Products/Release
+          ditto -c -k --sequesterRsrc --keepParent Sangmorse.app \
+            "$RUNNER_TEMP/sangmorse-macos.zip"
+
+      - name: Upload macOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-app
+          path: ${{ runner.temp }}/sangmorse-macos.zip
+          if-no-files-found: error

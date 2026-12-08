@@ -14,6 +14,7 @@ use, bug reports and contributions. Items may move between releases.
 - [x] Bilingual Vietnamese/English interface on every screen
 - [x] Local transmission library with `.txt` import/export
 - [x] Apache-2.0 licensing, security policy and community files
+- [x] iOS simulator and macOS builds with automated Apple CI
 
 ## 0.2 — field readiness
 
@@ -35,7 +36,7 @@ use, bug reports and contributions. Items may move between releases.
 ## After 1.0 — explore
 
 - [ ] Sending practice with a straight key or paddle
-- [ ] iOS, macOS and Linux builds
+- [ ] Linux builds
 - [ ] Optional cloud sync for multi-device learners
 - [ ] Plugin API for custom training content
 

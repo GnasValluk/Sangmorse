@@ -685,6 +685,7 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
                   controller: _answer,
                   maxLines: 5,
                   minLines: 2,
+                  maxLength: 2000,
                   textCapitalization: TextCapitalization.characters,
                   decoration: InputDecoration(
                     labelText: context.tr(
@@ -695,6 +696,7 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
                       'Nhập những gì bạn nghe được…',
                       'Type what you heard…',
                     ),
+                    counterText: '',
                     prefixIcon: const Icon(Icons.keyboard),
                   ),
                 ),

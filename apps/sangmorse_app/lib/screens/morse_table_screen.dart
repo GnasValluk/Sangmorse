@@ -33,6 +33,9 @@ class _MorseTableScreenState extends State<MorseTableScreen> {
   }
 
   Future<void> _play(String label, String pattern) async {
+    // Ignore taps while a character is already playing. Starting a new render
+    // for every rapid tap was the main cause of the UI freezing on this screen.
+    if (_active != null) return;
     _timer?.cancel();
     setState(() {
       _active = label;

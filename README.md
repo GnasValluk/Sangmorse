@@ -10,10 +10,11 @@ A bilingual Morse reception trainer, realistic shortwave receiver and signed LAN
 exam platform built with Flutter and Dart.
 
 [![CI](https://github.com/GnasValluk/Sangmorse/actions/workflows/ci.yml/badge.svg)](https://github.com/GnasValluk/Sangmorse/actions/workflows/ci.yml)
+[![Apple builds](https://github.com/GnasValluk/Sangmorse/actions/workflows/apple.yml/badge.svg)](https://github.com/GnasValluk/Sangmorse/actions/workflows/apple.yml)
 [![Latest release](https://img.shields.io/github/v/release/GnasValluk/Sangmorse?sort=semver&display_name=release)](https://github.com/GnasValluk/Sangmorse/releases/latest)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Flutter](https://img.shields.io/badge/Flutter-3.41%2B-02569B?logo=flutter)](https://flutter.dev)
-[![Platforms](https://img.shields.io/badge/platforms-Android%20%C2%B7%20Windows-2ea44f)](#download)
+[![Platforms](https://img.shields.io/badge/platforms-Android%20%C2%B7%20Windows%20%C2%B7%20iOS%20%C2%B7%20macOS-2ea44f)](#download)
 
 [English](README.md) · [Tiếng Việt](README.vi.md) · [Architecture](ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md)
 
@@ -28,9 +29,9 @@ generates reproducible Morse transmissions, renders them with a precise PARIS
 timing engine, models a shortwave receiver, scores every copied character, and
 can run a complete LAN examination with Ed25519-signed results.
 
-The current release is **0.1.6** for **Android** and **Windows x64**. The
-codebase is a Dart/Flutter workspace, so the same core powers the app, the LAN
-exam server and the command-line tools.
+The current release is **0.1.7** for **Android**, **Windows x64**, **macOS**
+and the **iOS simulator**. The codebase is a Dart/Flutter workspace, so the same
+core powers the app, the LAN exam server and the command-line tools.
 
 ## Why Sangmorse?
 
@@ -75,14 +76,31 @@ exam server and the command-line tools.
 
 | Platform | File | Notes |
 | --- | --- | --- |
-| Windows 10/11 x64 | `Sangmorse-0.1.6-windows-x64.zip` | Unzip and run `Sangmorse\sangmorse_app.exe` |
-| Android 6.0+ | `Sangmorse-0.1.6-android.apk` | Allow installation from unknown sources |
+| Windows 10/11 x64 | `Sangmorse-0.1.7-windows-x64.zip` | Unzip and run `Sangmorse\sangmorse_app.exe` |
+| Android 6.0+ | `Sangmorse-0.1.7-android.apk` | Allow installation from unknown sources |
+| macOS 10.15+ | `Sangmorse-0.1.7-macos.zip` | Unzip and open `Sangmorse.app`; right-click → Open on first launch |
+| iOS simulator | `Sangmorse-0.1.7-ios-simulator.zip` | Zip containing `Runner.app` for Appetize.io or Xcode Simulator |
 
 Checksums, older versions and detailed notes are on the
 [releases page](https://github.com/GnasValluk/Sangmorse/releases).
 
 > The Android release is signed with the project debug key for internal testing.
 > It is not published to Google Play. See the release notes before installing.
+> The iOS artifact targets the simulator; a physical iPhone/iPad build requires
+> an Apple Developer certificate and provisioning profile.
+
+### Try iOS without a Mac
+
+1. Push the repository to GitHub. The **Apple builds** workflow runs
+   automatically; you can also start it from the **Actions** tab.
+2. Open the run and download the `ios-simulator-app` artifact (a zip containing
+   `Runner.app`).
+3. Upload that zip to [Appetize.io](https://appetize.io) and launch the app in
+   your browser on Windows, Linux or Android.
+
+The **Release** workflow builds the same iOS simulator zip, plus Android,
+Windows and macOS packages, when a `v*` tag is pushed (or when started manually
+with a tag).
 
 ## How it works
 
@@ -112,7 +130,7 @@ packages/
   exam_protocol/     join codes, seeds, signed results, roster CSV, commands
   ui_kit/            design tokens, themes, logo, shared widgets
 apps/
-  sangmorse_app/     Flutter app (Android, Windows, web)
+  sangmorse_app/     Flutter app (Android, Windows, iOS, macOS)
   exam_server/       LAN exam server (shelf HTTP + WebSocket + SQLite)
 ```
 
@@ -121,6 +139,7 @@ apps/
 - Flutter **3.41+** / Dart **3.11+**
 - Windows: Visual Studio 2022 **Desktop development with C++**
 - Android: Android SDK 36, JDK 17
+- iOS/macOS: Xcode 16+, CocoaPods and a macOS host
 
 > **Windows note:** if Developer Mode is disabled, `flutter pub get` cannot
 > create plugin symlinks. Enable Developer Mode (`start ms-settings:developers`)
@@ -147,6 +166,8 @@ cd apps/sangmorse_app; flutter test
 cd apps/sangmorse_app
 flutter build windows --release
 flutter build apk --release
+flutter build macos --release
+flutter build ios --simulator --debug
 
 # Utilities
 cd packages/audio_engine; dart run tool/render_demo.dart
