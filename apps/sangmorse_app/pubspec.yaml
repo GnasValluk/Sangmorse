@@ -15,7 +15,7 @@ dependencies:
   audio_engine:
     path: ../../packages/audio_engine
   audio_session: ^0.2.4
-  cupertino_icons: ^1.0.8
+  cupertino_icons: ^2.0.0
   exam_protocol:
     path: ../../packages/exam_protocol
   flutter_soloud: any
