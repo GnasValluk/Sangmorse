@@ -289,6 +289,7 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
       appBar: AppBar(
         title: const Text('Tự kiểm tra'),
         actions: [
+          const ThemeToggleButton(),
           Padding(
             padding: const EdgeInsets.only(right: 16),
             child: Chip(

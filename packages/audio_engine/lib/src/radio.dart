@@ -85,11 +85,17 @@ final class RadioConfig {
 
 /// Applies a shortwave receiver chain to mono Float32 [samples].
 ///
-/// The chain is intentionally simple but physical enough to read as radio:
-/// a 220 Hz high-pass and [RadioConfig.bandwidthHz] low-pass keep the signal
-/// inside the receiver's passband, slow QSB fading and mains hum sit on top,
-/// band-limited static fills the gaps, atmospheric crackles punctuate the
-/// background, and a soft saturator models the receiver's audio stage.
+/// This is not a single low-pass over white noise. The chain models the parts
+/// an operator actually hears:
+///
+/// * a 2-pole IF filter that narrows the CW passband;
+/// * band-limited atmospheric hiss with a resonant peak around the CW pitch;
+/// * low-frequency receiver rumble and mains hum;
+/// * slow QSB fading with flutter and a short multipath comb;
+/// * clustered static crashes, each with a resonant tail;
+/// * an AGC detector that pumps briefly on the first element of a signal.
+///
+/// The result is deterministic for a given [RadioConfig.seed].
 Float32List applyRadio(
   Float32List samples, {
   required int sampleRate,
@@ -101,63 +107,129 @@ Float32List applyRadio(
 
   final random = math.Random(config.seed);
   final output = Float32List(samples.length);
+  final nyquist = sampleRate / 2;
 
-  final highPass = _Biquad.highPass(220, sampleRate);
-  final lowPass = _Biquad.lowPass(
-    config.bandwidthHz.clamp(800, math.min(6000, sampleRate / 2.2)).toDouble(),
+  final inputHighPass = _Biquad.highPass(200, sampleRate);
+  final toneLowPassA = _Biquad.lowPass(
+    config.bandwidthHz.clamp(800, math.min(6000, nyquist * 0.9)).toDouble(),
     sampleRate,
   );
-  final staticColour = _Biquad.lowPass(
-    math.min(3400, sampleRate / 2.5).toDouble(),
+  final toneLowPassB = _Biquad.lowPass(
+    config.bandwidthHz.clamp(800, math.min(6000, nyquist * 0.9)).toDouble(),
     sampleRate,
   );
 
-  final noiseAmp = 0.105 * config.noise;
-  final fadeDepth = 0.86 * config.fading;
-  final humAmp = 0.02 * config.hum;
-  final crackleRate =
-      (1.5 + 16 * config.crackle) * (0.55 + 0.45 * config.noise);
-  final crackleDecay = math.exp(-1 / (0.018 * sampleRate));
+  final staticHighPass = _Biquad.highPass(240, sampleRate);
+  final staticLowPass = _Biquad.lowPass(
+    math.min(3300, nyquist * 0.9).toDouble(),
+    sampleRate,
+  );
+  final staticPeak = _Biquad.bandPass(1500, sampleRate, q: 1.1);
+
+  final rumbleLowPass = _Biquad.lowPass(160, sampleRate);
+  final rumbleHighPass = _Biquad.highPass(45, sampleRate);
+
+  // A short delay line gives selective fading a hollow, multipath colour
+  // instead of a pure volume change.
+  final delayLength = math.max(1, (sampleRate * 0.0016).round());
+  final delayLine = Float32List(delayLength);
+  var delayIndex = 0;
+
+  final noiseAmp = 0.095 * config.noise;
+  final rumbleAmp = 0.05 * config.noise;
+  final fadeDepth = 0.92 * config.fading;
+  final humAmp = 0.045 * config.hum;
+  final crackleRate = (1.2 + 14 * config.crackle) * (0.5 + 0.5 * config.noise);
+
+  final lfoHz = 0.04 + random.nextDouble() * 0.09;
+  final flutterHz = 2.4 + random.nextDouble() * 3.8;
   final lfoPhase = random.nextDouble() * math.pi * 2;
   final flutterPhase = random.nextDouble() * math.pi * 2;
-  final lfoHz = 0.045 + random.nextDouble() * 0.075;
-  final driveGain = 1 + config.drive * 7;
+
+  final attackCoef = 1 - math.exp(-1 / (sampleRate * 0.0018));
+  final releaseCoef = 1 - math.exp(-1 / (sampleRate * 0.14));
+  var agcEnvelope = 0.0;
+  var agcGain = 1.0;
+
+  final driveGain = 1 + config.drive * 6;
   final driveNorm = _tanh(driveGain * 0.7);
 
-  var crackle = 0.0;
+  var crackleEnvelope = 0.0;
+  var crackleDecay = math.exp(-1 / (sampleRate * 0.012));
+  var cracklePhase = 0.0;
+  var crackleFrequency = 1400.0;
   var nextCrackle = _nextCrackleSample(random, crackleRate, sampleRate);
+
   final twoPi = math.pi * 2;
 
   for (var i = 0; i < samples.length; i++) {
     final t = i / sampleRate;
 
-    if (i >= nextCrackle) {
-      final polarity = random.nextBool() ? 1.0 : -1.0;
-      crackle +=
-          polarity *
-          (0.08 + random.nextDouble() * 0.32) *
-          (0.35 + 0.65 * config.noise);
-      nextCrackle = i + _nextCrackleSample(random, crackleRate, sampleRate);
-    }
-    crackle *= crackleDecay;
+    var signal = toneLowPassB.process(
+      toneLowPassA.process(inputHighPass.process(samples[i])),
+    );
 
-    var signal = lowPass.process(highPass.process(samples[i]));
-
-    // Slow selective fading with a small amount of flutter. The average gain
-    // stays close to one so a noisy preset never becomes inaudible.
+    // Slow selective fading plus a faster flutter component.
     final slow = 0.5 + 0.5 * math.sin(twoPi * lfoHz * t + lfoPhase);
-    final flutter =
-        0.5 + 0.5 * math.sin(twoPi * 4.7 * t + flutterPhase + lfoPhase);
-    final fadeGain = 1 - fadeDepth * (0.72 * (1 - slow) + 0.16 * (1 - flutter));
+    final flutter = 0.5 + 0.5 * math.sin(twoPi * flutterHz * t + flutterPhase);
+    final fadeGain = 1 - fadeDepth * (0.70 * (1 - slow) + 0.18 * (1 - flutter));
+
+    // Multipath: mix in a delayed copy as the signal fades.
+    final delayed = delayLine[delayIndex];
+    delayLine[delayIndex] = signal;
+    delayIndex++;
+    if (delayIndex >= delayLength) delayIndex = 0;
+    final combAmount = 0.34 * config.fading * (0.35 + 0.65 * slow);
+    signal = signal * (1 - combAmount) + delayed * combAmount;
     signal *= fadeGain;
 
-    final white = (random.nextDouble() * 2 - 1) * noiseAmp;
-    final static = staticColour.process(white);
-    final hum =
-        humAmp * (math.sin(twoPi * 50 * t) + 0.55 * math.sin(twoPi * 100 * t));
+    // Band-limited atmospheric static with a slight resonant peak.
+    final white = random.nextDouble() * 2 - 1;
+    final shapedStatic = staticLowPass.process(staticHighPass.process(white));
+    final peak = staticPeak.process(white);
+    final staticNoise = (shapedStatic * 0.85 + peak * 0.35) * noiseAmp;
 
-    var mixed = signal + static + hum + crackle * 0.55;
-    // Soft saturation keeps the level controlled and adds receiver colour.
+    // Low receiver rumble.
+    final rumble =
+        rumbleHighPass.process(rumbleLowPass.process(white)) * rumbleAmp;
+
+    // Atmospheric crashes: a decaying resonant tail plus a noise burst.
+    if (i >= nextCrackle) {
+      final loudness = 0.16 + random.nextDouble() * 0.84;
+      crackleEnvelope += loudness * (0.35 + 0.65 * config.crackle);
+      crackleDecay = math.exp(
+        -1 / (sampleRate * (0.004 + random.nextDouble() * 0.022)),
+      );
+      crackleFrequency = 700 + random.nextDouble() * 1900;
+      cracklePhase = 0;
+      nextCrackle = i + _nextCrackleSample(random, crackleRate, sampleRate);
+    }
+    crackleEnvelope *= crackleDecay;
+    cracklePhase += twoPi * crackleFrequency / sampleRate;
+    if (cracklePhase > twoPi) cracklePhase -= twoPi;
+    final crackle =
+        crackleEnvelope *
+        (math.sin(cracklePhase) * 0.45 + (random.nextDouble() * 2 - 1) * 0.55) *
+        0.42;
+
+    final hum =
+        humAmp *
+        (math.sin(twoPi * 50 * t) +
+            0.45 * math.sin(twoPi * 100 * t) +
+            0.18 * math.sin(twoPi * 150 * t));
+
+    // A simple AGC: attack on the first element, slow release in the gaps.
+    // It acts on the signal only, so the noise floor keeps its own level.
+    final detector = signal.abs();
+    agcEnvelope +=
+        (detector - agcEnvelope) *
+        (detector > agcEnvelope ? attackCoef : releaseCoef);
+    final targetGain = (0.48 / (agcEnvelope + 0.035)).clamp(0.45, 2.0);
+    agcGain +=
+        (targetGain - agcGain) *
+        (targetGain < agcGain ? attackCoef : releaseCoef);
+
+    var mixed = signal * agcGain + staticNoise + rumble + crackle + hum;
     mixed = _tanh(driveGain * mixed) / driveNorm * 0.7;
     output[i] = mixed.clamp(-1.0, 1.0);
   }
@@ -201,6 +273,28 @@ final class _Biquad {
     return _Biquad._(b0, b1, b2, a1, a2);
   }
 
+  factory _Biquad.bandPass(
+    double frequencyHz,
+    int sampleRate, {
+    double q = 1.0,
+  }) {
+    final safeFrequency = frequencyHz.clamp(
+      20.0,
+      math.min(6000.0, sampleRate / 2.2),
+    );
+    final w0 = 2 * math.pi * safeFrequency / sampleRate;
+    final cosW0 = math.cos(w0);
+    final alpha = math.sin(w0) / (2 * q);
+    final a0 = 1 + alpha;
+    return _Biquad._(
+      alpha / a0,
+      0,
+      -alpha / a0,
+      -2 * cosW0 / a0,
+      (1 - alpha) / a0,
+    );
+  }
+
   final double _b0;
   final double _b1;
   final double _b2;
@@ -223,7 +317,8 @@ final class _Biquad {
   int sampleRate, {
   required bool lowPass,
 }) {
-  final w0 = 2 * math.pi * frequencyHz / sampleRate;
+  final safeFrequency = frequencyHz.clamp(20.0, sampleRate / 2.2);
+  final w0 = 2 * math.pi * safeFrequency / sampleRate;
   final cosW0 = math.cos(w0);
   final alpha = math.sin(w0) / (2 * 0.7071067811865476);
   final a0 = 1 + alpha;

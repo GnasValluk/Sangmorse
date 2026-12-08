@@ -100,33 +100,34 @@ class _RootShellState extends State<RootShell> {
                 selectedIndex: _index,
                 onDestinationSelected: _select,
                 labelType: NavigationRailLabelType.all,
+                minWidth: 92,
                 leading: const Padding(
-                  padding: EdgeInsets.only(bottom: 12),
+                  padding: EdgeInsets.only(top: 8, bottom: 18),
                   child: BrandLogo(compact: true),
                 ),
                 destinations: const [
                   NavigationRailDestination(
-                    icon: Icon(Icons.headphones),
+                    icon: Icon(Icons.headphones_outlined),
                     selectedIcon: Icon(Icons.headphones),
                     label: Text('Luyện tập'),
                   ),
                   NavigationRailDestination(
-                    icon: Icon(Icons.grid_view),
+                    icon: Icon(Icons.grid_view_outlined),
                     selectedIcon: Icon(Icons.grid_view),
                     label: Text('Bảng mã'),
                   ),
                   NavigationRailDestination(
-                    icon: Icon(Icons.tune),
+                    icon: Icon(Icons.tune_outlined),
                     selectedIcon: Icon(Icons.tune),
                     label: Text('Hiệu chỉnh'),
                   ),
                   NavigationRailDestination(
-                    icon: Icon(Icons.lan),
+                    icon: Icon(Icons.lan_outlined),
                     selectedIcon: Icon(Icons.lan),
                     label: Text('Thi LAN'),
                   ),
                   NavigationRailDestination(
-                    icon: Icon(Icons.insights),
+                    icon: Icon(Icons.insights_outlined),
                     selectedIcon: Icon(Icons.insights),
                     label: Text('Tiến độ'),
                   ),
@@ -149,20 +150,28 @@ class _RootShellState extends State<RootShell> {
               onDestinationSelected: _select,
               destinations: const [
                 NavigationDestination(
-                  icon: Icon(Icons.headphones),
+                  icon: Icon(Icons.headphones_outlined),
+                  selectedIcon: Icon(Icons.headphones),
                   label: 'Luyện tập',
                 ),
                 NavigationDestination(
-                  icon: Icon(Icons.grid_view),
+                  icon: Icon(Icons.grid_view_outlined),
+                  selectedIcon: Icon(Icons.grid_view),
                   label: 'Bảng mã',
                 ),
                 NavigationDestination(
-                  icon: Icon(Icons.tune),
+                  icon: Icon(Icons.tune_outlined),
+                  selectedIcon: Icon(Icons.tune),
                   label: 'Hiệu chỉnh',
                 ),
-                NavigationDestination(icon: Icon(Icons.lan), label: 'Thi LAN'),
                 NavigationDestination(
-                  icon: Icon(Icons.insights),
+                  icon: Icon(Icons.lan_outlined),
+                  selectedIcon: Icon(Icons.lan),
+                  label: 'Thi LAN',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.insights_outlined),
+                  selectedIcon: Icon(Icons.insights),
                   label: 'Tiến độ',
                 ),
               ],

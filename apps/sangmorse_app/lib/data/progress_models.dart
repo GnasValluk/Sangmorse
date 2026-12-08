@@ -108,6 +108,7 @@ final class LearnerSettings {
     this.radioCrackle = 0.22,
     this.radioBandwidth = 2600,
     this.radioDrive = 0.18,
+    this.themeMode = 'system',
   });
 
   /// Creates settings from persisted JSON.
@@ -148,6 +149,11 @@ final class LearnerSettings {
         json['radioDrive'],
         fallback: 0.18,
       ).clamp(0.0, 1.0).toDouble(),
+      themeMode: switch ((json['themeMode'] ?? 'system').toString()) {
+        'light' => 'light',
+        'dark' => 'dark',
+        _ => 'system',
+      },
     );
   }
 
@@ -187,6 +193,9 @@ final class LearnerSettings {
   /// Receiver saturation amount.
   final double radioDrive;
 
+  /// Persisted appearance preference: `system`, `light` or `dark`.
+  final String themeMode;
+
   /// Receiver settings in the form used by the audio engine.
   RadioConfig get radioConfig => RadioConfig(
     enabled: radioEnabled,
@@ -211,6 +220,7 @@ final class LearnerSettings {
     'radioCrackle': radioCrackle,
     'radioBandwidth': radioBandwidth,
     'radioDrive': radioDrive,
+    'themeMode': themeMode,
   };
 
   /// Returns a copy with the given changes.
@@ -227,6 +237,7 @@ final class LearnerSettings {
     double? radioCrackle,
     double? radioBandwidth,
     double? radioDrive,
+    String? themeMode,
   }) {
     return LearnerSettings(
       displayName: displayName ?? this.displayName,
@@ -241,6 +252,7 @@ final class LearnerSettings {
       radioCrackle: radioCrackle ?? this.radioCrackle,
       radioBandwidth: radioBandwidth ?? this.radioBandwidth,
       radioDrive: radioDrive ?? this.radioDrive,
+      themeMode: themeMode ?? this.themeMode,
     );
   }
 }

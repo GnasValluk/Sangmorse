@@ -4,147 +4,47 @@ import 'package:flutter/material.dart';
 
 import 'app_theme.dart';
 
-/// Soft moving colour wash used behind a page's content.
+/// Static page background.
 ///
-/// The effect is deliberately faint: it adds depth on a projector without
-/// reducing text contrast. Pass [child] as the page body.
-class AmbientBackdrop extends StatefulWidget {
-  /// Creates an ambient backdrop.
+/// Earlier versions painted moving colour orbs and an engineering grid behind
+/// the content. That decoration lowered contrast and made text harder to read.
+/// This version keeps only a barely visible paper wash, so cards and text do
+/// the work.
+class AmbientBackdrop extends StatelessWidget {
+  /// Creates a page background.
   const AmbientBackdrop({super.key, required this.child, this.intensity = 1});
 
   /// Page content painted above the wash.
   final Widget child;
 
-  /// Multiplier for the colour opacity; 0 disables the wash.
+  /// Multiplier for the wash; 0 disables it.
   final double intensity;
-
-  @override
-  State<AmbientBackdrop> createState() => _AmbientBackdropState();
-}
-
-class _AmbientBackdropState extends State<AmbientBackdrop>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1600),
-  )..forward();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return AnimatedBuilder(
-      animation: _controller,
-      child: widget.child,
-      builder: (context, child) {
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            Positioned.fill(
-              child: IgnorePointer(
-                child: RepaintBoundary(
-                  child: CustomPaint(
-                    painter: _AmbientPainter(
-                      time: _controller.value,
-                      primary: scheme.primary,
-                      secondary: scheme.secondary,
-                      dark: dark,
-                      intensity: widget.intensity,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            child!,
-          ],
-        );
-      },
+    final theme = Theme.of(context);
+    if (intensity <= 0) return child;
+    final scheme = theme.colorScheme;
+    final tint = Color.lerp(
+      theme.scaffoldBackgroundColor,
+      scheme.primary,
+      theme.brightness == Brightness.dark ? 0.010 : 0.018,
+    )!;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [tint, theme.scaffoldBackgroundColor],
+          stops: const [0, 0.45],
+        ),
+      ),
+      child: child,
     );
   }
 }
 
-class _AmbientPainter extends CustomPainter {
-  _AmbientPainter({
-    required this.time,
-    required this.primary,
-    required this.secondary,
-    required this.dark,
-    required this.intensity,
-  });
-
-  final double time;
-  final Color primary;
-  final Color secondary;
-  final bool dark;
-  final double intensity;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (intensity <= 0 || size.isEmpty) return;
-    final t = time * math.pi * 2;
-    final base = dark ? const Color(0xFF081826) : Colors.white;
-    canvas.drawRect(Offset.zero & size, Paint()..color = base);
-
-    void orb(Offset center, double radius, Color color, double alpha) {
-      if (radius <= 0) return;
-      final rect = Rect.fromCircle(center: center, radius: radius);
-      final paint = Paint()
-        ..shader = RadialGradient(
-          colors: [
-            color.withValues(alpha: alpha * intensity),
-            color.withValues(alpha: 0),
-          ],
-        ).createShader(rect);
-      canvas.drawCircle(center, radius, paint);
-    }
-
-    orb(
-      Offset(
-        size.width * (0.82 + 0.04 * math.sin(t)),
-        size.height * (0.08 + 0.03 * math.cos(t * 0.8)),
-      ),
-      size.shortestSide * 0.85,
-      primary,
-      dark ? 0.22 : 0.10,
-    );
-    orb(
-      Offset(
-        size.width * (0.06 + 0.04 * math.cos(t * 0.7)),
-        size.height * (0.9 + 0.03 * math.sin(t * 0.9)),
-      ),
-      size.shortestSide * 0.75,
-      secondary,
-      dark ? 0.14 : 0.06,
-    );
-
-    // A very faint engineering grid ties the surfaces together.
-    final line = Paint()
-      ..color = primary.withValues(alpha: dark ? 0.028 : 0.02)
-      ..strokeWidth = 1;
-    const step = 56.0;
-    for (var x = 0.0; x < size.width; x += step) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), line);
-    }
-    for (var y = 0.0; y < size.height; y += step) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), line);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _AmbientPainter oldDelegate) =>
-      oldDelegate.time != time ||
-      oldDelegate.primary != primary ||
-      oldDelegate.intensity != intensity ||
-      oldDelegate.dark != dark;
-}
-
-/// Small animated level meter used for playback and receiver state.
+/// Small level meter used for playback and receiver state.
 class SignalBars extends StatefulWidget {
   /// Creates a level meter.
   const SignalBars({
@@ -183,7 +83,7 @@ class _SignalBarsState extends State<SignalBars>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1600),
+    duration: const Duration(milliseconds: 1400),
   );
 
   @override
@@ -221,7 +121,7 @@ class _SignalBarsState extends State<SignalBars>
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             for (var i = 0; i < widget.bars; i++) ...[
-              if (i > 0) const SizedBox(width: 2.5),
+              if (i > 0) const SizedBox(width: 2),
               _bar(i, widget.active ? activeColor : idle),
             ],
           ],
@@ -231,32 +131,40 @@ class _SignalBarsState extends State<SignalBars>
   }
 
   Widget _bar(int index, Color color) {
-    final phase = index * 0.9;
+    if (!widget.active || !widget.animate) {
+      final idleShape = 0.26 + 0.14 * ((index % 3) / 2);
+      return Container(
+        width: 3,
+        height: math.max(3, widget.height * idleShape),
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(1),
+        ),
+      );
+    }
+    final phase = index * 0.8;
     final wave =
-        0.35 +
-        0.65 * (0.5 + 0.5 * math.sin(_controller.value * math.pi * 2 + phase));
-    final idleShape = 0.28 + 0.16 * ((index % 3) / 2);
-    final factor = widget.active && widget.animate ? wave : idleShape;
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 120),
-      width: 3.2,
-      height: math.max(3, widget.height * factor),
+        0.28 +
+        0.72 * (0.5 + 0.5 * math.sin(_controller.value * math.pi * 2 + phase));
+    return Container(
+      width: 3,
+      height: math.max(3, widget.height * wave),
       decoration: BoxDecoration(
         color: color,
-        borderRadius: BorderRadius.circular(3),
+        borderRadius: BorderRadius.circular(1),
       ),
     );
   }
 }
 
-/// Fade-and-rise entrance used for page sections.
+/// Short fade used for page sections. Kept subtle; no bouncing or sliding.
 class Entrance extends StatefulWidget {
   /// Creates an entrance wrapper.
   const Entrance({
     super.key,
     required this.child,
     this.delay = Duration.zero,
-    this.offset = const Offset(0, 0.04),
+    this.offset = Offset.zero,
   });
 
   /// Content to reveal.
@@ -265,7 +173,7 @@ class Entrance extends StatefulWidget {
   /// Delay before the animation starts.
   final Duration delay;
 
-  /// Fractional slide distance.
+  /// Kept for API compatibility. Motion is disabled in the current design.
   final Offset offset;
 
   @override
@@ -276,11 +184,7 @@ class _EntranceState extends State<Entrance>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 520),
-  );
-  late final Animation<double> _curve = CurvedAnimation(
-    parent: _controller,
-    curve: Curves.easeOutCubic,
+    duration: const Duration(milliseconds: 280),
   );
   bool _cancelled = false;
 
@@ -304,22 +208,9 @@ class _EntranceState extends State<Entrance>
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _curve,
+    return FadeTransition(
+      opacity: CurvedAnimation(parent: _controller, curve: Curves.easeOut),
       child: widget.child,
-      builder: (context, child) {
-        final value = _curve.value;
-        return Opacity(
-          opacity: value,
-          child: FractionalTranslation(
-            translation: Offset(
-              widget.offset.dx * (1 - value),
-              widget.offset.dy * (1 - value),
-            ),
-            child: child,
-          ),
-        );
-      },
     );
   }
 }
@@ -331,7 +222,7 @@ class AnimatedCount extends StatelessWidget {
     super.key,
     required this.value,
     this.style,
-    this.duration = const Duration(milliseconds: 650),
+    this.duration = const Duration(milliseconds: 500),
     this.suffix = '',
     this.fractionDigits = 0,
   });
@@ -365,7 +256,7 @@ class AnimatedCount extends StatelessWidget {
   }
 }
 
-/// Compact label/value metric used on the dashboard.
+/// Compact label/value metric used on dashboards.
 class StatTile extends StatelessWidget {
   /// Creates a stat tile.
   const StatTile({
@@ -401,26 +292,19 @@ class StatTile extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
         color: dark
-            ? Colors.white.withValues(alpha: 0.12)
-            : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+            ? Colors.white.withValues(alpha: 0.10)
+            : theme.colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(AppRadii.card),
         border: Border.all(
           color: dark
-              ? Colors.white.withValues(alpha: 0.18)
-              : theme.colorScheme.outlineVariant.withValues(alpha: 0.55),
+              ? Colors.white.withValues(alpha: 0.16)
+              : theme.colorScheme.outlineVariant,
         ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            padding: const EdgeInsets.all(7),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: dark ? 0.25 : 0.12),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, size: 18, color: dark ? Colors.white : color),
-          ),
+          Icon(icon, size: 18, color: dark ? Colors.white : color),
           const SizedBox(width: 10),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -437,7 +321,7 @@ class StatTile extends StatelessWidget {
               DefaultTextStyle.merge(
                 style: theme.textTheme.titleMedium?.copyWith(
                   color: fg,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                 ),
                 child: value,
               ),

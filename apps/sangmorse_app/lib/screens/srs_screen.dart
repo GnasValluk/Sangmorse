@@ -93,7 +93,10 @@ class _SrsScreenState extends State<SrsScreen> {
     final finished = _index >= _session.length;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Ôn tập ngắt quãng')),
+      appBar: AppBar(
+        title: const Text('Ôn tập ngắt quãng'),
+        actions: const [ThemeToggleButton(), SizedBox(width: 8)],
+      ),
       body: AmbientBackdrop(
         intensity: 0.6,
         child: SafeArea(

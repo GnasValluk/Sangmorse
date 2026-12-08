@@ -139,6 +139,7 @@ class _HomeScreenState extends State<HomeScreen> {
           radioCrackle: _radioCrackle,
           radioBandwidth: _radioBandwidth,
           radioDrive: _radioDrive,
+          themeMode: progress.data.settings.themeMode,
         ),
       ),
     );
@@ -282,30 +283,30 @@ class _HomeScreenState extends State<HomeScreen> {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const BrandLogo(dense: true),
+        title: const BrandLogo(dense: true, showMorse: false),
         actions: [
-          IconButton.filledTonal(
+          const ThemeToggleButton(),
+          IconButton(
             tooltip: 'Máy thu sóng ngắn',
             onPressed: _openRadioSheet,
             icon: Icon(_radioEnabled ? Icons.radio : Icons.radio_outlined),
           ),
-          Padding(
-            padding: const EdgeInsets.only(left: 8, right: 16),
-            child: Chip(
-              avatar: const Icon(Icons.bolt, size: 18),
-              label: Text('${_wpm.round()} WPM'),
-            ),
+          IconButton(
+            tooltip: 'Cài đặt',
+            onPressed: _openSettingsSheet,
+            icon: const Icon(Icons.tune),
           ),
+          const SizedBox(width: 8),
         ],
       ),
       body: AmbientBackdrop(
-        intensity: 0.85,
+        intensity: 0.6,
         child: SafeArea(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 10, 20, 32),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1180),
+                constraints: const BoxConstraints(maxWidth: 1080),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -322,21 +323,21 @@ class _HomeScreenState extends State<HomeScreen> {
                         onClose: () => setState(() => _error = null),
                       ),
                     ],
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 16),
                     LayoutBuilder(
                       builder: (context, constraints) {
-                        final wide = constraints.maxWidth >= 900;
+                        final wide = constraints.maxWidth >= 860;
                         if (wide) {
                           return Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Expanded(
-                                flex: 3,
-                                child: _buildListenCard(context, wide: true),
+                                flex: 6,
+                                child: _buildComposerCard(context),
                               ),
-                              const SizedBox(width: 20),
+                              const SizedBox(width: 16),
                               Expanded(
-                                flex: 2,
+                                flex: 5,
                                 child: _buildPracticeCard(context),
                               ),
                             ],
@@ -344,8 +345,8 @@ class _HomeScreenState extends State<HomeScreen> {
                         }
                         return Column(
                           children: [
-                            _buildListenCard(context, wide: false),
-                            const SizedBox(height: 20),
+                            _buildComposerCard(context),
+                            const SizedBox(height: 16),
                             _buildPracticeCard(context),
                           ],
                         );
@@ -362,77 +363,42 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildPageHeader(ThemeData theme) {
-    return Row(
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 16,
+      runSpacing: 12,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Luyện nghe',
-                style: theme.textTheme.headlineMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.7,
-                ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Luyện nghe',
+              style: theme.textTheme.headlineMedium?.copyWith(
+                fontWeight: FontWeight.w700,
               ),
-              const SizedBox(height: 2),
-              Text(
-                _radioEnabled
-                    ? 'Máy thu sóng ngắn đang hoạt động'
-                    : 'Tín hiệu sạch, sẵn sàng thu',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        ),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surface.withValues(alpha: 0.75),
-            borderRadius: BorderRadius.circular(AppRadii.control),
-            border: Border.all(
-              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.65),
             ),
-          ),
-          child: Row(
-            children: [
-              SignalBars(
-                active: _isPlaying,
-                bars: 7,
-                height: 24,
-                color: theme.colorScheme.primary,
+            const SizedBox(height: 2),
+            Text(
+              _radioEnabled
+                  ? 'Máy thu sóng ngắn đang bật'
+                  : 'Tín hiệu sạch · chưa bật mô phỏng máy thu',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
-              const SizedBox(width: 10),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    _isPlaying ? 'ĐANG PHÁT' : 'SẴN SÀNG',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      letterSpacing: 1.1,
-                      color: theme.colorScheme.primary,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  Text(
-                    '${_wpm.round()} WPM · ${_tone.round()} Hz',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
+            ),
+          ],
+        ),
+        _AudioStatus(
+          playing: _isPlaying,
+          label: '${_effectiveWpm.round()} WPM · ${_tone.round()} Hz',
         ),
       ],
     );
   }
 
-  Widget _buildListenCard(BuildContext context, {required bool wide}) {
+  Widget _buildComposerCard(BuildContext context) {
     final theme = Theme.of(context);
     final dien = _dien;
     final schedule = scheduleText(
@@ -448,15 +414,28 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SectionHeader(
-              icon: Icons.graphic_eq,
-              title: 'Nghe thử',
-              trailing: _RadioPill(
-                enabled: _radioEnabled,
-                onTap: _openRadioSheet,
-              ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Nghe thử', style: theme.textTheme.titleLarge),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Dán bản điện để nghe trước khi luyện.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                _RadioPill(enabled: _radioEnabled, onTap: _openRadioSheet),
+              ],
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
             TextField(
               key: const Key('messageField'),
               controller: _messageController,
@@ -478,48 +457,30 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 6),
             _GroupRibbon(dien: dien),
             const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    theme.colorScheme.primary.withValues(alpha: 0.10),
-                    theme.colorScheme.secondary.withValues(alpha: 0.035),
-                  ],
-                ),
-                borderRadius: BorderRadius.circular(AppRadii.control),
-                border: Border.all(
-                  color: theme.colorScheme.primary.withValues(alpha: 0.18),
-                ),
-              ),
-              child: Row(
-                children: [
-                  SignalBars(active: _isPlaying, height: 25, bars: 7),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _isPlaying ? 'Đang phát bản điện' : 'Sẵn sàng phát',
-                          style: theme.textTheme.labelLarge,
+            Row(
+              children: [
+                SignalBars(active: _isPlaying, height: 22, bars: 7),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _isPlaying ? 'Đang phát bản điện' : 'Sẵn sàng phát',
+                        style: theme.textTheme.labelLarge,
+                      ),
+                      Text(
+                        '${_effectiveWpm.round()} WPM · ${_tone.round()} Hz'
+                        ' · đơn vị ${unit.toStringAsFixed(0)} ms'
+                        ' · tổng ${formatDuration(schedule.totalDuration)}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
-                        Text(
-                          '$_effectiveWpmLabel WPM · ${_tone.round()} Hz'
-                          '${_radioEnabled ? ' · Sóng ngắn' : ''}',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                  Icon(
-                    _radioEnabled ? Icons.radio : Icons.graphic_eq,
-                    color: theme.colorScheme.primary,
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
             const SizedBox(height: 12),
             Row(
@@ -537,7 +498,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     label: Text(_isPlaying ? 'Đang phát…' : 'Phát'),
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 10),
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: _isPlaying ? _stop : null,
@@ -547,179 +508,34 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 4),
-            ExpansionTile(
-              key: const Key('settingsPanel'),
-              initiallyExpanded: wide,
-              maintainState: true,
-              tilePadding: EdgeInsets.zero,
-              childrenPadding: const EdgeInsets.only(bottom: 4),
-              shape: const Border(),
-              collapsedShape: const Border(),
-              leading: Icon(
-                Icons.tune,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-              title: Text('Cấu hình', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 8),
+            Row(
               children: [
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'Kiểu chữ số',
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
+                TextButton.icon(
+                  key: const Key('openSettings'),
+                  onPressed: _openSettingsSheet,
+                  icon: const Icon(Icons.tune, size: 18),
+                  label: const Text('Tùy chỉnh'),
                 ),
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: SegmentedButton<NumeralStyle>(
-                    key: const Key('numeralStyleControl'),
-                    segments: const [
-                      ButtonSegment(
-                        value: NumeralStyle.full,
-                        label: Text('Số đầy đủ'),
-                      ),
-                      ButtonSegment(
-                        value: NumeralStyle.abbreviated,
-                        label: Text('Số tắt'),
-                      ),
-                    ],
-                    selected: {_numeralStyle},
-                    onSelectionChanged: (selection) {
-                      setState(() => _numeralStyle = selection.first);
-                      _persistSettings();
-                    },
-                  ),
+                const Spacer(),
+                TextButton(
+                  onPressed: _openRadioSheet,
+                  child: Text(_radioEnabled ? 'Máy thu: bật' : 'Máy thu: tắt'),
                 ),
-                _SliderRow(
-                  label: 'Tốc độ',
-                  value: '${_wpm.round()} WPM',
-                  child: Slider(
-                    value: _wpm,
-                    min: 10,
-                    max: 30,
-                    divisions: 40,
-                    label: '${_wpm.round()} WPM',
-                    onChanged: (value) => setState(() {
-                      _wpm = value;
-                      if (_farnsworthWpm > value) _farnsworthWpm = value;
-                      _persistSettings();
-                    }),
-                  ),
-                ),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    formatCharactersPerMinute(_wpm),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                _SliderRow(
-                  label: 'Âm sắc',
-                  value: '${_tone.round()} Hz',
-                  child: Slider(
-                    value: _tone,
-                    min: 400,
-                    max: 1000,
-                    divisions: 12,
-                    label: '${_tone.round()} Hz',
-                    onChanged: (value) => setState(() {
-                      _tone = value;
-                      _persistSettings();
-                    }),
-                  ),
-                ),
-                SwitchListTile.adaptive(
-                  key: const Key('farnsworthSwitch'),
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Giãn cách Farnsworth'),
-                  subtitle: const Text('Giữ tốc độ ký tự, nới khoảng nghỉ.'),
-                  value: _farnsworth,
-                  onChanged: (value) => setState(() {
-                    _farnsworth = value;
-                    _persistSettings();
-                  }),
-                ),
-                if (_farnsworth)
-                  _SliderRow(
-                    label: 'Hiệu dụng',
-                    value: '${_effectiveWpm.round()} WPM',
-                    child: Slider(
-                      key: const Key('farnsworthSlider'),
-                      value: _effectiveWpm,
-                      min: 5,
-                      max: _wpm,
-                      divisions: 25,
-                      label: '${_effectiveWpm.round()} WPM',
-                      onChanged: (value) => setState(() {
-                        _farnsworthWpm = value;
-                        _persistSettings();
-                      }),
-                    ),
-                  ),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    MetricChip(
-                      label: 'đơn vị',
-                      value: '${unit.toStringAsFixed(0)} ms',
-                    ),
-                    MetricChip(
-                      label: 'dash',
-                      value: '${(unit * 3).toStringAsFixed(0)} ms',
-                    ),
-                    MetricChip(
-                      label: 'tổng',
-                      value: formatDuration(schedule.totalDuration),
-                    ),
-                    if (_farnsworth)
-                      MetricChip(
-                        label: 'hiệu dụng',
-                        value:
-                            '${schedule.effectiveWpm.toStringAsFixed(1)} WPM',
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                ListTile(
-                  key: const Key('openRadioSettings'),
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(
-                    _radioEnabled ? Icons.radio : Icons.radio_outlined,
-                    color: _radioEnabled
-                        ? theme.colorScheme.primary
-                        : theme.colorScheme.onSurfaceVariant,
-                  ),
-                  title: const Text('Máy thu sóng ngắn'),
-                  subtitle: Text(
-                    _radioEnabled
-                        ? 'Nhiễu ${(_radioNoise * 100).round()}% · '
-                              'pha-đinh ${(_radioFading * 100).round()}%'
-                        : 'Đang tắt',
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: _openRadioSheet,
-                ),
-                const SizedBox(height: 4),
-                _MorsePreview(text: dien.body, alphabet: dien.alphabet),
               ],
             ),
+            const SizedBox(height: 4),
+            _MorsePreview(text: dien.body, alphabet: dien.alphabet),
           ],
         ),
       ),
     );
   }
 
-  String get _effectiveWpmLabel => _effectiveWpm.round().toString();
-
   Widget _buildPracticeCard(BuildContext context) {
+    final theme = Theme.of(context);
     final report = _report;
+    final hasTarget = _practiceTarget != null;
 
     return Card(
       child: Padding(
@@ -727,8 +543,15 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SectionHeader(icon: Icons.headphones, title: 'Tự kiểm tra'),
-            const SizedBox(height: 12),
+            Text('Tự kiểm tra', style: theme.textTheme.titleLarge),
+            const SizedBox(height: 2),
+            Text(
+              'Nghe đề, nhập lại, chấm điểm ngay.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 14),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -736,37 +559,50 @@ class _HomeScreenState extends State<HomeScreen> {
                 const MetricChip(label: 'Cấu hình', value: '5 × 5'),
                 MetricChip(
                   label: 'Tốc độ',
-                  value: '${_wpm.round()} WPM',
+                  value: '${_effectiveWpm.round()} WPM',
                   accent: true,
+                ),
+                MetricChip(
+                  label: 'Kiểu số',
+                  value: _numeralStyle == NumeralStyle.full
+                      ? 'đầy đủ'
+                      : 'số tắt',
                 ),
               ],
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 18),
+            const _StepLabel(number: 1, text: 'Nghe đề'),
+            const SizedBox(height: 8),
             Row(
               children: [
                 Expanded(
                   child: FilledButton.icon(
                     key: const Key('practiceButton'),
                     onPressed: _newPractice,
-                    icon: const Icon(Icons.casino),
+                    icon: const Icon(Icons.play_arrow),
                     label: const Text('Tạo bản điện'),
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 10),
                 IconButton.filledTonal(
                   key: const Key('practiceReplay'),
-                  tooltip: 'Phát lại',
-                  onPressed: _practiceTarget == null
-                      ? null
-                      : () => _play(_practiceTarget!),
+                  tooltip: 'Nghe lại',
+                  onPressed: hasTarget ? () => _play(_practiceTarget!) : null,
                   icon: const Icon(Icons.replay),
                 ),
               ],
             ),
-            const SizedBox(height: 14),
+            if (hasTarget) ...[
+              const SizedBox(height: 10),
+              _TargetSummary(text: _practiceTarget!),
+            ],
+            const SizedBox(height: 18),
+            const _StepLabel(number: 2, text: 'Nhập bản điện thu được'),
+            const SizedBox(height: 8),
             TextField(
               key: const Key('answerField'),
               controller: _answerController,
+              enabled: hasTarget,
               maxLines: 3,
               textCapitalization: TextCapitalization.characters,
               style: TextStyle(
@@ -774,36 +610,34 @@ class _HomeScreenState extends State<HomeScreen> {
                 fontSize: 16,
                 letterSpacing: 1.2,
               ),
-              decoration: const InputDecoration(
-                labelText: 'Bản điện thu được',
-                hintText: 'Nhập những gì bạn nghe được…',
-                prefixIcon: Icon(Icons.keyboard),
+              decoration: InputDecoration(
+                hintText: hasTarget
+                    ? 'Nhập những gì bạn nghe được…'
+                    : 'Bấm “Tạo bản điện” để bắt đầu.',
+                prefixIcon: const Icon(Icons.keyboard_outlined),
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 18),
+            const _StepLabel(number: 3, text: 'Chấm điểm'),
+            const SizedBox(height: 8),
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(
                 key: const Key('scoreButton'),
-                onPressed: _practiceTarget == null ? null : _scorePractice,
-                icon: const Icon(Icons.fact_check),
+                onPressed: hasTarget ? _scorePractice : null,
+                icon: const Icon(Icons.fact_check_outlined),
                 label: const Text('Chấm điểm'),
               ),
             ),
             AnimatedSwitcher(
-              duration: const Duration(milliseconds: 320),
-              switchInCurve: Curves.easeOutCubic,
-              switchOutCurve: Curves.easeInCubic,
-              transitionBuilder: (child, animation) => SizeTransition(
-                sizeFactor: animation,
-                axisAlignment: -1,
-                child: FadeTransition(opacity: animation, child: child),
-              ),
+              duration: const Duration(milliseconds: 220),
+              switchInCurve: Curves.easeOut,
+              switchOutCurve: Curves.easeIn,
               child: report == null
                   ? const SizedBox.shrink(key: ValueKey('empty-score'))
                   : Padding(
                       key: ValueKey('score-${report.score}'),
-                      padding: const EdgeInsets.only(top: 16),
+                      padding: const EdgeInsets.only(top: 14),
                       child: _ScorePanel(
                         report: report,
                         target: _practiceTarget ?? '',
@@ -813,9 +647,8 @@ class _HomeScreenState extends State<HomeScreen> {
             const Divider(height: 28),
             ListTile(
               key: const Key('openSelfTest'),
-              contentPadding: EdgeInsets.zero,
               visualDensity: VisualDensity.compact,
-              leading: const Icon(Icons.assignment_turned_in),
+              leading: const Icon(Icons.assignment_turned_in_outlined),
               title: const Text('Bài kiểm tra 50 nhóm'),
               subtitle: const Text('Hẹn giờ · tự nộp · xem lỗi'),
               trailing: const Icon(Icons.chevron_right),
@@ -833,7 +666,6 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             ListTile(
               key: const Key('homeOpenTeacherDashboard'),
-              contentPadding: EdgeInsets.zero,
               visualDensity: VisualDensity.compact,
               leading: const Icon(Icons.school_outlined),
               title: const Text('Ca thi LAN'),
@@ -853,13 +685,90 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Future<void> _openSettingsSheet() async {
+    final progress = widget.progress;
+    final themeController = ThemeModeScope.maybeOf(context);
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            void apply(VoidCallback update) {
+              setSheetState(update);
+              if (mounted) setState(() {});
+              _persistSettings();
+            }
+
+            final dien = _dien;
+            final schedule = scheduleText(
+              dien.playable,
+              _timing,
+              alphabet: dien.alphabet,
+            );
+            return _SettingsSheet(
+              wpm: _wpm,
+              tone: _tone,
+              farnsworth: _farnsworth,
+              farnsworthWpm: _farnsworthWpm,
+              effectiveWpm: _effectiveWpm,
+              numeralStyle: _numeralStyle,
+              radioEnabled: _radioEnabled,
+              radioNoise: _radioNoise,
+              radioFading: _radioFading,
+              themeMode: themeController?.mode,
+              unitMillis: _timing.unitMillis,
+              totalDuration: schedule.totalDuration,
+              displayName: progress?.data.settings.displayName ?? '',
+              onWpm: (value) => apply(() {
+                _wpm = value;
+                if (_farnsworthWpm > value) _farnsworthWpm = value;
+              }),
+              onTone: (value) => apply(() => _tone = value),
+              onFarnsworth: (value) => apply(() => _farnsworth = value),
+              onFarnsworthWpm: (value) => apply(() => _farnsworthWpm = value),
+              onNumeralStyle: (value) => apply(() => _numeralStyle = value),
+              onThemeMode: themeController == null
+                  ? null
+                  : (mode) {
+                      setSheetState(() => themeController.mode = mode);
+                    },
+              onOpenRadio: () {
+                Navigator.of(sheetContext).pop();
+                _openRadioSheet();
+              },
+              onReset: () {
+                const defaults = LearnerSettings();
+                apply(() {
+                  _wpm = defaults.wpm;
+                  _tone = defaults.toneHz;
+                  _farnsworth = defaults.farnsworth;
+                  _farnsworthWpm = defaults.farnsworthWpm;
+                  _numeralStyle = defaults.numeralStyle;
+                  _radioEnabled = defaults.radioEnabled;
+                  _radioNoise = defaults.radioNoise;
+                  _radioFading = defaults.radioFading;
+                  _radioCrackle = defaults.radioCrackle;
+                  _radioBandwidth = defaults.radioBandwidth;
+                  _radioDrive = defaults.radioDrive;
+                });
+                _syncRadio();
+              },
+              onDone: () => Navigator.of(sheetContext).pop(),
+            );
+          },
+        );
+      },
+    );
+  }
+
   Future<void> _openRadioSheet() async {
     var value = _radio;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: Colors.transparent,
       builder: (sheetContext) {
         return StatefulBuilder(
           builder: (context, setSheetState) {
@@ -888,6 +797,132 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
+class _AudioStatus extends StatelessWidget {
+  const _AudioStatus({required this.playing, required this.label});
+
+  final bool playing;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AppRadii.control),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SignalBars(active: playing, bars: 6, height: 18),
+          const SizedBox(width: 10),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                playing ? 'ĐANG PHÁT' : 'SẴN SÀNG',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  letterSpacing: 0.8,
+                  color: playing
+                      ? theme.colorScheme.primary
+                      : theme.colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Text(
+                label,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StepLabel extends StatelessWidget {
+  const _StepLabel({required this.number, required this.text});
+
+  final int number;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        Container(
+          width: 22,
+          height: 22,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: theme.colorScheme.primaryContainer,
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Text(
+            '$number',
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onPrimaryContainer,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          text,
+          style: theme.textTheme.labelLarge?.copyWith(
+            color: theme.colorScheme.onSurface,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _TargetSummary extends StatelessWidget {
+  const _TargetSummary({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AppRadii.control),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.graphic_eq,
+            size: 18,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Đề hiện tại đã sẵn sàng · ${text.split(' ').length} nhóm',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _RadioPill extends StatelessWidget {
   const _RadioPill({required this.enabled, required this.onTap});
 
@@ -906,15 +941,17 @@ class _RadioPill extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadii.chip),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
           decoration: BoxDecoration(
             color: enabled
-                ? color.withValues(alpha: 0.10)
-                : theme.colorScheme.surfaceContainerHighest.withValues(
-                    alpha: 0.35,
-                  ),
+                ? theme.colorScheme.primaryContainer
+                : theme.colorScheme.surfaceContainerLow,
             borderRadius: BorderRadius.circular(AppRadii.chip),
-            border: Border.all(color: color.withValues(alpha: 0.28)),
+            border: Border.all(
+              color: enabled
+                  ? theme.colorScheme.primary.withValues(alpha: 0.45)
+                  : theme.colorScheme.outlineVariant,
+            ),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -926,18 +963,319 @@ class _RadioPill extends StatelessWidget {
                 animate: enabled,
                 color: color,
               ),
-              const SizedBox(width: 7),
+              const SizedBox(width: 6),
               Text(
                 enabled ? 'SÓNG NGẮN' : 'SẠCH',
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: color,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.8,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.6,
                 ),
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _SettingsSheet extends StatelessWidget {
+  const _SettingsSheet({
+    required this.wpm,
+    required this.tone,
+    required this.farnsworth,
+    required this.farnsworthWpm,
+    required this.effectiveWpm,
+    required this.numeralStyle,
+    required this.radioEnabled,
+    required this.radioNoise,
+    required this.radioFading,
+    required this.themeMode,
+    required this.unitMillis,
+    required this.totalDuration,
+    required this.displayName,
+    required this.onWpm,
+    required this.onTone,
+    required this.onFarnsworth,
+    required this.onFarnsworthWpm,
+    required this.onNumeralStyle,
+    required this.onThemeMode,
+    required this.onOpenRadio,
+    required this.onReset,
+    required this.onDone,
+  });
+
+  final double wpm;
+  final double tone;
+  final bool farnsworth;
+  final double farnsworthWpm;
+  final double effectiveWpm;
+  final NumeralStyle numeralStyle;
+  final bool radioEnabled;
+  final double radioNoise;
+  final double radioFading;
+  final ThemeMode? themeMode;
+  final double unitMillis;
+  final Duration totalDuration;
+  final String displayName;
+  final ValueChanged<double> onWpm;
+  final ValueChanged<double> onTone;
+  final ValueChanged<bool> onFarnsworth;
+  final ValueChanged<double> onFarnsworthWpm;
+  final ValueChanged<NumeralStyle> onNumeralStyle;
+  final ValueChanged<ThemeMode>? onThemeMode;
+  final VoidCallback onOpenRadio;
+  final VoidCallback onReset;
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        10,
+        20,
+        20 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              margin: const EdgeInsets.only(bottom: 14),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.outlineVariant,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Cài đặt luyện nghe',
+                      style: theme.textTheme.titleLarge,
+                    ),
+                    if (displayName.trim().isNotEmpty)
+                      Text(
+                        'Hồ sơ: ${displayName.trim()}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Đóng',
+                onPressed: onDone,
+                icon: const Icon(Icons.close),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          _SheetSection(
+            title: 'Tốc độ & âm sắc',
+            child: Column(
+              children: [
+                _SliderRow(
+                  label: 'Tốc độ',
+                  value: '${wpm.round()} WPM',
+                  child: Slider(
+                    value: wpm,
+                    min: 10,
+                    max: 30,
+                    divisions: 40,
+                    label: '${wpm.round()} WPM',
+                    onChanged: onWpm,
+                  ),
+                ),
+                Text(
+                  formatCharactersPerMinute(wpm),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                _SliderRow(
+                  label: 'Âm sắc',
+                  value: '${tone.round()} Hz',
+                  child: Slider(
+                    value: tone,
+                    min: 400,
+                    max: 1000,
+                    divisions: 12,
+                    label: '${tone.round()} Hz',
+                    onChanged: onTone,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          _SheetSection(
+            title: 'Khoảng nghỉ',
+            child: Column(
+              children: [
+                SwitchListTile.adaptive(
+                  key: const Key('farnsworthSwitch'),
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Giãn cách Farnsworth'),
+                  subtitle: const Text('Giữ tốc độ ký tự, nới khoảng nghỉ.'),
+                  value: farnsworth,
+                  onChanged: onFarnsworth,
+                ),
+                if (farnsworth)
+                  _SliderRow(
+                    label: 'Hiệu dụng',
+                    value: '${effectiveWpm.round()} WPM',
+                    child: Slider(
+                      key: const Key('farnsworthSlider'),
+                      value: farnsworthWpm,
+                      min: 5,
+                      max: wpm,
+                      divisions: 25,
+                      label: '${effectiveWpm.round()} WPM',
+                      onChanged: onFarnsworthWpm,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          _SheetSection(
+            title: 'Kiểu chữ số',
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: SegmentedButton<NumeralStyle>(
+                key: const Key('numeralStyleControl'),
+                segments: const [
+                  ButtonSegment(
+                    value: NumeralStyle.full,
+                    label: Text('Số đầy đủ'),
+                  ),
+                  ButtonSegment(
+                    value: NumeralStyle.abbreviated,
+                    label: Text('Số tắt'),
+                  ),
+                ],
+                selected: {numeralStyle},
+                onSelectionChanged: (selection) =>
+                    onNumeralStyle(selection.first),
+              ),
+            ),
+          ),
+          if (onThemeMode != null && themeMode != null)
+            _SheetSection(
+              title: 'Giao diện',
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: SegmentedButton<ThemeMode>(
+                  segments: const [
+                    ButtonSegment(
+                      value: ThemeMode.system,
+                      icon: Icon(Icons.brightness_auto_outlined),
+                      label: Text('Tự động'),
+                    ),
+                    ButtonSegment(
+                      value: ThemeMode.light,
+                      icon: Icon(Icons.light_mode_outlined),
+                      label: Text('Sáng'),
+                    ),
+                    ButtonSegment(
+                      value: ThemeMode.dark,
+                      icon: Icon(Icons.dark_mode_outlined),
+                      label: Text('Tối'),
+                    ),
+                  ],
+                  selected: {themeMode!},
+                  onSelectionChanged: (selection) =>
+                      onThemeMode!(selection.first),
+                ),
+              ),
+            ),
+          _SheetSection(
+            title: 'Máy thu',
+            child: ListTile(
+              key: const Key('openRadioSettings'),
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(
+                radioEnabled ? Icons.radio : Icons.radio_outlined,
+                color: radioEnabled
+                    ? theme.colorScheme.primary
+                    : theme.colorScheme.onSurfaceVariant,
+              ),
+              title: const Text('Máy thu sóng ngắn'),
+              subtitle: Text(
+                radioEnabled
+                    ? 'Nhiễu ${(radioNoise * 100).round()}% · '
+                          'pha-đinh ${(radioFading * 100).round()}%'
+                    : 'Đang tắt',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: onOpenRadio,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              MetricChip(
+                label: 'đơn vị',
+                value: '${unitMillis.toStringAsFixed(0)} ms',
+              ),
+              MetricChip(
+                label: 'dash',
+                value: '${(unitMillis * 3).toStringAsFixed(0)} ms',
+              ),
+              MetricChip(label: 'tổng', value: formatDuration(totalDuration)),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              TextButton(onPressed: onReset, child: const Text('Mặc định')),
+              const Spacer(),
+              FilledButton(onPressed: onDone, child: const Text('Xong')),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SheetSection extends StatelessWidget {
+  const _SheetSection({required this.title, required this.child});
+
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title.toUpperCase(),
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+              letterSpacing: 0.8,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 6),
+          child,
+        ],
       ),
     );
   }
@@ -960,203 +1298,191 @@ class _RadioSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final enabled = value.enabled;
-    return Container(
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.18),
-            blurRadius: 30,
-            offset: const Offset(0, -8),
-          ),
-        ],
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        10,
+        20,
+        20 + MediaQuery.viewInsetsOf(context).bottom,
       ),
-      child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          10,
-          20,
-          20 + MediaQuery.viewInsetsOf(context).bottom,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 42,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 14),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.outlineVariant,
-                  borderRadius: BorderRadius.circular(4),
-                ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              margin: const EdgeInsets.only(bottom: 14),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.outlineVariant,
+                borderRadius: BorderRadius.circular(4),
               ),
             ),
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.primary.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(Icons.radio, color: theme.colorScheme.primary),
+          ),
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(9),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(AppRadii.control),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Máy thu sóng ngắn',
-                        style: theme.textTheme.titleLarge,
-                      ),
-                      Text(
-                        'QRN · QSB · méo tiếng máy thu',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
+                child: Icon(
+                  Icons.radio,
+                  color: theme.colorScheme.onPrimaryContainer,
                 ),
-                Switch.adaptive(
-                  key: const Key('radioEnabledSwitch'),
-                  value: enabled,
-                  onChanged: (on) => onChanged(value.copyWith(enabled: on)),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                ChoiceChip(
-                  key: const Key('radioPresetClean'),
-                  label: const Text('Sạch'),
-                  selected: !enabled,
-                  onSelected: (_) => onChanged(value.copyWith(enabled: false)),
-                ),
-                ChoiceChip(
-                  key: const Key('radioPresetClear'),
-                  label: const Text('Rõ'),
-                  selected: enabled && value.noise < 0.3 && value.fading < 0.3,
-                  onSelected: (_) => onChanged(
-                    value.copyWith(
-                      enabled: true,
-                      noise: 0.18,
-                      fading: 0.16,
-                      crackle: 0.10,
-                      bandwidthHz: 3000,
-                      drive: 0.12,
-                    ),
-                  ),
-                ),
-                ChoiceChip(
-                  key: const Key('radioPresetNoisy'),
-                  label: const Text('Nhiễu'),
-                  selected:
-                      enabled && value.noise >= 0.5 && value.fading >= 0.4,
-                  onSelected: (_) => onChanged(
-                    value.copyWith(
-                      enabled: true,
-                      noise: 0.62,
-                      fading: 0.52,
-                      crackle: 0.50,
-                      bandwidthHz: 1900,
-                      drive: 0.38,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            AnimatedOpacity(
-              duration: const Duration(milliseconds: 220),
-              opacity: enabled ? 1 : 0.45,
-              child: IgnorePointer(
-                ignoring: !enabled,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _RadioSlider(
-                      label: 'Nhiễu nền',
-                      value: '${(value.noise * 100).round()}%',
-                      child: Slider(
-                        key: const Key('radioNoiseSlider'),
-                        value: value.noise,
-                        onChanged: (v) => onChanged(value.copyWith(noise: v)),
-                      ),
+                    Text(
+                      'Máy thu sóng ngắn',
+                      style: theme.textTheme.titleLarge,
                     ),
-                    _RadioSlider(
-                      label: 'Pha-đinh',
-                      value: '${(value.fading * 100).round()}%',
-                      child: Slider(
-                        key: const Key('radioFadingSlider'),
-                        value: value.fading,
-                        onChanged: (v) => onChanged(value.copyWith(fading: v)),
-                      ),
-                    ),
-                    _RadioSlider(
-                      label: 'Lẹt xẹt',
-                      value: '${(value.crackle * 100).round()}%',
-                      child: Slider(
-                        key: const Key('radioCrackleSlider'),
-                        value: value.crackle,
-                        onChanged: (v) => onChanged(value.copyWith(crackle: v)),
-                      ),
-                    ),
-                    _RadioSlider(
-                      label: 'Băng tần',
-                      value:
-                          '${(value.bandwidthHz / 1000).toStringAsFixed(1)}k',
-                      child: Slider(
-                        key: const Key('radioBandwidthSlider'),
-                        value: value.bandwidthHz,
-                        min: 1200,
-                        max: 4200,
-                        divisions: 15,
-                        onChanged: (v) =>
-                            onChanged(value.copyWith(bandwidthHz: v)),
-                      ),
-                    ),
-                    _RadioSlider(
-                      label: 'Méo tiếng',
-                      value: '${(value.drive * 100).round()}%',
-                      child: Slider(
-                        key: const Key('radioDriveSlider'),
-                        value: value.drive,
-                        onChanged: (v) => onChanged(value.copyWith(drive: v)),
+                    Text(
+                      'Nhiễu nền · pha-đinh · lẹt xẹt · băng tần',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],
                 ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    key: const Key('radioPreviewButton'),
-                    onPressed: onPreview,
-                    icon: const Icon(Icons.play_arrow),
-                    label: const Text('Nghe thử'),
+              Switch.adaptive(
+                key: const Key('radioEnabledSwitch'),
+                value: enabled,
+                onChanged: (on) => onChanged(value.copyWith(enabled: on)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ChoiceChip(
+                key: const Key('radioPresetClean'),
+                label: const Text('Sạch'),
+                selected: !enabled,
+                onSelected: (_) => onChanged(value.copyWith(enabled: false)),
+              ),
+              ChoiceChip(
+                key: const Key('radioPresetClear'),
+                label: const Text('Rõ'),
+                selected: enabled && value.noise < 0.3 && value.fading < 0.3,
+                onSelected: (_) => onChanged(
+                  value.copyWith(
+                    enabled: true,
+                    noise: 0.16,
+                    fading: 0.14,
+                    crackle: 0.08,
+                    bandwidthHz: 3000,
+                    drive: 0.10,
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: onDone,
-                    child: const Text('Xong'),
+              ),
+              ChoiceChip(
+                key: const Key('radioPresetNoisy'),
+                label: const Text('Nhiễu'),
+                selected: enabled && value.noise >= 0.5 && value.fading >= 0.4,
+                onSelected: (_) => onChanged(
+                  value.copyWith(
+                    enabled: true,
+                    noise: 0.62,
+                    fading: 0.52,
+                    crackle: 0.50,
+                    bandwidthHz: 1900,
+                    drive: 0.38,
                   ),
                 ),
-              ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          AnimatedOpacity(
+            duration: const Duration(milliseconds: 160),
+            opacity: enabled ? 1 : 0.45,
+            child: IgnorePointer(
+              ignoring: !enabled,
+              child: Column(
+                children: [
+                  _RadioSlider(
+                    label: 'Nhiễu nền',
+                    value: '${(value.noise * 100).round()}%',
+                    child: Slider(
+                      key: const Key('radioNoiseSlider'),
+                      value: value.noise,
+                      onChanged: (v) => onChanged(value.copyWith(noise: v)),
+                    ),
+                  ),
+                  _RadioSlider(
+                    label: 'Pha-đinh',
+                    value: '${(value.fading * 100).round()}%',
+                    child: Slider(
+                      key: const Key('radioFadingSlider'),
+                      value: value.fading,
+                      onChanged: (v) => onChanged(value.copyWith(fading: v)),
+                    ),
+                  ),
+                  _RadioSlider(
+                    label: 'Lẹt xẹt',
+                    value: '${(value.crackle * 100).round()}%',
+                    child: Slider(
+                      key: const Key('radioCrackleSlider'),
+                      value: value.crackle,
+                      onChanged: (v) => onChanged(value.copyWith(crackle: v)),
+                    ),
+                  ),
+                  _RadioSlider(
+                    label: 'Băng tần',
+                    value: '${(value.bandwidthHz / 1000).toStringAsFixed(1)}k',
+                    child: Slider(
+                      key: const Key('radioBandwidthSlider'),
+                      value: value.bandwidthHz,
+                      min: 1200,
+                      max: 4200,
+                      divisions: 15,
+                      onChanged: (v) =>
+                          onChanged(value.copyWith(bandwidthHz: v)),
+                    ),
+                  ),
+                  _RadioSlider(
+                    label: 'Méo tiếng',
+                    value: '${(value.drive * 100).round()}%',
+                    child: Slider(
+                      key: const Key('radioDriveSlider'),
+                      value: value.drive,
+                      onChanged: (v) => onChanged(value.copyWith(drive: v)),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  key: const Key('radioPreviewButton'),
+                  onPressed: onPreview,
+                  icon: const Icon(Icons.play_arrow),
+                  label: const Text('Nghe thử'),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton(
+                  onPressed: onDone,
+                  child: const Text('Xong'),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -1179,7 +1505,7 @@ class _RadioSlider extends StatelessWidget {
     return Row(
       children: [
         SizedBox(
-          width: 78,
+          width: 82,
           child: Text(
             label,
             style: theme.textTheme.labelLarge?.copyWith(
@@ -1228,22 +1554,22 @@ class _GroupMeta extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
-              color: AppColors.warning.withValues(alpha: 0.16),
+              color: theme.colorScheme.tertiaryContainer,
               borderRadius: BorderRadius.circular(AppRadii.chip),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
+                Icon(
                   Icons.warning_amber_rounded,
                   size: 15,
-                  color: AppColors.warning,
+                  color: theme.colorScheme.onTertiaryContainer,
                 ),
                 const SizedBox(width: 4),
                 Text(
                   'Nhóm chưa đủ ${dien.groupSize} từ',
                   style: theme.textTheme.labelMedium?.copyWith(
-                    color: AppColors.warning,
+                    color: theme.colorScheme.onTertiaryContainer,
                   ),
                 ),
               ],
@@ -1273,13 +1599,9 @@ class _GroupRibbon extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: theme.colorScheme.surfaceContainerHighest.withValues(
-            alpha: 0.35,
-          ),
+          color: theme.colorScheme.surfaceContainerLow,
           borderRadius: BorderRadius.circular(AppRadii.control),
-          border: Border.all(
-            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
-          ),
+          border: Border.all(color: theme.colorScheme.outlineVariant),
         ),
         child: Text(
           'Mỗi nhóm đúng 5 từ. Ví dụ: = PARIS PARIS +',
@@ -1291,7 +1613,7 @@ class _GroupRibbon extends StatelessWidget {
     }
 
     return SizedBox(
-      height: 66,
+      height: 72,
       child: ListView(
         scrollDirection: Axis.horizontal,
         children: [
@@ -1321,9 +1643,11 @@ class _MarkerToken extends StatelessWidget {
       margin: const EdgeInsets.symmetric(vertical: 6),
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: AppColors.amber.withValues(alpha: 0.2),
+        color: theme.colorScheme.tertiaryContainer,
         borderRadius: BorderRadius.circular(AppRadii.chip),
-        border: Border.all(color: AppColors.amber.withValues(alpha: 0.7)),
+        border: Border.all(
+          color: theme.colorScheme.tertiary.withValues(alpha: 0.55),
+        ),
       ),
       child: Text(
         symbol,
@@ -1331,7 +1655,7 @@ class _MarkerToken extends StatelessWidget {
           fontFamily: AppTheme.monoFamily,
           fontWeight: FontWeight.w700,
           fontSize: 18,
-          color: theme.colorScheme.tertiary,
+          color: theme.colorScheme.onTertiaryContainer,
         ),
       ),
     );
@@ -1348,15 +1672,19 @@ class _GroupCell extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final valid = group.length == expected;
-    final color = valid ? AppColors.green : AppColors.warning;
+    final color = valid
+        ? (theme.brightness == Brightness.dark
+              ? AppColors.greenBright
+              : AppColors.green)
+        : theme.colorScheme.tertiary;
     return Container(
-      constraints: const BoxConstraints(minWidth: 78),
+      constraints: const BoxConstraints(minWidth: 76),
       margin: const EdgeInsets.symmetric(vertical: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
+        color: color.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(AppRadii.chip),
-        border: Border.all(color: color.withValues(alpha: 0.55)),
+        border: Border.all(color: color.withValues(alpha: 0.45)),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -1399,7 +1727,7 @@ class _SliderRow extends StatelessWidget {
     return Row(
       children: [
         SizedBox(
-          width: 80,
+          width: 84,
           child: Text(
             label,
             style: theme.textTheme.labelLarge?.copyWith(
@@ -1409,7 +1737,7 @@ class _SliderRow extends StatelessWidget {
         ),
         Expanded(child: child),
         SizedBox(
-          width: 68,
+          width: 70,
           child: Text(
             value,
             textAlign: TextAlign.end,
@@ -1479,15 +1807,11 @@ class _MorseCell extends StatelessWidget {
     final theme = Theme.of(context);
     return Container(
       width: 52,
-      padding: const EdgeInsets.symmetric(vertical: 7),
+      padding: const EdgeInsets.symmetric(vertical: 6),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(
-          alpha: 0.45,
-        ),
+        color: theme.colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(AppRadii.chip),
-        border: Border.all(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
-        ),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
       ),
       child: Column(
         children: [
@@ -1518,14 +1842,20 @@ class _ScorePanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final passed = report.passed;
-    final color = passed ? AppColors.green : AppColors.red;
+    final color = passed
+        ? (theme.brightness == Brightness.dark
+              ? AppColors.greenBright
+              : AppColors.green)
+        : (theme.brightness == Brightness.dark
+              ? AppColors.redBright
+              : AppColors.red);
 
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
+        color: color.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(AppRadii.control),
-        border: Border.all(color: color.withValues(alpha: 0.5)),
+        border: Border.all(color: color.withValues(alpha: 0.45)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1535,13 +1865,13 @@ class _ScorePanel extends StatelessWidget {
             children: [
               Text(
                 '${report.score}',
-                style: theme.textTheme.displaySmall?.copyWith(
+                style: theme.textTheme.headlineMedium?.copyWith(
                   color: color,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.only(bottom: 8, left: 4),
+                padding: const EdgeInsets.only(bottom: 3, left: 4),
                 child: Text(
                   '/100 · ${passed ? 'Đạt' : 'Chưa đạt'}',
                   style: theme.textTheme.titleSmall?.copyWith(color: color),
@@ -1549,14 +1879,14 @@ class _ScorePanel extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Text(
             'Đúng ${report.correctCharacters} · Sai ${report.substitutions} · '
             'Thiếu ${report.missing} · Thừa ${report.extra}',
             style: theme.textTheme.bodyMedium,
           ),
           if (report.confusion.isNotEmpty) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
             Text(
               'Nhầm lẫn: ${_topConfusions(report.confusion)}',
               style: theme.textTheme.bodySmall?.copyWith(

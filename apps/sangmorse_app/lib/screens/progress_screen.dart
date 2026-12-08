@@ -38,6 +38,7 @@ class ProgressScreen extends StatelessWidget {
           appBar: AppBar(
             title: const Text('Tiến độ'),
             actions: [
+              const ThemeToggleButton(),
               Padding(
                 padding: const EdgeInsets.only(right: 16),
                 child: Chip(
@@ -95,7 +96,7 @@ class ProgressScreen extends StatelessWidget {
                             final cards = [
                               _PracticeCard(
                                 icon: Icons.style,
-                                color: AppColors.amber,
+                                color: theme.colorScheme.tertiary,
                                 title: 'Ôn tập ngắt quãng',
                                 description: due == 0
                                     ? 'Hôm nay đã hết thẻ.'
@@ -105,7 +106,7 @@ class ProgressScreen extends StatelessWidget {
                               ),
                               _PracticeCard(
                                 icon: Icons.account_tree_outlined,
-                                color: AppColors.purple,
+                                color: theme.colorScheme.primary,
                                 title: 'Lộ trình Koch',
                                 description:
                                     '${data.koch.unlockedCount}/'
@@ -245,7 +246,10 @@ class _StatsGrid extends StatelessWidget {
                     padding: const EdgeInsets.all(16),
                     child: Row(
                       children: [
-                        Icon(stat.icon, color: AppColors.purple),
+                        Icon(
+                          stat.icon,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(
@@ -418,10 +422,11 @@ class _DeckCell extends StatelessWidget {
     final theme = Theme.of(context);
     final mastered = card?.isMastered ?? false;
     final due = card?.isDue(now) ?? true;
+    final dark = theme.brightness == Brightness.dark;
     final color = mastered
-        ? AppColors.green
+        ? (dark ? AppColors.greenBright : AppColors.green)
         : due
-        ? AppColors.amber
+        ? theme.colorScheme.tertiary
         : theme.colorScheme.outlineVariant;
     return Tooltip(
       message: mastered
@@ -470,7 +475,7 @@ class _WeakCharacters extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(Icons.warning_amber, color: AppColors.amber),
+                Icon(Icons.warning_amber, color: theme.colorScheme.tertiary),
                 const SizedBox(width: 8),
                 Text(
                   'Ký tự yếu',
@@ -630,7 +635,13 @@ class _HistoryRow extends StatelessWidget {
             '${attempt.score}',
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w800,
-              color: attempt.passed ? AppColors.green : AppColors.red,
+              color: attempt.passed
+                  ? (theme.brightness == Brightness.dark
+                        ? AppColors.greenBright
+                        : AppColors.green)
+                  : (theme.brightness == Brightness.dark
+                        ? AppColors.redBright
+                        : AppColors.red),
             ),
           ),
         ],

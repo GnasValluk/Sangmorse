@@ -69,6 +69,7 @@ class _MorseTableScreenState extends State<MorseTableScreen> {
       appBar: AppBar(
         title: const Text('Bảng mã Morse'),
         actions: [
+          const ThemeToggleButton(),
           Padding(
             padding: const EdgeInsets.only(right: 16),
             child: Chip(
@@ -374,7 +375,7 @@ class _MorseKey extends StatelessWidget {
                       letterSpacing: 1,
                       color: active
                           ? theme.colorScheme.onPrimary
-                          : AppColors.purple,
+                          : theme.colorScheme.primary,
                     ),
                   ),
                 ],

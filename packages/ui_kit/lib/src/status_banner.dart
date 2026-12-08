@@ -55,7 +55,7 @@ class StatusBanner extends StatelessWidget {
         Icons.check_circle_outline,
       ),
       StatusTone.warning => (
-        light ? const Color(0xFFB45309) : AppColors.warning,
+        light ? AppColors.warning : AppColors.warningBright,
         Icons.warning_amber_rounded,
       ),
       StatusTone.error => (theme.colorScheme.error, Icons.error_outline),

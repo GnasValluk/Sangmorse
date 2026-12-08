@@ -159,6 +159,7 @@ class _KochScreenState extends State<KochScreen> {
       appBar: AppBar(
         title: const Text('Luyện Koch'),
         actions: [
+          const ThemeToggleButton(),
           Padding(
             padding: const EdgeInsets.only(right: 16),
             child: Chip(

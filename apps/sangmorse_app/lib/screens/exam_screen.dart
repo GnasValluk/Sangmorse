@@ -430,6 +430,7 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
         appBar: AppBar(
           title: const Text('Thi trên LAN'),
           actions: [
+            const ThemeToggleButton(),
             TextButton.icon(
               key: const Key('openTeacherDashboard'),
               onPressed: () {

@@ -465,6 +465,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
       appBar: AppBar(
         title: const Text('Ca thi LAN'),
         actions: [
+          const ThemeToggleButton(),
           if (exam != null)
             IconButton(
               tooltip: 'Tạo ca thi khác',

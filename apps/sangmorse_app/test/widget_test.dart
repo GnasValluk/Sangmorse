@@ -84,13 +84,31 @@ void main() {
     final player = FakeMorsePlayer();
     await _pumpApp(tester, player);
 
-    expect(find.textContaining('hiệu dụng'), findsNothing);
+    await tester.tap(find.byKey(const Key('openSettings')));
+    await tester.pumpAndSettle();
+    expect(find.text('Hiệu dụng'), findsNothing);
 
     await tester.tap(find.byKey(const Key('farnsworthSwitch')));
     await tester.pump();
 
     expect(find.text('Hiệu dụng'), findsOneWidget);
-    expect(find.textContaining('hiệu dụng'), findsOneWidget);
+  });
+
+  testWidgets('theme toggle switches between the light and dark themes', (
+    tester,
+  ) async {
+    await _pumpApp(tester, FakeMorsePlayer());
+
+    expect(find.byTooltip('Giao diện tối'), findsOneWidget);
+    final scaffold = tester.element(find.byType(Scaffold).first);
+    expect(Theme.of(scaffold).brightness, Brightness.light);
+
+    await tester.tap(find.byTooltip('Giao diện tối'));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Giao diện sáng'), findsOneWidget);
+    final darkScaffold = tester.element(find.byType(Scaffold).first);
+    expect(Theme.of(darkScaffold).brightness, Brightness.dark);
   });
 
   testWidgets('opens the timed self-test from the practice card', (

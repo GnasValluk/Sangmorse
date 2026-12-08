@@ -54,6 +54,7 @@ void main() {
             radioCrackle: 0.3,
             radioBandwidth: 2100,
             radioDrive: 0.25,
+            themeMode: 'dark',
           ),
           attempts: [attempt()],
           koch: KochState(unlockedCount: 5, wpm: 26, highAccuracyStreak: 2),
@@ -73,6 +74,7 @@ void main() {
         expect(restored.settings.radioNoise, 0.55);
         expect(restored.settings.radioConfig.enabled, isTrue);
         expect(restored.settings.radioConfig.bandwidthHz, 2100);
+        expect(restored.settings.themeMode, 'dark');
         expect(restored.attempts, hasLength(1));
         expect(restored.attempts.single.target, 'PARIS');
         expect(restored.deck.cardFor('K')!.isDue(now), isFalse);

@@ -167,7 +167,10 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
     final complete = _latencySamples.length >= _maxTrials;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Hiệu chỉnh âm thanh')),
+      appBar: AppBar(
+        title: const Text('Hiệu chỉnh âm thanh'),
+        actions: const [ThemeToggleButton(), SizedBox(width: 8)],
+      ),
       body: AmbientBackdrop(
         intensity: 0.7,
         child: SafeArea(
