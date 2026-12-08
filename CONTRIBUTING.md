@@ -9,7 +9,8 @@ Cảm ơn bạn đã giúp Sangmorse tốt hơn! Hướng dẫn có cả tiếng
 
 1. Search existing issues and pull requests.
 2. For a large change, open an issue first to agree on the design.
-3. Read `README.md`, `SECURITY.md` and the `docs/` architecture notes.
+3. Read `README.md`, `ARCHITECTURE.md`, `SECURITY.md` and `docs/` architecture
+   notes.
 
 1. Tìm trong issue và pull request hiện có.
 2. Với thay đổi lớn, mở issue trước để thống nhất thiết kế.
@@ -36,6 +37,29 @@ cd apps/sangmorse_app; flutter test
   descriptive names. `dart format .` before committing.
 - Do not commit `build/`, `release/`, `artifacts/`, `docs/`, `*.sqlite3` or
   machine-specific files.
+
+## Release checklist / Danh sách kiểm tra phát hành
+
+1. Bump `version` in `apps/sangmorse_app/pubspec.yaml` and update `CHANGELOG.md`
+   in both languages.
+2. Run `dart format --output=none --set-exit-if-changed .`, `dart analyze` and
+   every test command above.
+3. Build the Android APK and the Windows x64 zip; compute SHA-256 checksums.
+4. Tag `vX.Y.Z`, publish the GitHub release with both artifacts and the
+   checksums, and mark it as latest.
+5. Update the README download table and the repository description if the
+   supported platforms changed.
+
+1. Nâng `version` trong `apps/sangmorse_app/pubspec.yaml` và cập nhật
+   `CHANGELOG.md` bằng cả hai ngôn ngữ.
+2. Chạy `dart format --output=none --set-exit-if-changed .`, `dart analyze` và
+   toàn bộ lệnh test ở trên.
+3. Build APK Android và zip Windows x64; tính checksum SHA-256.
+4. Gắn tag `vX.Y.Z`, phát hành GitHub release kèm hai file và checksum, đặt làm
+   bản mới nhất.
+5. Cập nhật bảng tải trong README và mô tả repository nếu nền tảng hỗ trợ thay
+   đổi.
+
 
 - Giữ các package tách biệt: `morse_core`, `audio_engine`, `exam_protocol` phải
   là Dart thuần, không phụ thuộc Flutter/plugin.

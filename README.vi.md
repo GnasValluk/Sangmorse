@@ -1,18 +1,21 @@
 <div align="center">
 
+<img src="apps/sangmorse_app/assets/icon/icon.png" width="112" alt="Biểu tượng Sangmorse">
+
 # Sangmorse
 
 **Nghe được. Chép được. Thành thạo.**
 
-Nền tảng luyện thu tín hiệu Morse và tổ chức thi trên mạng LAN, viết lại từ phần
-mềm mẫu **Morse 10 (VB6)** bằng **Flutter + Dart**.
+Nền tảng luyện thu tín hiệu Morse song ngữ, mô phỏng máy thu sóng ngắn và tổ
+chức thi trên mạng LAN, viết bằng Flutter và Dart.
 
 [![CI](https://github.com/GnasValluk/Sangmorse/actions/workflows/ci.yml/badge.svg)](https://github.com/GnasValluk/Sangmorse/actions/workflows/ci.yml)
-[![Bản phát hành](https://img.shields.io/github/v/release/GnasValluk/Sangmorse?sort=semver)](https://github.com/GnasValluk/Sangmorse/releases/latest)
+[![Bản phát hành](https://img.shields.io/github/v/release/GnasValluk/Sangmorse?sort=semver&display_name=release)](https://github.com/GnasValluk/Sangmorse/releases/latest)
 [![Giấy phép](https://img.shields.io/badge/gi%E1%BA%A5y%20ph%C3%A9p-Apache%202.0-blue.svg)](LICENSE)
 [![Flutter](https://img.shields.io/badge/Flutter-3.41%2B-02569B?logo=flutter)](https://flutter.dev)
+[![Nền tảng](https://img.shields.io/badge/n%E1%BB%81n%20t%E1%BA%A3ng-Android%20%C2%B7%20Windows-2ea44f)](#tải-về)
 
-[English](README.md) · [Tiếng Việt](README.vi.md)
+[English](README.md) · [Tiếng Việt](README.vi.md) · [Kiến trúc](ARCHITECTURE.md) · [Lộ trình](ROADMAP.md) · [Đóng góp](CONTRIBUTING.md)
 
 </div>
 
@@ -21,44 +24,77 @@ mềm mẫu **Morse 10 (VB6)** bằng **Flutter + Dart**.
 ## Tổng quan
 
 Sangmorse luyện đúng kỹ năng cốt lõi của người làm vô tuyến: chép lại điều mình
-nghe. Ứng dụng sinh bản điện Morse tái lập được theo seed, phát bằng bộ tính
-thời gian chuẩn PARIS, mô phỏng máy thu sóng ngắn, chấm từng ký tự và có thể tổ
-chức trọn một ca thi LAN với kết quả được ký số.
+nghe. Ứng dụng sinh bản điện Morse tái lặp được theo seed, phát bằng bộ tính thời
+gian chuẩn PARIS, mô phỏng máy thu sóng ngắn, chấm từng ký tự và có thể tổ chức
+một ca thi LAN hoàn chỉnh với kết quả ký Ed25519.
 
 Bản phát hành hiện tại là **0.1.5** cho **Android** và **Windows x64**. Toàn bộ
 mã nguồn nằm trong workspace Dart/Flutter để dùng chung lõi cho app, server thi
 LAN và các công cụ dòng lệnh.
 
+## Vì sao chọn Sangmorse?
+
+- **Luyện đúng việc thật** — ưu tiên thu, chấm theo từng ký tự thay vì chỉ một
+  điểm đạt/không đạt.
+- **Học ở bất cứ đâu** — dữ liệu học viên nằm trên thiết bị; không tài khoản,
+  không cloud, không telemetry.
+- **Dạy có kiểm chứng** — đề thi giữ đáp án trên server, chỉ phát audio và trả
+  kết quả có chữ ký để kiểm tra lại sau.
+- **Bền vững** — các package Dart thuần, test tập trung, giao thức có tài liệu và
+  bản dựng tái lặp được.
+
 ## Điểm nổi bật
 
 - **Timing chính xác** — bảng mã ITU-R M.1677, chuẩn PARIS, giãn cách Farnsworth,
   tổng hợp sine 48 kHz với envelope raised-cosine và xuất WAV 16-bit.
-- **Máy thu chân thực** — nhiễu nền, QSB fading, lẹt xẹt, băng thông IF, méo
-  tiếng và hum, tất định theo seed.
+- **Máy thu chân thực** — nhiễu nền, QSB fading, lụt xụt, băng thông IF, méo tiếng
+  và hum, tất định theo seed.
 - **Luyện có chủ đích** — khung bản điện Việt `=` … `+`, nhóm 5 từ, bảng số tắt,
   ma trận nhầm lẫn, diff từng ký tự, lộ trình Koch, speed ramp và lịch ôn SM-2.
-- **Tự kiểm tra** — đề 5–50 nhóm, giới hạn nghe lại, hết giờ tự nộp, so sánh
-  với lần trước và tùy chọn hiện đáp án trong lúc làm hoặc sau khi nộp. Ca thi
-  giáo viên mở trên LAN luôn giữ kín đáp án.
-- **Theo dõi nốt đang phát** — khi phát bản điện, app tô sáng ký tự hiện tại,
-  hiện mẫu Morse và tiến trình phát.
-- **Thi LAN** — dashboard giáo viên, join code và QR, roster CSV, lệnh trực
-  tiếp, kết quả ký Ed25519, chuỗi audit, phúc khảo và báo cáo PDF.
-- **Song ngữ** — chuyển Việt/Anh ngay trong app, lựa chọn được ghi nhớ.
-- **Thư viện bản điện** — tạo bài ngẫu nhiên, lưu vào thư viện và xuất/nhập file
-  `.txt` thuần văn bản.
-- **Trải nghiệm chỉn chu** — theme sáng/tối, điều hướng responsive, xử lý audio
-  focus an toàn, giữ màn hình sáng khi phát và kiosk khi thi.
+- **Tự kiểm tra** — đề 5–50 nhóm, giới hạn nghe lại, hết giờ tự nộp, so sánh với
+  lần trước và tùy chọn hiện đáp án trong lúc làm hoặc sau khi nộp. Ca thi giáo
+  viên trên LAN luôn giữ kín đáp án.
+- **Theo dõi nốt đang phát** — khi phát bản điện, màn luyện hiển thị ký tự hiện
+  tại, mẫu Morse và tiến trình phát.
+- **Thi LAN** — dashboard giáo viên, mã vào thi và QR, roster CSV, lệnh trực tiếp,
+  kết quả ký Ed25519, chuỗi audit, phúc khảo và báo cáo PDF.
+- **Giao diện song ngữ** — chuyển Việt/Anh tức thời và lưu lựa chọn. Mọi màn hình
+  đều được phủ, kể cả dashboard giáo viên và luồng thi LAN.
+- **Thư viện bản điện** — tạo bản điện ngẫu nhiên, lưu lại và xuất/nhập file `.txt`.
+- **Trải nghiệm chỉn chu** — theme sáng/tối, điều hướng thích ứng, xử lý audio
+  focus an toàn, wakelock khi phát và kiosk mode cho ca thi.
 
 ## Tải về
 
 | Nền tảng | Tệp | Ghi chú |
 | --- | --- | --- |
 | Windows 10/11 x64 | `Sangmorse-0.1.5-windows-x64.zip` | Giải nén, chạy `Sangmorse\sangmorse_app.exe` |
-| Android | `Sangmorse-0.1.5-android.apk` | Cần bật “Cài đặt từ nguồn không xác định” |
+| Android 6.0+ | `Sangmorse-0.1.5-android.apk` | Cần bật "Cài đặt từ nguồn không xác định" |
 
-Xem [trang phát hành](https://github.com/GnasValluk/Sangmorse/releases) để tải
-bản cũ, checksum và ghi chú chi tiết.
+Checksum, bản cũ và ghi chú chi tiết nằm trên
+[trang phát hành](https://github.com/GnasValluk/Sangmorse/releases).
+
+> APK Android được ký bằng debug key để thử nghiệm nội bộ, chưa phát hành lên
+> Google Play. Đọc ghi chú phát hành trước khi cài.
+
+## Cách hoạt động
+
+```text
+  Khung soạn / đề thi
+          │
+          ▼
+  morse_core ──► audio_engine ──► app Flutter / client thi
+  (bảng mã,       (sine, WAV,      (luyện, tự kiểm tra,
+   timing,         máy thu)         thư viện, thi LAN)
+   chấm điểm, SRS)
+          │
+          └────────► exam_protocol ──► exam_server
+                     (mã vào thi,     (shelf + WebSocket
+                      kết quả ký)      + SQLite)
+```
+
+Xem [ARCHITECTURE.md](ARCHITECTURE.md) để biết bản đồ package, luồng dữ liệu,
+giao thức thi và mô hình bảo mật.
 
 ## Cấu trúc dự án
 
@@ -66,12 +102,11 @@ bản cũ, checksum và ghi chú chi tiết.
 packages/
   morse_core/        bảng mã ITU, timing, sinh đề, chấm điểm, SRS, bản điện
   audio_engine/      tổng hợp sine, xuất WAV, mô phỏng máy thu sóng ngắn
-  exam_protocol/     join code, seed, kết quả ký số, roster CSV, lệnh ca thi
+  exam_protocol/     mã vào thi, seed, kết quả ký, roster CSV, lệnh
   ui_kit/            design token, theme, logo, widget dùng chung
 apps/
-  sangmorse_app/     ứng dụng Flutter (Android, Windows, desktop, web)
+  sangmorse_app/     app Flutter (Android, Windows, web)
   exam_server/       server thi LAN (shelf HTTP + WebSocket + SQLite)
-docs/                ghi chú kiến trúc và quyết định kỹ thuật (cục bộ)
 ```
 
 ## Yêu cầu
@@ -80,21 +115,22 @@ docs/                ghi chú kiến trúc và quyết định kỹ thuật (c�
 - Windows: Visual Studio 2022 **Desktop development with C++**
 - Android: Android SDK 36, JDK 17
 
-> **Ghi chú Windows:** nếu Developer Mode đang tắt, `flutter pub get` không tạo
-> được symlink plugin. Bật Developer Mode (`start ms-settings:developers`) hoặc
-> tạo junction trong `apps/sangmorse_app/windows/flutter/ephemeral/.plugin_symlinks`.
+> **Lưu ý Windows:** nếu chưa bật Developer Mode, `flutter pub get` không tạo được
+> symlink plugin. Bật Developer Mode (`start ms-settings:developers`) hoặc tạo
+> junction trong `apps/sangmorse_app/windows/flutter/ephemeral/.plugin_symlinks`.
 
-## Build và kiểm thử
+## Build và test
 
 ```powershell
 # Tại thư mục gốc workspace
 dart pub get
+dart format --output=none --set-exit-if-changed .
 dart analyze
 dart test packages/morse_core
 dart test packages/audio_engine
 dart test packages/exam_protocol
 
-# Test cần native asset phải chạy trong package
+# Test cần native asset, chạy trong từng package
 cd apps/exam_server; dart test
 cd packages/ui_kit; flutter test
 cd apps/sangmorse_app; flutter test
@@ -117,30 +153,36 @@ cd apps/exam_server; dart run bin/server.dart --port 8080 --db exam.sqlite3
    (`candidateNo,name`).
 3. Chia sẻ mã QR hoặc link `sangmorse://join?...` cho thí sinh.
 4. Theo dõi vào thi/nộp bài/mất focus, gửi lệnh trực tiếp rồi xuất CSV hoặc báo
-   cáo PDF có ký số.
+   cáo PDF có ký.
 
-Server giữ đáp án trong bộ nhớ, chỉ phát WAV cho thí sinh và lưu seed ký để
-chữ ký cũ vẫn kiểm tra được sau khi khởi động lại. Server thiết kế cho LAN tin
-cậy; cần TLS và xác thực thật trước khi mở ra internet.
+Server giữ đáp án trong bộ nhớ, chỉ phát WAV cho thí sinh và lưu seed ký để các
+vấn kiểm tra được sau khi khởi động lại. Server thiết kế cho LAN tin cậy; cần TLS
+và xác thực thật trước khi mở ra internet.
 
-## Dữ liệu cục bộ
+## Quyền riêng tư và dữ liệu cục bộ
 
-App lưu tiến độ, cài đặt và thư viện bản điện trong thư mục application-support
-của hệ điều hành dưới dạng `progress.json`, ghi atomic. Bản điện xuất ra là file
-UTF-8 `.txt` thuần trong `Documents/sangmorse/messages`, có thể sao lưu, sửa
-hoặc chia sẻ bằng bất kỳ trình soạn thảo nào.
+Sangmorse không tạo tài khoản, không gọi về máy chủ và không có analytics. Tiến
+độ, cài đặt và thư viện bản điện được lưu trong thư mục application-support của
+hệ điều hành dưới dạng `progress.json`, ghi atomic. Bản điện xuất ra là file
+UTF-8 `.txt` thuần trong `Documents/sangmorse/messages`. Kết quả thi nằm trên máy
+chủ lớp và trong file PDF/CSV giáo viên chọn lưu. Xem [PRIVACY.md](PRIVACY.md).
 
 ## Đóng góp
 
 Rất hoan nghênh báo lỗi và pull request. Vui lòng đọc
-[CONTRIBUTING.md](CONTRIBUTING.md) và [Quy tắc ứng xử](CODE_OF_CONDUCT.md)
-trước. Vấn đề bảo mật xin gửi theo [SECURITY.md](SECURITY.md), không mở issue
-công khai.
+[CONTRIBUTING.md](CONTRIBUTING.md) và [Quy tắc ứng xử](CODE_OF_CONDUCT.md) trước.
+Vấn đề bảo mật xin gửi theo [SECURITY.md](SECURITY.md), không mở issue công khai.
 
-## Giấy phép
+Bắt đầu dễ dàng: thêm một test, cải thiện chuỗi Việt/Anh hoặc chọn một mục trong
+[lộ trình](ROADMAP.md).
+
+## Giấy phép và ghi công
 
 Bản quyền 2026 thuộc các tác giả Sangmorse. Phát hành theo
-[Apache License, Version 2.0](LICENSE). Xem [NOTICE](NOTICE) để biết ghi công.
+[Apache License, Version 2.0](LICENSE). Xem [NOTICE](NOTICE) để biết ghi công và
+thông báo bên thứ ba.
 
 Dự án lấy cảm hứng từ phần mềm dạy Morse 10 (VB6). Mã Morse ITU là chuẩn quốc tế;
-phần triển khai, design system và tài liệu trong kho này là tác phẩm gốc.
+phần triển khai, design system và tài liệu trong kho này là tác phẩm gốc. Tên
+**Sangmorse** và biểu tượng ứng dụng dùng để nhận diện dự án; xem
+[TRADEMARK.md](TRADEMARK.md).

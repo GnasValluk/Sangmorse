@@ -1,18 +1,21 @@
 <div align="center">
 
+<img src="apps/sangmorse_app/assets/icon/icon.png" width="112" alt="Sangmorse app icon">
+
 # Sangmorse
 
 **Hear it. Copy it. Master it.**
 
-A modern Morse code reception trainer and LAN exam platform, rebuilt with
-Flutter and Dart from the classic **Morse 10 (VB6)** sample software.
+A bilingual Morse reception trainer, realistic shortwave receiver and signed LAN
+exam platform built with Flutter and Dart.
 
 [![CI](https://github.com/GnasValluk/Sangmorse/actions/workflows/ci.yml/badge.svg)](https://github.com/GnasValluk/Sangmorse/actions/workflows/ci.yml)
-[![Latest release](https://img.shields.io/github/v/release/GnasValluk/Sangmorse?sort=semver)](https://github.com/GnasValluk/Sangmorse/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/GnasValluk/Sangmorse?sort=semver&display_name=release)](https://github.com/GnasValluk/Sangmorse/releases/latest)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Flutter](https://img.shields.io/badge/Flutter-3.41%2B-02569B?logo=flutter)](https://flutter.dev)
+[![Platforms](https://img.shields.io/badge/platforms-Android%20%C2%B7%20Windows-2ea44f)](#download)
 
-[English](README.md) · [Tiếng Việt](README.vi.md)
+[English](README.md) · [Tiếng Việt](README.vi.md) · [Architecture](ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md)
 
 </div>
 
@@ -20,37 +23,48 @@ Flutter and Dart from the classic **Morse 10 (VB6)** sample software.
 
 ## Overview
 
-Sangmorse trains the skill that actually matters in radio work: copying what
-you hear. It generates reproducible Morse transmissions, renders them with a
-precise PARIS timing engine, models a shortwave receiver, scores every copied
-character, and can run a complete LAN examination with signed results.
+Sangmorse trains the skill that matters in radio work: copying what you hear. It
+generates reproducible Morse transmissions, renders them with a precise PARIS
+timing engine, models a shortwave receiver, scores every copied character, and
+can run a complete LAN examination with Ed25519-signed results.
 
-The current release is **0.1.5** for **Android** and **Windows x64**. The code
-is organised as a Dart/Flutter workspace so the same core powers the app, the
-LAN exam server and command-line tools.
+The current release is **0.1.5** for **Android** and **Windows x64**. The
+codebase is a Dart/Flutter workspace, so the same core powers the app, the LAN
+exam server and the command-line tools.
+
+## Why Sangmorse?
+
+- **Practice what real operators do** — reception first, with per-character
+  scoring instead of a single pass/fail number.
+- **Train anywhere** — all learner data stays on the device; no account, no
+  cloud, no telemetry.
+- **Teach with confidence** — exams keep answers on the server, stream only
+  audio, and return signed results that can be verified later.
+- **Built to last** — pure Dart packages with focused tests, a documented
+  protocol and reproducible builds.
 
 ## Highlights
 
 - **Accurate timing** — ITU-R M.1677 alphabet, PARIS standard, Farnsworth
   spacing, 48 kHz sine synthesis with a raised-cosine envelope and 16-bit WAV
   export.
-- **Realistic receiver** — background noise, QSB fading, crackle, IF
-  bandwidth, saturation and hum, all deterministic by seed.
+- **Realistic receiver** — background noise, QSB fading, crackle, IF bandwidth,
+  saturation and hum, all deterministic by seed.
 - **Deliberate practice** — Vietnamese bản điện framing (`=` … `+`), five-word
-  groups, abbreviated numeral table, confusion matrix, per-character diff,
-  Koch progression, speed ramp and SM-2 spaced repetition.
+  groups, abbreviated numeral table, confusion matrix, per-character diff, Koch
+  progression, speed ramp and SM-2 spaced repetition.
 - **Self-tests** — timed 5–50 group tests with replay limits, automatic submit,
   comparison against the previous attempt and optional answer reveal during or
   after the test. Teacher-hosted LAN exams never reveal answers.
 - **Live character tracking** — during transmission the trainer highlights the
   current character, its Morse pattern and overall playback progress.
-- **LAN exams** — teacher dashboard, join codes and QR links, roster CSV,
-  live commands, Ed25519-signed results, audit chain, review mode and PDF
-  reports.
+- **LAN exams** — teacher dashboard, join codes and QR links, roster CSV, live
+  commands, Ed25519-signed results, audit chain, review mode and PDF reports.
 - **Bilingual UI** — Vietnamese and English can be switched at runtime and the
-  choice is persisted.
-- **Transmission library** — generate random transmissions, keep them in a
-  local library and import/export plain `.txt` files.
+  choice is persisted. Every screen is covered, including the teacher dashboard
+  and LAN exam flow.
+- **Transmission library** — generate random transmissions, keep them in a local
+  library and import/export plain `.txt` files.
 - **Thoughtful UX** — light and dark themes, responsive navigation, safe audio
   focus handling, wakelock during playback and kiosk mode for exams.
 
@@ -59,10 +73,32 @@ LAN exam server and command-line tools.
 | Platform | File | Notes |
 | --- | --- | --- |
 | Windows 10/11 x64 | `Sangmorse-0.1.5-windows-x64.zip` | Unzip and run `Sangmorse\sangmorse_app.exe` |
-| Android | `Sangmorse-0.1.5-android.apk` | Allow installation from unknown sources |
+| Android 6.0+ | `Sangmorse-0.1.5-android.apk` | Allow installation from unknown sources |
 
-See the [releases page](https://github.com/GnasValluk/Sangmorse/releases) for
-older versions, checksums and detailed release notes.
+Checksums, older versions and detailed notes are on the
+[releases page](https://github.com/GnasValluk/Sangmorse/releases).
+
+> The Android release is signed with the project debug key for internal testing.
+> It is not published to Google Play. See the release notes before installing.
+
+## How it works
+
+```text
+  Composer / exam spec
+          │
+          ▼
+  morse_core ──► audio_engine ──► Flutter app / exam client
+  (alphabet,      (sine, WAV,      (practice, self-test,
+   timing,         receiver)        library, LAN exam)
+   scoring, SRS)
+          │
+          └────────► exam_protocol ──► exam_server
+                     (join codes,      (shelf + WebSocket
+                      signed results)   + SQLite)
+```
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the package map, data flow, exam
+protocol and security model.
 
 ## Project layout
 
@@ -73,9 +109,8 @@ packages/
   exam_protocol/     join codes, seeds, signed results, roster CSV, commands
   ui_kit/            design tokens, themes, logo, shared widgets
 apps/
-  sangmorse_app/     Flutter app (Android, Windows, desktop, web)
+  sangmorse_app/     Flutter app (Android, Windows, web)
   exam_server/       LAN exam server (shelf HTTP + WebSocket + SQLite)
-docs/                architecture notes and decision records (local)
 ```
 
 ## Requirements
@@ -94,6 +129,7 @@ docs/                architecture notes and decision records (local)
 ```powershell
 # Workspace root
 dart pub get
+dart format --output=none --set-exit-if-changed .
 dart analyze
 dart test packages/morse_core
 dart test packages/audio_engine
@@ -129,13 +165,14 @@ stores the signing seed so old signatures remain verifiable after a restart.
 It is designed for a trusted LAN; put it behind TLS and real authentication
 before exposing it to the internet.
 
-## Local data
+## Privacy and local data
 
-The app stores progress, settings and the transmission library under the
-platform application-support directory as `progress.json`, written atomically.
-Exported transmissions are plain UTF-8 `.txt` files under
-`Documents/sangmorse/messages`, so they can be backed up, edited or shared with
-any text editor.
+Sangmorse does not create an account, phone home or include analytics. Progress,
+settings and the transmission library are stored under the platform
+application-support directory as `progress.json`, written atomically. Exported
+transmissions are plain UTF-8 `.txt` files under `Documents/sangmorse/messages`.
+Exam results stay on the classroom host and in the PDF/CSV files the teacher
+chooses to save. See [PRIVACY.md](PRIVACY.md) for details.
 
 ## Contributing
 
@@ -144,11 +181,16 @@ Bug reports and pull requests are welcome. Please read
 [Code of Conduct](CODE_OF_CONDUCT.md) first. Security issues should follow
 [SECURITY.md](SECURITY.md) instead of opening a public issue.
 
-## License
+Good first steps: add a test, improve a Vietnamese/English string, or pick an
+item from the [roadmap](ROADMAP.md).
+
+## License and attribution
 
 Copyright 2026 Sangmorse contributors. Licensed under the
-[Apache License, Version 2.0](LICENSE). See [NOTICE](NOTICE) for attribution.
+[Apache License, Version 2.0](LICENSE). See [NOTICE](NOTICE) for attribution and
+third-party notices.
 
 The project was inspired by the Morse 10 (VB6) teaching sample. ITU Morse code
 is an international standard; the implementation, design system and
-documentation in this repository are original work.
+documentation in this repository are original work. The name **Sangmorse** and
+the app icon identify this project; see [TRADEMARK.md](TRADEMARK.md).

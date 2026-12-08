@@ -4,6 +4,14 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   dart:
@@ -21,6 +29,9 @@ jobs:
       - name: Resolve workspace
         run: dart pub get
 
+      - name: Check formatting
+        run: dart format --output=none --set-exit-if-changed $(git ls-files '*.dart')
+
       - name: Analyze
         run: dart analyze
 
@@ -32,6 +43,10 @@ jobs:
 
       - name: Test exam_protocol
         run: dart test packages/exam_protocol
+
+      - name: Test exam_server
+        working-directory: apps/exam_server
+        run: dart test
 
   flutter:
     name: Flutter app

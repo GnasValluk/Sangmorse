@@ -1,0 +1,25 @@
+* text=auto eol=lf
+
+# Scripts that Windows expects with CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary assets
+*.apk binary
+*.ico binary
+*.jpg binary
+*.jpeg binary
+*.png binary
+*.pdf binary
+*.sqlite3 binary
+*.ttf binary
+*.otf binary
+*.wav binary
+*.webp binary
+*.zip binary
+
+# Generated / vendored
+*.g.dart linguist-generated=true
+*.freezed.dart linguist-generated=true
+pubspec.lock linguist-generated=true

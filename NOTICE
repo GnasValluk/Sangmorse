@@ -11,6 +11,19 @@ The application is built with Flutter and packages listed in the workspace
 `pubspec.yaml` files; their notices are distributed by their respective
 authors and package managers.
 
+Bundled fonts
+-------------
+- Be Vietnam Pro — Copyright 2020 The Be Vietnam Pro Project Authors,
+  licensed under the SIL Open Font License 1.1. See
+  `apps/sangmorse_app/assets/fonts/OFL.txt`.
+- JetBrains Mono — Copyright 2020 The JetBrains Mono Project Authors,
+  licensed under the SIL Open Font License 1.1. See
+  `apps/sangmorse_app/assets/fonts/OFL-JetBrainsMono.txt`.
+
+Standards and prior art
+-----------------------
 The ITU Morse code table follows ITU-R M.1677-1 (International Morse code).
 Morse code itself is an international standard and is not claimed as the
-exclusive property of any party.
+exclusive property of any party. The project was inspired by the Morse 10 (VB6)
+teaching sample; the Flutter/Dart implementation, design system and
+documentation in this repository are original work.

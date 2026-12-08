@@ -40,11 +40,18 @@ Mọi thay đổi đáng chú ý được ghi ở đây bằng cả tiếng Anh 
   **Biểu tượng ứng dụng** — logo trong app nay là icon thích ứng Android, file
   `.ico` Windows và ảnh màn hình khởi động.
 - **Repository polish** — Apache 2.0 license, NOTICE, bilingual README,
-  changelog, security policy, contribution guide, code of conduct and GitHub
+  architecture/privacy/trademark/roadmap/support documents, changelog, security
+  policy, contribution guide, code of conduct, citation metadata and GitHub
   issue/PR templates.
-  **Hoàn thiện kho mã** — giấy phép Apache 2.0, NOTICE, README song ngữ,
-  changelog, chính sách bảo mật, hướng dẫn đóng góp, quy tắc ứng xử và mẫu
-  issue/PR.
+  **Hoàn thiện kho mã** — giấy phép Apache 2.0, NOTICE, README song ngữ, tài liệu
+  kiến trúc/quyền riêng tư/nhãn hiệu/lộ trình/hỗ trợ, changelog, chính sách bảo
+  mật, hướng dẫn đóng góp, quy tắc ứng xử, metadata trích dẫn và mẫu issue/PR.
+- **Complete bilingual coverage** — the self-test, LAN exam client and teacher
+  dashboard are now fully Vietnamese/English, including dialogs, validation,
+  tables, review view and export messages.
+  **Phủ song ngữ đầy đủ** — màn tự kiểm tra, client thi LAN và dashboard giáo viên
+  nay hoàn toàn Việt/Anh, gồm hộp thoại, kiểm tra nhập liệu, bảng, phúc khảo và
+  thông báo xuất file.
 
 ### Changed / Thay đổi
 
@@ -56,6 +63,21 @@ Mọi thay đổi đáng chú ý được ghi ở đây bằng cả tiếng Anh 
 - Settings edited from the new tab now propagate to the training screen
   immediately.
   Cài đặt sửa từ tab mới được áp dụng tức thì ở màn luyện tập.
+- Android release builds now declare `INTERNET` and allow cleartext HTTP so LAN
+  exams work on API 28+ devices.
+  Bản Android release nay khai báo quyền `INTERNET` và cho phép HTTP cleartext
+  để thi LAN hoạt động trên thiết bị API 28+.
+- The language selector and every translated screen keep their chosen language
+  after navigating away and back.
+  Bộ chọn ngôn ngữ và mọi màn hình đã dịch giữ đúng ngôn ngữ sau khi chuyển màn.
+
+### Verification / Kiểm chứng
+
+- `dart analyze`: clean; 242 tests pass across `morse_core` (91),
+  `audio_engine` (29), `exam_protocol` (27), `exam_server` (12), `ui_kit` (5)
+  and `sangmorse_app` (78).
+  `dart analyze`: sạch; 242 test xanh trên toàn bộ package và app.
+
 
 ## [0.1.4] — 2026-12-08
 

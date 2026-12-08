@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use Sangmorse in teaching, training or research, please cite it as below."
+title: Sangmorse
+abstract: >-
+  A bilingual Morse reception trainer, realistic shortwave receiver and signed
+  LAN exam platform built with Flutter and Dart.
+authors:
+  - name: "Sangmorse contributors"
+type: software
+license: Apache-2.0
+license-url: https://github.com/GnasValluk/Sangmorse/blob/main/LICENSE
+repository-code: https://github.com/GnasValluk/Sangmorse
+url: https://github.com/GnasValluk/Sangmorse
+version: 0.1.5
+date-released: 2026-12-08
+keywords:
+  - morse code
+  - cw
+  - ham radio
+  - morse trainer
+  - flutter
+  - dart
+  - education
+  - lan exam
+  - spaced repetition
