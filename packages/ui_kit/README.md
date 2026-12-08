@@ -1,39 +1,41 @@
-<!--
-This README describes the package. If you publish this package to pub.dev,
-this README's contents appear on the landing page for your package.
+# ui_kit
 
-For information about how to write a good package README, see the guide for
-[writing package pages](https://dart.dev/tools/pub/writing-package-pages).
+The Sangmorse design system: a quiet radio-console palette shared by the Flutter
+app. It has no dependency on the other Sangmorse packages.
 
-For general information about developing packages, see the Dart guide for
-[creating packages](https://dart.dev/guides/libraries/create-packages)
-and the Flutter guide for
-[developing packages and plugins](https://flutter.dev/to/develop-packages).
--->
+## What is in it
 
-TODO: Put a short description of the package here that helps potential users
-know whether this package might be useful for them.
-
-## Features
-
-TODO: List what your package can do. Maybe include images, gifs, or videos.
-
-## Getting started
-
-TODO: List prerequisites and provide or point to information on how to
-start using the package.
+- **Design tokens** — `AppColors`, `AppSpacing`, `AppRadii` and the typography
+  scale.
+- **Themes** — `AppTheme.light()` (warm paper and ink) and `AppTheme.dark()`
+  (charcoal and warm grey), plus a `ThemeModeController`/`ThemeModeScope` that
+  persists the user's choice.
+- **Brand widgets** — `BrandLogo`, metric chips and small polish widgets used
+  across screens.
+- **Formatting helpers** — consistent WPM and characters-per-minute labels.
 
 ## Usage
 
-TODO: Include short and useful examples for package users. Add longer examples
-to `/example` folder.
-
 ```dart
-const like = 'sample';
+import 'package:flutter/material.dart';
+import 'package:ui_kit/ui_kit.dart';
+
+MaterialApp(
+  theme: AppTheme.light(),
+  darkTheme: AppTheme.dark(),
+  home: const HomePage(),
+);
 ```
 
-## Additional information
+Wrap the app in a `ThemeModeScope` when you want the light/dark toggle to be
+remembered between launches.
 
-TODO: Tell users more about the package: where to find more information, how to
-contribute to the package, how to file issues, what response they can expect
-from the package authors, and more.
+## Development
+
+```powershell
+flutter test
+flutter analyze
+```
+
+Part of the [Sangmorse](https://github.com/GnasValluk/Sangmorse) workspace.
+Licensed under Apache-2.0; see the repository `LICENSE` and `NOTICE` files.
