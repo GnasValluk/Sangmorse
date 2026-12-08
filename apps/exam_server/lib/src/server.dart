@@ -431,6 +431,16 @@ final class ExamServer {
       }
 
       if (request.method == 'GET' &&
+          segments.length == 5 &&
+          segments[0] == 'api' &&
+          segments[1] == 'exams' &&
+          segments[3] == 'candidates') {
+        final exam = _exams[segments[2]];
+        if (exam == null) return _json(404, {'error': 'exam_not_found'});
+        return _candidateDetail(request, exam, segments[4]);
+      }
+
+      if (request.method == 'GET' &&
           segments.length == 3 &&
           segments[0] == 'api' &&
           segments[1] == 'exams') {
@@ -863,6 +873,68 @@ final class ExamServer {
         'cache-control': 'no-store',
       },
     );
+  }
+
+  /// Teacher-only review of one submitted paper (phúc khảo).
+  ///
+  /// The answer is read from the in-memory candidate, never from the client.
+  /// Every review is appended to the audit chain so the school can prove who
+  /// opened which paper and when.
+  Response _candidateDetail(
+    Request request,
+    _Exam exam,
+    String candidateId,
+  ) {
+    if (!_isTeacher(request, exam)) {
+      return _json(401, {'error': 'unauthorized'});
+    }
+    _Candidate? candidate;
+    for (final row in exam.candidatesByNo.values) {
+      if (row.id == candidateId) {
+        candidate = row;
+        break;
+      }
+    }
+    if (candidate == null) {
+      return _json(404, {'error': 'candidate_not_found'});
+    }
+    final result = candidate.signedResult;
+    if (result == null) {
+      return _json(409, {'error': 'not_submitted'});
+    }
+    final input = (result['input'] ?? '').toString();
+    final diff = [
+      for (final segment in diffCharacters(candidate.message, input))
+        {
+          'kind': segment.kind.name,
+          'expected': segment.expected,
+          'input': segment.input,
+        },
+    ];
+    _audit(
+      exam,
+      actor: 'teacher',
+      action: 'exam.review',
+      target: candidate.id,
+      meta: {'candidateNo': candidate.no, 'score': candidate.score},
+    );
+    return _json(200, {
+      'candidateId': candidate.id,
+      'candidateNo': candidate.no,
+      'name': candidate.name,
+      'joinedAt': candidate.joinedAt?.toUtc().toIso8601String(),
+      'submittedAt': result['submittedAt'],
+      'score': candidate.score,
+      'answer': candidate.message,
+      'input': input,
+      'result': result,
+      'diff': diff,
+      'audit': [
+        for (final entry in exam.audit)
+          if (entry.target == candidate.id) entry.toJson(),
+      ],
+      'serverTime': _clock().toUtc().toIso8601String(),
+    });
   }
 
   static String _csvValue(Object? value) => value == null ? '' : '$value';

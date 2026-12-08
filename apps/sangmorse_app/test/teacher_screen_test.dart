@@ -1,7 +1,11 @@
+import 'dart:typed_data';
+
 import 'package:exam_protocol/exam_protocol.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:morse_core/morse_core.dart';
 import 'package:sangmorse_app/exam/teacher_client.dart';
+import 'package:sangmorse_app/exam/teacher_session_store.dart';
 import 'package:sangmorse_app/screens/teacher_screen.dart';
 import 'package:ui_kit/ui_kit.dart';
 
@@ -77,14 +81,75 @@ TeacherStatus _status() => TeacherStatus(
   ],
 );
 
-Future<void> _pump(WidgetTester tester, FakeTeacherGateway gateway) async {
+TeacherCandidateDetail _detail() => TeacherCandidateDetail(
+  candidateId: 'candidate-1',
+  candidateNo: '01',
+  name: 'Nguyễn An',
+  joinedAt: _startedAt,
+  submittedAt: _startedAt,
+  score: 80,
+  answer: 'PARIS',
+  input: 'XARIS',
+  diff: const [
+    DiffSegment(kind: DiffKind.substitution, expected: 'P', input: 'X'),
+    DiffSegment(kind: DiffKind.match, expected: 'A', input: 'A'),
+    DiffSegment(kind: DiffKind.match, expected: 'R', input: 'R'),
+    DiffSegment(kind: DiffKind.match, expected: 'I', input: 'I'),
+    DiffSegment(kind: DiffKind.match, expected: 'S', input: 'S'),
+  ],
+  result: TeacherResult(
+    result: ExamResult(
+      examId: 'exam-1',
+      candidateId: 'candidate-1',
+      candidateNo: '01',
+      input: 'XARIS',
+      score: 80,
+      correctCharacters: 4,
+      substitutions: 1,
+      missing: 0,
+      extra: 0,
+      submittedAt: _startedAt,
+    ),
+    signature: 'c2ln',
+    publicKey: 'cHVi',
+    verified: true,
+  ),
+  audit: [
+    TeacherAuditEvent(
+      sequence: 1,
+      actor: 'candidate:01',
+      action: 'exam.join',
+      at: _startedAt,
+      meta: const {},
+    ),
+    TeacherAuditEvent(
+      sequence: 2,
+      actor: 'candidate:01',
+      action: 'exam.submit',
+      at: _startedAt,
+      meta: const {},
+    ),
+  ],
+  serverTime: _startedAt,
+);
+
+Future<void> _pump(
+  WidgetTester tester,
+  FakeTeacherGateway gateway, {
+  TeacherSessionStore? sessionStore,
+  Future<String> Function(Uint8List bytes, String fileName)? saveReport,
+}) async {
   tester.view.physicalSize = const Size(1280, 2200);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
       theme: AppTheme.dark(),
-      home: TeacherScreen(gateway: gateway),
+      home: TeacherScreen(
+        gateway: gateway,
+        sessionStore: sessionStore,
+        saveReport: saveReport,
+      ),
     ),
   );
 }
@@ -216,5 +281,75 @@ void main() {
     expect(find.textContaining('Máy chủ không phản hồi'), findsOneWidget);
     expect(find.byKey(const Key('teacherCreateButton')), findsOneWidget);
     expect(gateway.creates, 1);
+  });
+
+  testWidgets('restores a saved session after the app restarts', (tester) async {
+    final gateway = FakeTeacherGateway()..statusResult = _status();
+    await _pump(
+      tester,
+      gateway,
+      sessionStore: MemoryTeacherSessionStore(_exam()),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Đã khôi phục ca thi ABC123'), findsOneWidget);
+    expect(find.text('ABC123'), findsOneWidget);
+    expect(find.byKey(const Key('teacherCreateButton')), findsNothing);
+    expect(gateway.fetches, greaterThanOrEqualTo(1));
+
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('opens the teacher review dialog with the answer diff', (
+    tester,
+  ) async {
+    final gateway = FakeTeacherGateway()
+      ..createResult = _exam()
+      ..statusResult = _status()
+      ..detailResult = _detail();
+    await _pump(tester, gateway);
+    await _createExam(tester);
+
+    await tester.tap(find.byKey(const Key('review-01')));
+    await tester.pumpAndSettle();
+
+    expect(gateway.details, 1);
+    expect(find.byKey(const Key('reviewAnswer')), findsOneWidget);
+    expect(find.byKey(const Key('reviewInput')), findsOneWidget);
+    expect(find.text('Đối chiếu từng ký tự'), findsOneWidget);
+    expect(find.text('P→X'), findsOneWidget);
+    expect(find.text('Sao chép đáp án'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('exports a PDF report through the injected writer', (tester) async {
+    final gateway = FakeTeacherGateway()
+      ..createResult = _exam()
+      ..statusResult = _status();
+    Uint8List? savedBytes;
+    String? savedName;
+    await _pump(
+      tester,
+      gateway,
+      saveReport: (bytes, fileName) async {
+        savedBytes = bytes;
+        savedName = fileName;
+        return r'C:\reports\' + fileName;
+      },
+    );
+    await _createExam(tester);
+
+    await tester.tap(find.byKey(const Key('teacherExportPdf')));
+    await tester.pumpAndSettle();
+
+    expect(savedBytes, isNotNull);
+    expect(savedName, startsWith('exam-ABC123-'));
+    expect(savedName, endsWith('.pdf'));
+    expect(String.fromCharCodes(savedBytes!.take(5)), '%PDF-');
+    expect(find.byKey(const Key('pdfPath')), findsOneWidget);
+    expect(find.textContaining('Báo cáo PDF ca thi ABC123'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
   });
 }

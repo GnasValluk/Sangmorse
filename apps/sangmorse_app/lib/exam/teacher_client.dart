@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:exam_protocol/exam_protocol.dart';
 import 'package:http/http.dart' as http;
+import 'package:morse_core/morse_core.dart';
 
 /// Error returned by the LAN exam server while running a teacher session.
 final class TeacherClientException implements Exception {
@@ -66,6 +67,17 @@ final class TeacherExam {
       rosterSize: _int(json, 'rosterSize'),
     );
   }
+
+  /// Serializable form used to restore a teacher session after a restart.
+  Map<String, Object?> toJson() => {
+    'baseUri': baseUri.toString(),
+    'examId': examId,
+    'joinCode': joinCode,
+    'joinUri': joinUri,
+    'teacherToken': teacherToken,
+    'createdAt': createdAt.toUtc().toIso8601String(),
+    'rosterSize': rosterSize,
+  };
 }
 
 /// One signed result attached to a candidate row.
@@ -237,6 +249,104 @@ final class TeacherCommandAck {
   final DateTime? finishedAt;
 }
 
+/// One entry in the server audit chain, as shown during a review.
+final class TeacherAuditEvent {
+  /// Creates an audit event.
+  const TeacherAuditEvent({
+    required this.sequence,
+    required this.actor,
+    required this.action,
+    required this.at,
+    required this.meta,
+  });
+
+  /// Monotonic sequence within the exam.
+  final int sequence;
+
+  /// Who caused the event, e.g. `teacher` or `candidate:01`.
+  final String actor;
+
+  /// Event type, e.g. `exam.join` or `client.exam.focus_lost`.
+  final String action;
+
+  /// Server time.
+  final DateTime at;
+
+  /// Extra event fields.
+  final Map<String, Object?> meta;
+
+  /// Parses one audit row.
+  factory TeacherAuditEvent.fromJson(Map<String, Object?> json) {
+    final rawMeta = json['meta'];
+    return TeacherAuditEvent(
+      sequence: _int(json, 'sequence'),
+      actor: _string(json, 'actor'),
+      action: _string(json, 'action'),
+      at: DateTime.parse(_string(json, 'at')),
+      meta: rawMeta is Map<String, Object?> ? rawMeta : const {},
+    );
+  }
+}
+
+/// Full paper returned by the teacher-only review endpoint (phúc khảo).
+final class TeacherCandidateDetail {
+  /// Creates a review snapshot.
+  const TeacherCandidateDetail({
+    required this.candidateId,
+    required this.candidateNo,
+    required this.name,
+    required this.joinedAt,
+    required this.submittedAt,
+    required this.score,
+    required this.answer,
+    required this.input,
+    required this.diff,
+    required this.result,
+    required this.audit,
+    required this.serverTime,
+  });
+
+  /// Opaque candidate identifier.
+  final String candidateId;
+
+  /// Candidate number.
+  final String candidateNo;
+
+  /// Candidate name.
+  final String name;
+
+  /// When the candidate joined, or `null`.
+  final DateTime? joinedAt;
+
+  /// When the candidate submitted, or `null`.
+  final DateTime? submittedAt;
+
+  /// Rounded score.
+  final int? score;
+
+  /// Server-side expected text. Only ever returned to the teacher.
+  final String answer;
+
+  /// Normalized text typed by the candidate.
+  final String input;
+
+  /// Character-level alignment between [answer] and [input].
+  final List<DiffSegment> diff;
+
+  /// Signed result, when the signature verified.
+  final TeacherResult? result;
+
+  /// Audit entries that target this candidate.
+  final List<TeacherAuditEvent> audit;
+
+  /// Server clock at review time.
+  final DateTime serverTime;
+
+  /// Number of focus-loss events recorded for this candidate.
+  int get focusLosses =>
+      audit.where((event) => event.action == 'client.exam.focus_lost').length;
+}
+
 /// Gateway used by the teacher dashboard.
 ///
 /// Implemented by [TeacherClient] over HTTP; tests inject a fake to avoid
@@ -263,6 +373,12 @@ abstract interface class TeacherGateway {
 
   /// Downloads the results CSV, including candidates who have not submitted.
   Future<String> fetchResultsCsv(TeacherExam exam);
+
+  /// Loads one submitted paper for review (phúc khảo).
+  Future<TeacherCandidateDetail> fetchCandidateDetail(
+    TeacherExam exam,
+    String candidateId,
+  );
 }
 
 /// HTTP implementation of [TeacherGateway].
@@ -383,33 +499,106 @@ final class TeacherClient implements TeacherGateway {
     return utf8.decode(response.bodyBytes);
   }
 
+  @override
+  Future<TeacherCandidateDetail> fetchCandidateDetail(
+    TeacherExam exam,
+    String candidateId,
+  ) async {
+    final uri = exam.baseUri.resolve(
+      '/api/exams/${exam.joinCode}/candidates/$candidateId',
+    );
+    final response = await _jsonRequest('GET', uri, token: exam.teacherToken);
+    final rawResult = response['result'];
+    final result = rawResult is Map<String, Object?>
+        ? await _teacherResult(rawResult)
+        : null;
+    return TeacherCandidateDetail(
+      candidateId: _string(response, 'candidateId'),
+      candidateNo: _string(response, 'candidateNo'),
+      name: (response['name'] ?? '').toString(),
+      joinedAt: _optionalDate(response['joinedAt']),
+      submittedAt: _optionalDate(response['submittedAt']),
+      score: _optionalInt(response['score']),
+      answer: _string(response, 'answer'),
+      input: _string(response, 'input'),
+      diff: _diffFromJson(response['diff']),
+      result: result,
+      audit: _auditFromJson(response['audit']),
+      serverTime: DateTime.parse(_string(response, 'serverTime')),
+    );
+  }
+
   Future<Map<String, TeacherResult>> _resultsById(Object? raw) async {
     final results = <String, TeacherResult>{};
     if (raw is! List) return results;
     for (final item in raw) {
       if (item is! Map<String, Object?>) continue;
-      final signature = item['signature'];
-      final publicKey = item['publicKey'];
-      if (signature is! String || publicKey is! String) continue;
-      final ExamResult result;
-      try {
-        result = ExamResult.fromJson(item);
-      } on FormatException {
-        continue;
-      }
-      final verified = await ResultSigner.verify(
-        publicKeyBase64: publicKey,
-        result: result,
-        signatureBase64: signature,
-      );
-      results[result.candidateId] = TeacherResult(
-        result: result,
-        signature: signature,
-        publicKey: publicKey,
-        verified: verified,
-      );
+      final parsed = await _teacherResult(item);
+      if (parsed != null) results[parsed.result.candidateId] = parsed;
     }
     return results;
+  }
+
+  Future<TeacherResult?> _teacherResult(Map<String, Object?> item) async {
+    final signature = item['signature'];
+    final publicKey = item['publicKey'];
+    if (signature is! String || publicKey is! String) return null;
+    final ExamResult result;
+    try {
+      result = ExamResult.fromJson(item);
+    } on FormatException {
+      return null;
+    }
+    final verified = await ResultSigner.verify(
+      publicKeyBase64: publicKey,
+      result: result,
+      signatureBase64: signature,
+    );
+    return TeacherResult(
+      result: result,
+      signature: signature,
+      publicKey: publicKey,
+      verified: verified,
+    );
+  }
+
+  static List<DiffSegment> _diffFromJson(Object? raw) {
+    if (raw is! List) return const [];
+    final segments = <DiffSegment>[];
+    for (final item in raw) {
+      if (item is! Map<String, Object?>) continue;
+      final kindName = item['kind'];
+      DiffKind? kind;
+      for (final candidate in DiffKind.values) {
+        if (candidate.name == kindName) {
+          kind = candidate;
+          break;
+        }
+      }
+      if (kind == null) continue;
+      segments.add(
+        DiffSegment(
+          kind: kind,
+          expected: (item['expected'] ?? '').toString(),
+          input: (item['input'] ?? '').toString(),
+        ),
+      );
+    }
+    return List.unmodifiable(segments);
+  }
+
+  static List<TeacherAuditEvent> _auditFromJson(Object? raw) {
+    if (raw is! List) return const [];
+    final events = <TeacherAuditEvent>[];
+    for (final item in raw) {
+      if (item is! Map<String, Object?>) continue;
+      try {
+        events.add(TeacherAuditEvent.fromJson(item));
+      } on Object {
+        // Ignore malformed rows instead of failing the whole review.
+      }
+    }
+    return List.unmodifiable(events);
   }
 
   Future<Map<String, Object?>> _jsonRequest(

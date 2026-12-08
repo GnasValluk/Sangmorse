@@ -219,14 +219,17 @@ final class FakeExamCommandChannel implements ExamCommandChannel {
 final class FakeTeacherGateway implements TeacherGateway {
   TeacherExam? createResult;
   TeacherStatus? statusResult;
+  TeacherCandidateDetail? detailResult;
   String resultsCsv = 'candidateNo,name\r\n';
 
   int creates = 0;
   int fetches = 0;
+  int details = 0;
   final List<({String type, int minutes, String message})> commands = [];
   Object? createError;
   Object? statusError;
   Object? commandError;
+  Object? detailError;
 
   @override
   Future<TeacherExam> createExam({
@@ -279,4 +282,15 @@ final class FakeTeacherGateway implements TeacherGateway {
 
   @override
   Future<String> fetchResultsCsv(TeacherExam exam) async => resultsCsv;
+
+  @override
+  Future<TeacherCandidateDetail> fetchCandidateDetail(
+    TeacherExam exam,
+    String candidateId,
+  ) async {
+    details++;
+    final error = detailError;
+    if (error != null) throw error;
+    return detailResult!;
+  }
 }

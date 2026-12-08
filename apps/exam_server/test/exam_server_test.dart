@@ -344,6 +344,63 @@ void main() {
     expect(unauthorized.statusCode, 401);
   });
 
+  test('teacher reviews a submitted paper with a character diff', () async {
+    final created = await _createExam(server);
+    final code = created['joinCode']! as String;
+    final teacher = created['teacherToken']! as String;
+    final join = await _post(server, '/api/exams/$code/join', {
+      'candidateNo': '01',
+      'name': 'Nguyễn An',
+    });
+    final token = join['token']! as String;
+    final candidateId = join['candidateId']! as String;
+    final answer = server.serverSideAnswerFor(token)!;
+    final typed = 'X${answer.substring(1)}';
+    await _post(server, '/api/exams/$code/submit', {
+      'input': typed,
+    }, token: token);
+
+    final unauthorized = await http.get(
+      server.url.resolve('/api/exams/$code/candidates/$candidateId'),
+    );
+    expect(unauthorized.statusCode, 401);
+
+    final detail = await _get(
+      server,
+      '/api/exams/$code/candidates/$candidateId',
+      token: teacher,
+    );
+    expect(detail['candidateNo'], '01');
+    expect(detail['name'], 'Nguyễn An');
+    expect(detail['answer'], answer);
+    expect(detail['input'], typed);
+    final diff = (detail['diff']! as List<Object?>)
+        .cast<Map<String, Object?>>();
+    expect(diff, isNotEmpty);
+    expect(diff.where((row) => row['kind'] == 'substitution'), hasLength(1));
+    expect(diff.where((row) => row['kind'] == 'match'), hasLength(answer.length - 1));
+    final result = detail['result']! as Map<String, Object?>;
+    expect(result['signature'], isNotNull);
+    expect(result['score'], lessThan(100));
+
+    final audit = (detail['audit']! as List<Object?>)
+        .cast<Map<String, Object?>>();
+    expect(audit.where((entry) => entry['action'] == 'exam.review'), hasLength(1));
+    expect(audit.where((entry) => entry['action'] == 'exam.submit'), hasLength(1));
+
+    final pending = await _post(server, '/api/exams/$code/join', {
+      'candidateNo': '02',
+    });
+    final notSubmitted = await http.get(
+      server.url.resolve(
+        '/api/exams/$code/candidates/${pending['candidateId']}',
+      ),
+      headers: {'authorization': 'Bearer $teacher'},
+    );
+    expect(notSubmitted.statusCode, 409);
+    expect(notSubmitted.body, contains('not_submitted'));
+  });
+
   test('invalid or duplicate roster CSV is rejected with 400', () async {
     final response = await http.post(
       server.url.resolve('/api/exams'),

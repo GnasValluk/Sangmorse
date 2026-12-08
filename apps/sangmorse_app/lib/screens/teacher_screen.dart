@@ -3,10 +3,14 @@ import 'dart:async';
 import 'package:exam_protocol/exam_protocol.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:morse_core/morse_core.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:ui_kit/ui_kit.dart';
 
+import '../exam/exam_report_assets.dart';
+import '../exam/exam_report_writer.dart';
 import '../exam/teacher_client.dart';
+import '../exam/teacher_session_store.dart';
 
 /// Teacher dashboard for the LAN exam server.
 ///
@@ -21,12 +25,20 @@ class TeacherScreen extends StatefulWidget {
   const TeacherScreen({
     super.key,
     this.gateway,
+    this.sessionStore,
+    this.saveReport,
     this.initialHost = '192.168.1.10',
     this.initialPort = '8080',
   });
 
   /// Optional gateway override.
   final TeacherGateway? gateway;
+
+  /// Optional session persistence override.
+  final TeacherSessionStore? sessionStore;
+
+  /// Optional report writer override; returns the saved path.
+  final Future<String> Function(Uint8List bytes, String fileName)? saveReport;
 
   /// Pre-filled server host.
   final String initialHost;
@@ -40,6 +52,8 @@ class TeacherScreen extends StatefulWidget {
 
 class _TeacherScreenState extends State<TeacherScreen> {
   late final TeacherGateway _gateway = widget.gateway ?? TeacherClient();
+  late final TeacherSessionStore _sessions =
+      widget.sessionStore ?? FileTeacherSessionStore();
 
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   late final TextEditingController _hostController = TextEditingController(
@@ -80,6 +94,8 @@ class _TeacherScreenState extends State<TeacherScreen> {
   bool _refreshing = false;
   bool _sending = false;
   bool _exporting = false;
+  bool _exportingPdf = false;
+  bool _loadingReview = false;
   String? _error;
   String? _notice;
   DateTime? _lastRefresh;
@@ -88,6 +104,35 @@ class _TeacherScreenState extends State<TeacherScreen> {
   void initState() {
     super.initState();
     _rosterController.addListener(_onRosterChanged);
+    unawaited(_restoreSession());
+  }
+
+  /// Restores the last teacher session saved before the app was closed.
+  Future<void> _restoreSession() async {
+    final saved = await _sessions.read();
+    if (!mounted || saved == null || _exam != null || _creating) return;
+    setState(() {
+      _exam = saved;
+      _notice = 'Đã khôi phục ca thi ${saved.joinCode}.';
+    });
+    _startPolling();
+    await _refresh();
+  }
+
+  Future<void> _persistSession(TeacherExam exam) async {
+    try {
+      await _sessions.write(exam);
+    } on Object {
+      // A failed write must not block a running exam.
+    }
+  }
+
+  Future<void> _clearSession() async {
+    try {
+      await _sessions.clear();
+    } on Object {
+      // Ignore: the next create overwrites the file.
+    }
   }
 
   @override
@@ -175,6 +220,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
         _notice =
             'Đã tạo ca thi ${exam.joinCode}. Mời thí sinh quét mã QR để vào.';
       });
+      unawaited(_persistSession(exam));
       _startPolling();
       await _refresh();
     } on Object catch (error) {
@@ -329,6 +375,70 @@ class _TeacherScreenState extends State<TeacherScreen> {
     }
   }
 
+  Future<void> _exportPdf() async {
+    final exam = _exam;
+    final status = _status;
+    if (exam == null || status == null || _exportingPdf) return;
+    setState(() {
+      _exportingPdf = true;
+      _error = null;
+    });
+    try {
+      final bytes = await buildExamReportPdfFromAssets(status);
+      final fileName = 'exam-${exam.joinCode}-${_fileStamp(DateTime.now())}.pdf';
+      final save = widget.saveReport ?? saveReportToDocuments;
+      final path = await save(bytes, fileName);
+      if (!mounted) return;
+      setState(() => _exportingPdf = false);
+      await showDialog<void>(
+        context: context,
+        builder: (context) =>
+            _PdfDialog(path: path, joinCode: exam.joinCode),
+      );
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _exportingPdf = false;
+        _error = 'Không xuất được PDF: $error';
+      });
+    }
+  }
+
+  Future<void> _reviewCandidate(TeacherCandidate row) async {
+    final exam = _exam;
+    if (exam == null || _loadingReview) return;
+    setState(() {
+      _loadingReview = true;
+      _error = null;
+    });
+    try {
+      final detail = await _gateway.fetchCandidateDetail(
+        exam,
+        row.candidateId,
+      );
+      if (!mounted) return;
+      setState(() => _loadingReview = false);
+      await showDialog<void>(
+        context: context,
+        builder: (context) => _CandidateReviewDialog(detail: detail),
+      );
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loadingReview = false;
+        _error = 'Không mở được bài phúc khảo: $error';
+      });
+    }
+  }
+
+  static String _fileStamp(DateTime time) {
+    final local = time.toLocal();
+    return '${local.year}${_two(local.month)}${_two(local.day)}-'
+        '${_two(local.hour)}${_two(local.minute)}${_two(local.second)}';
+  }
+
+  static String _two(int value) => value.toString().padLeft(2, '0');
+
   Future<void> _copy(String value, String label) async {
     await Clipboard.setData(ClipboardData(text: value));
     if (!mounted) return;
@@ -346,6 +456,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
       _error = null;
       _lastRefresh = null;
     });
+    unawaited(_clearSession());
   }
 
   @override
@@ -361,6 +472,20 @@ class _TeacherScreenState extends State<TeacherScreen> {
               onPressed: _creating ? null : _resetSession,
               icon: const Icon(Icons.add_circle_outline),
             ),
+          IconButton(
+            key: const Key('teacherExportPdf'),
+            tooltip: 'Xuất PDF',
+            onPressed: exam == null || _status == null || _exportingPdf
+                ? null
+                : _exportPdf,
+            icon: _exportingPdf
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.picture_as_pdf_outlined),
+          ),
           IconButton(
             tooltip: 'Xuất CSV',
             onPressed: exam == null || _exporting ? null : _exportCsv,
@@ -1073,7 +1198,13 @@ class _TeacherScreenState extends State<TeacherScreen> {
                   if (constraints.maxWidth < 720) {
                     return Column(
                       children: [
-                        for (final row in candidates) _CandidateTile(row: row),
+                        for (final row in candidates)
+                          _CandidateTile(
+                            row: row,
+                            onReview: _loadingReview
+                                ? null
+                                : () => _reviewCandidate(row),
+                          ),
                       ],
                     );
                   }
@@ -1089,6 +1220,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
                         DataColumn(label: Text('Điểm')),
                         DataColumn(label: Text('Chữ ký')),
                         DataColumn(label: Text('Focus')),
+                        DataColumn(label: Text('Phúc khảo')),
                       ],
                       rows: [
                         for (final row in candidates)
@@ -1131,6 +1263,15 @@ class _TeacherScreenState extends State<TeacherScreen> {
                                         ? FontWeight.w400
                                         : FontWeight.w700,
                                   ),
+                                ),
+                              ),
+                              DataCell(
+                                TextButton(
+                                  key: Key('review-${row.candidateNo}'),
+                                  onPressed: row.hasSubmitted && !_loadingReview
+                                      ? () => _reviewCandidate(row)
+                                      : null,
+                                  child: const Text('Xem'),
                                 ),
                               ),
                             ],
@@ -1360,9 +1501,10 @@ class _StatTile extends StatelessWidget {
 }
 
 class _CandidateTile extends StatelessWidget {
-  const _CandidateTile({required this.row});
+  const _CandidateTile({required this.row, this.onReview});
 
   final TeacherCandidate row;
+  final VoidCallback? onReview;
 
   @override
   Widget build(BuildContext context) {
@@ -1438,6 +1580,15 @@ class _CandidateTile extends StatelessWidget {
                   size: 16,
                   color: row.result!.verified ? AppColors.green : AppColors.red,
                 ),
+              TextButton(
+                key: Key('review-${row.candidateNo}'),
+                onPressed: row.hasSubmitted ? onReview : null,
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                child: const Text('Phúc khảo'),
+              ),
             ],
           ),
         ],
@@ -1593,6 +1744,359 @@ class _Banner extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _CandidateReviewDialog extends StatelessWidget {
+  const _CandidateReviewDialog({required this.detail});
+
+  final TeacherCandidateDetail detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final result = detail.result;
+    return AlertDialog(
+      title: Row(
+        children: [
+          Chip(label: Text(detail.candidateNo)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              detail.name.isEmpty ? 'Thí sinh ${detail.candidateNo}' : detail.name,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          if (detail.score != null)
+            Text(
+              '${detail.score}',
+              style: theme.textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w800,
+                color: _TeacherScreenState._scoreColor(detail.score!),
+              ),
+            ),
+        ],
+      ),
+      content: SizedBox(
+        width: 760,
+        height: 520,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  Chip(
+                    avatar: const Icon(Icons.upload_file, size: 16),
+                    label: Text(
+                      detail.submittedAt == null
+                          ? 'Chưa nộp'
+                          : 'Nộp ${_TeacherScreenState._hhmmss(detail.submittedAt!)}',
+                    ),
+                  ),
+                  Chip(
+                    avatar: Icon(
+                      result?.verified == true
+                          ? Icons.verified
+                          : Icons.gpp_bad,
+                      size: 16,
+                    ),
+                    label: Text(
+                      result == null
+                          ? 'Không có chữ ký'
+                          : (result.verified
+                                ? 'Chữ ký hợp lệ'
+                                : 'Chữ ký không hợp lệ'),
+                    ),
+                  ),
+                  if (detail.focusLosses > 0)
+                    Chip(
+                      avatar: const Icon(Icons.visibility_off, size: 16),
+                      label: Text('Mất focus ${detail.focusLosses} lần'),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              _SectionTitle('Đáp án của máy chủ'),
+              SelectableText(
+                detail.answer,
+                key: const Key('reviewAnswer'),
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 15),
+              ),
+              const SizedBox(height: 16),
+              _SectionTitle('Bài làm của thí sinh'),
+              SelectableText(
+                detail.input.isEmpty ? '(bỏ trống)' : detail.input,
+                key: const Key('reviewInput'),
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 15),
+              ),
+              const SizedBox(height: 16),
+              _SectionTitle('Đối chiếu từng ký tự'),
+              _DiffView(diff: detail.diff),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 12,
+                runSpacing: 4,
+                children: const [
+                  _LegendDot(color: AppColors.green, label: 'Đúng'),
+                  _LegendDot(color: AppColors.red, label: 'Sai / thừa'),
+                  _LegendDot(color: AppColors.amber, label: 'Thiếu'),
+                ],
+              ),
+              const SizedBox(height: 16),
+              _SectionTitle('Nhật ký của thí sinh'),
+              if (detail.audit.isEmpty)
+                Text(
+                  'Chưa có sự kiện.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                )
+              else
+                for (final event in detail.audit) _AuditRow(event: event),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton.icon(
+          onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: detail.answer));
+            if (!context.mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Đã sao chép đáp án.')),
+            );
+          },
+          icon: const Icon(Icons.copy),
+          label: const Text('Sao chép đáp án'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Đóng'),
+        ),
+      ],
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Text(
+        text,
+        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+          fontWeight: FontWeight.w700,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+}
+
+class _DiffView extends StatelessWidget {
+  const _DiffView({required this.diff});
+
+  final List<DiffSegment> diff;
+
+  @override
+  Widget build(BuildContext context) {
+    if (diff.isEmpty) {
+      return const Text('Không có dữ liệu đối chiếu.');
+    }
+    return Wrap(
+      spacing: 3,
+      runSpacing: 6,
+      children: [
+        for (final segment in diff)
+          Tooltip(
+            message: switch (segment.kind) {
+              DiffKind.match => 'Đúng',
+              DiffKind.substitution =>
+                'Nghe ${segment.expected} nhưng nhập ${segment.input}',
+              DiffKind.missing => 'Thiếu ${segment.expected}',
+              DiffKind.extra => 'Thừa ${segment.input}',
+              DiffKind.transposition =>
+                'Đảo thứ tự ${segment.expected} → ${segment.input}',
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+              decoration: BoxDecoration(
+                color: _diffColor(segment.kind).withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(
+                  color: _diffColor(segment.kind).withValues(alpha: 0.45),
+                ),
+              ),
+              child: Text(
+                _diffLabel(segment),
+                style: TextStyle(
+                  fontFamily: 'monospace',
+                  fontWeight: FontWeight.w700,
+                  color: _diffColor(segment.kind),
+                  decoration: segment.kind == DiffKind.extra
+                      ? TextDecoration.lineThrough
+                      : null,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  static Color _diffColor(DiffKind kind) => switch (kind) {
+    DiffKind.match => AppColors.green,
+    DiffKind.substitution || DiffKind.extra => AppColors.red,
+    DiffKind.missing || DiffKind.transposition => AppColors.amber,
+  };
+
+  static String _diffLabel(DiffSegment segment) => switch (segment.kind) {
+    DiffKind.match => segment.expected,
+    DiffKind.substitution => '${segment.expected}→${segment.input}',
+    DiffKind.missing => segment.expected,
+    DiffKind.extra => segment.input,
+    DiffKind.transposition => '${segment.expected}↔${segment.input}',
+  };
+}
+
+class _LegendDot extends StatelessWidget {
+  const _LegendDot({required this.color, required this.label});
+
+  final Color color;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 5),
+        Text(label, style: Theme.of(context).textTheme.labelSmall),
+      ],
+    );
+  }
+}
+
+class _AuditRow extends StatelessWidget {
+  const _AuditRow({required this.event});
+
+  final TeacherAuditEvent event;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final (icon, label, color) = switch (event.action) {
+      'exam.join' => (Icons.login, 'Vào thi', AppColors.teal),
+      'exam.submit' => (Icons.upload_file, 'Nộp bài', AppColors.green),
+      'exam.review' => (Icons.fact_check_outlined, 'Phúc khảo', AppColors.amber),
+      'client.exam.focus_lost' => (
+        Icons.visibility_off,
+        'Mất focus',
+        AppColors.red,
+      ),
+      'client.exam.focus_resumed' => (
+        Icons.visibility,
+        'Quay lại',
+        AppColors.teal,
+      ),
+      'exam.command_ack' => (
+        Icons.check_circle_outline,
+        'Xác nhận lệnh',
+        AppColors.teal,
+      ),
+      _ => (Icons.circle_outlined, event.action, theme.colorScheme.onSurfaceVariant),
+    };
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        children: [
+          Icon(icon, size: 16, color: color),
+          const SizedBox(width: 8),
+          Expanded(child: Text(label, style: theme.textTheme.bodySmall)),
+          Text(
+            _TeacherScreenState._hhmmss(event.at),
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PdfDialog extends StatelessWidget {
+  const _PdfDialog({required this.path, required this.joinCode});
+
+  final String path;
+  final String joinCode;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return AlertDialog(
+      title: Text('Báo cáo PDF ca thi $joinCode'),
+      content: SizedBox(
+        width: 560,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Đã lưu báo cáo kết quả kèm chữ ký và số lần mất focus:',
+              style: theme.textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerHighest.withValues(
+                  alpha: 0.5,
+                ),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: SelectableText(
+                path,
+                key: const Key('pdfPath'),
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton.icon(
+          onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: path));
+            if (!context.mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Đã sao chép đường dẫn PDF.')),
+            );
+          },
+          icon: const Icon(Icons.copy),
+          label: const Text('Sao chép đường dẫn'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Đóng'),
+        ),
+      ],
     );
   }
 }
