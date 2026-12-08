@@ -75,6 +75,7 @@ final class MorseSegment {
     required this.duration,
     required this.kind,
     this.character,
+    this.pattern,
     this.characterIndex,
   });
 
@@ -89,6 +90,9 @@ final class MorseSegment {
 
   /// Owning character for marks.
   final String? character;
+
+  /// Morse pattern of the owning character for marks.
+  final String? pattern;
 
   /// Owning character index for marks.
   final int? characterIndex;
@@ -249,6 +253,7 @@ ScheduleResult schedule(
         duration: Duration(microseconds: (piece.millis * 1000).round()),
         kind: piece.element.kind,
         character: piece.element.character,
+        pattern: piece.element.pattern,
         characterIndex: piece.element.characterIndex,
       ),
   ];

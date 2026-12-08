@@ -6,7 +6,8 @@ on:
   pull_request:
 
 jobs:
-  analyze-and-test:
+  dart:
+    name: Dart packages
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -28,3 +29,35 @@ jobs:
 
       - name: Test audio_engine
         run: dart test packages/audio_engine
+
+      - name: Test exam_protocol
+        run: dart test packages/exam_protocol
+
+  flutter:
+    name: Flutter app
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.41.8
+          channel: stable
+          cache: true
+
+      - name: Resolve workspace
+        run: flutter pub get
+
+      - name: Analyze app
+        working-directory: apps/sangmorse_app
+        run: flutter analyze
+
+      - name: Test ui_kit
+        working-directory: packages/ui_kit
+        run: flutter test
+
+      - name: Test app
+        working-directory: apps/sangmorse_app
+        run: flutter test

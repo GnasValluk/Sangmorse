@@ -92,6 +92,57 @@ final class PracticeAttempt {
   };
 }
 
+/// One transmission saved in the local library.
+final class SavedMessage {
+  /// Creates a saved transmission.
+  const SavedMessage({
+    required this.id,
+    required this.name,
+    required this.text,
+    required this.createdAt,
+  });
+
+  /// Creates a message from persisted JSON.
+  factory SavedMessage.fromJson(Map<String, Object?> json) {
+    return SavedMessage(
+      id: (json['id'] ?? '').toString(),
+      name: (json['name'] ?? '').toString(),
+      text: (json['text'] ?? '').toString(),
+      createdAt:
+          DateTime.tryParse((json['createdAt'] ?? '').toString()) ??
+          DateTime.now(),
+    );
+  }
+
+  /// Stable identifier.
+  final String id;
+
+  /// Human readable label, editable by the learner.
+  final String name;
+
+  /// Transmissions body without the `=` and `+` markers.
+  final String text;
+
+  /// When the transmission was saved.
+  final DateTime createdAt;
+
+  /// Returns a copy with the given changes.
+  SavedMessage copyWith({String? name, String? text}) => SavedMessage(
+    id: id,
+    name: name ?? this.name,
+    text: text ?? this.text,
+    createdAt: createdAt,
+  );
+
+  /// Persisted JSON representation.
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'name': name,
+    'text': text,
+    'createdAt': createdAt.toUtc().toIso8601String(),
+  };
+}
+
 /// Learner settings that should survive an app restart.
 final class LearnerSettings {
   /// Creates settings.
@@ -109,6 +160,9 @@ final class LearnerSettings {
     this.radioBandwidth = 2600,
     this.radioDrive = 0.18,
     this.themeMode = 'system',
+    this.language = 'vi',
+    this.revealAnswersDuringTest = false,
+    this.revealAnswersAfterTest = true,
   });
 
   /// Creates settings from persisted JSON.
@@ -154,6 +208,12 @@ final class LearnerSettings {
         'dark' => 'dark',
         _ => 'system',
       },
+      language: switch ((json['language'] ?? 'vi').toString()) {
+        'en' => 'en',
+        _ => 'vi',
+      },
+      revealAnswersDuringTest: json['revealAnswersDuringTest'] == true,
+      revealAnswersAfterTest: json['revealAnswersAfterTest'] != false,
     );
   }
 
@@ -196,6 +256,18 @@ final class LearnerSettings {
   /// Persisted appearance preference: `system`, `light` or `dark`.
   final String themeMode;
 
+  /// Persisted interface language: `vi` or `en`.
+  final String language;
+
+  /// Whether a self-test may show the answer while its timer is running.
+  ///
+  /// Teacher-hosted LAN exams never reveal answers: the answer stays on the
+  /// exam server and is never sent to the candidate device.
+  final bool revealAnswersDuringTest;
+
+  /// Whether the answer and per-character diff are shown after a self-test.
+  final bool revealAnswersAfterTest;
+
   /// Receiver settings in the form used by the audio engine.
   RadioConfig get radioConfig => RadioConfig(
     enabled: radioEnabled,
@@ -221,6 +293,9 @@ final class LearnerSettings {
     'radioBandwidth': radioBandwidth,
     'radioDrive': radioDrive,
     'themeMode': themeMode,
+    'language': language,
+    'revealAnswersDuringTest': revealAnswersDuringTest,
+    'revealAnswersAfterTest': revealAnswersAfterTest,
   };
 
   /// Returns a copy with the given changes.
@@ -238,6 +313,9 @@ final class LearnerSettings {
     double? radioBandwidth,
     double? radioDrive,
     String? themeMode,
+    String? language,
+    bool? revealAnswersDuringTest,
+    bool? revealAnswersAfterTest,
   }) {
     return LearnerSettings(
       displayName: displayName ?? this.displayName,
@@ -253,6 +331,11 @@ final class LearnerSettings {
       radioBandwidth: radioBandwidth ?? this.radioBandwidth,
       radioDrive: radioDrive ?? this.radioDrive,
       themeMode: themeMode ?? this.themeMode,
+      language: language ?? this.language,
+      revealAnswersDuringTest:
+          revealAnswersDuringTest ?? this.revealAnswersDuringTest,
+      revealAnswersAfterTest:
+          revealAnswersAfterTest ?? this.revealAnswersAfterTest,
     );
   }
 }
@@ -265,6 +348,7 @@ final class ProgressData {
     required this.attempts,
     required this.deck,
     required this.koch,
+    this.messages = const [],
   });
 
   /// Creates a fresh profile.
@@ -289,6 +373,12 @@ final class ProgressData {
         if (item is Map<String, Object?>) _cardFromJson(item),
     ].whereType<SrsCard>().toList();
     final koch = _kochFromJson(_map(json['koch']));
+    final messages = [
+      for (final item in _list(json['messages']))
+        if (item is Map<String, Object?>)
+          if ((item['text'] ?? '').toString().trim().isNotEmpty)
+            SavedMessage.fromJson(item),
+    ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
     return ProgressData(
       settings: settings,
@@ -302,6 +392,7 @@ final class ProgressData {
             : cards,
       ),
       koch: koch,
+      messages: List.unmodifiable(messages),
     );
   }
 
@@ -317,9 +408,12 @@ final class ProgressData {
   /// Koch progression state.
   final KochState koch;
 
+  /// Saved transmissions, newest first.
+  final List<SavedMessage> messages;
+
   /// Persisted JSON representation.
   Map<String, Object?> toJson() => {
-    'version': 1,
+    'version': 2,
     'settings': settings.toJson(),
     'attempts': [for (final attempt in attempts) attempt.toJson()],
     'cards': [for (final card in deck.cards) _cardToJson(card)],
@@ -328,6 +422,7 @@ final class ProgressData {
       'wpm': koch.wpm,
       'highAccuracyStreak': koch.highAccuracyStreak,
     },
+    'messages': [for (final message in messages) message.toJson()],
   };
 
   /// Number of days in a row with at least one attempt.
@@ -371,12 +466,14 @@ final class ProgressData {
     List<PracticeAttempt>? attempts,
     SrsDeck? deck,
     KochState? koch,
+    List<SavedMessage>? messages,
   }) {
     return ProgressData(
       settings: settings ?? this.settings,
       attempts: attempts ?? this.attempts,
       deck: deck ?? this.deck,
       koch: koch ?? this.koch,
+      messages: messages ?? this.messages,
     );
   }
 }

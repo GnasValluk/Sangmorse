@@ -1,17 +1,59 @@
-# sangmorse_app
+# Sangmorse app / Ứng dụng Sangmorse
 
-A new Flutter project.
+The Flutter front end for Sangmorse: a Morse reception trainer and LAN exam
+client for Android, Windows and other Flutter targets.
 
-## Getting Started
+Giao diện Flutter của Sangmorse: luyện thu Morse và client thi LAN cho Android,
+Windows và các nền tảng Flutter khác.
 
-This project is a starting point for a Flutter application.
+## Run / Chạy
 
-A few resources to get you started if this is your first Flutter project:
+```powershell
+flutter pub get
+flutter run -d windows
+flutter run -d <android-device>
+```
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+From the repository root, run `dart pub get` first so the workspace packages
+(`morse_core`, `audio_engine`, `exam_protocol`, `ui_kit`) resolve correctly.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Từ thư mục gốc, chạy `dart pub get` trước để các package workspace được phân
+giải đúng.
+
+## Test / Kiểm thử
+
+```powershell
+flutter analyze
+flutter test
+```
+
+## Build / Đóng gói
+
+```powershell
+flutter build windows --release
+flutter build apk --release
+```
+
+Outputs:
+
+- `build/windows/x64/runner/Release/`
+- `build/app/outputs/flutter-apk/app-release.apk`
+
+The Android release build is currently signed with the debug key for internal
+testing. Configure a real signing key before publishing to a store.
+
+Bản Android hiện ký bằng debug key để thử nghiệm nội bộ. Cần cấu hình khóa ký
+thật trước khi phát hành lên store.
+
+## Features / Tính năng
+
+- Bilingual Vietnamese/English interface with a persisted language preference.
+- Dedicated settings tab (gear icon in the top bar and navigation).
+- Random transmission generation, local library and `.txt` import/export.
+- Light/dark themes, responsive rail/bottom navigation.
+- Farnsworth, WPM/CPM conversion, numeral styles, confusion matrix, per-character
+  diff, Koch progression, SM-2 review and timed self-tests.
+- LAN exam joining (link, manual code, QR), kiosk mode, teacher dashboard, PDF
+  reports and result review.
+
+See the root [README](../README.md) for the full project overview.

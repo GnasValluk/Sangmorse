@@ -5,6 +5,7 @@ import 'package:ui_kit/ui_kit.dart';
 import '../audio/morse_player.dart';
 import '../data/progress_controller.dart';
 import '../data/progress_models.dart';
+import '../l10n/app_language.dart';
 import 'koch_screen.dart';
 import 'srs_screen.dart';
 
@@ -15,6 +16,7 @@ class ProgressScreen extends StatelessWidget {
     super.key,
     required this.player,
     required this.controller,
+    this.onOpenSettings,
   });
 
   /// Shared audio player, forwarded to practice screens.
@@ -22,6 +24,9 @@ class ProgressScreen extends StatelessWidget {
 
   /// Local learner profile.
   final ProgressController controller;
+
+  /// Opens the dedicated settings tab.
+  final VoidCallback? onOpenSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -36,14 +41,26 @@ class ProgressScreen extends StatelessWidget {
 
         return Scaffold(
           appBar: AppBar(
-            title: const Text('Tiến độ'),
+            title: Text(context.tr('Tiến độ', 'Progress')),
             actions: [
               const ThemeToggleButton(),
+              if (onOpenSettings != null)
+                IconButton(
+                  key: const Key('progressOpenSettingsTab'),
+                  tooltip: context.tr('Tab cài đặt', 'Settings tab'),
+                  onPressed: onOpenSettings,
+                  icon: const Icon(Icons.settings_outlined),
+                ),
               Padding(
                 padding: const EdgeInsets.only(right: 16),
                 child: Chip(
                   avatar: const Icon(Icons.local_fire_department, size: 18),
-                  label: Text('${data.streakDays(now)} ngày'),
+                  label: Text(
+                    context.tr(
+                      '${data.streakDays(now)} ngày',
+                      '${data.streakDays(now)} days',
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -61,8 +78,11 @@ class ProgressScreen extends StatelessWidget {
                       children: [
                         Text(
                           data.settings.displayName.trim().isEmpty
-                              ? 'Hồ sơ luyện tập'
-                              : 'Chào ${data.settings.displayName.trim()}',
+                              ? context.tr('Hồ sơ luyện tập', 'Practice profile')
+                              : context.tr(
+                                  'Chào ${data.settings.displayName.trim()}',
+                                  'Hello ${data.settings.displayName.trim()}',
+                                ),
                           style: theme.textTheme.headlineSmall?.copyWith(
                             fontWeight: FontWeight.w800,
                             letterSpacing: -0.4,
@@ -70,7 +90,7 @@ class ProgressScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          'Lưu trên thiết bị.',
+                          context.tr('Lưu trên thiết bị.', 'Stored on device.'),
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
@@ -97,23 +117,39 @@ class ProgressScreen extends StatelessWidget {
                               _PracticeCard(
                                 icon: Icons.style,
                                 color: theme.colorScheme.tertiary,
-                                title: 'Ôn tập ngắt quãng',
+                                title: context.tr(
+                                  'Ôn tập ngắt quãng',
+                                  'Spaced repetition',
+                                ),
                                 description: due == 0
-                                    ? 'Hôm nay đã hết thẻ.'
-                                    : '$due ký tự đến hạn ôn.',
-                                action: due == 0 ? 'Xem lịch' : 'Ôn $due thẻ',
+                                    ? context.tr(
+                                        'Hôm nay đã hết thẻ.',
+                                        'No cards left today.',
+                                      )
+                                    : context.tr(
+                                        '$due ký tự đến hạn ôn.',
+                                        '$due characters are due.',
+                                      ),
+                                action: due == 0
+                                    ? context.tr('Xem lịch', 'View schedule')
+                                    : context.tr('Ôn $due thẻ', 'Review $due'),
                                 onPressed: () => _openSrs(context, data),
                               ),
                               _PracticeCard(
                                 icon: Icons.account_tree_outlined,
                                 color: theme.colorScheme.primary,
-                                title: 'Lộ trình Koch',
-                                description:
-                                    '${data.koch.unlockedCount}/'
-                                    '${kochOrder.length} ký tự · '
-                                    '${data.koch.wpm.round()} WPM · '
-                                    'sắp mở: ${data.koch.nextCharacter ?? 'đủ bộ'}',
-                                action: 'Luyện Koch',
+                                title: context.tr('Lộ trình Koch', 'Koch path'),
+                                description: context.tr(
+                                  '${data.koch.unlockedCount}/'
+                                      '${kochOrder.length} ký tự · '
+                                      '${data.koch.wpm.round()} WPM · '
+                                      'sắp mở: ${data.koch.nextCharacter ?? 'đủ bộ'}',
+                                  '${data.koch.unlockedCount}/'
+                                      '${kochOrder.length} characters · '
+                                      '${data.koch.wpm.round()} WPM · '
+                                      'next: ${data.koch.nextCharacter ?? 'complete'}',
+                                ),
+                                action: context.tr('Luyện Koch', 'Practice Koch'),
                                 onPressed: () => _openKoch(context),
                               ),
                             ];
@@ -215,20 +251,24 @@ class _StatsGrid extends StatelessWidget {
     final stats = [
       (
         icon: Icons.local_fire_department,
-        label: 'Chuỗi ngày',
+        label: context.tr('Chuỗi ngày', 'Day streak'),
         value: '$streak',
       ),
       (
         icon: Icons.fact_check_outlined,
-        label: 'Lượt luyện',
+        label: context.tr('Lượt luyện', 'Attempts'),
         value: '$attempts',
       ),
       (
         icon: Icons.percent,
-        label: 'Điểm trung bình',
+        label: context.tr('Điểm trung bình', 'Average score'),
         value: average == null ? '—' : average!.toStringAsFixed(0),
       ),
-      (icon: Icons.style_outlined, label: 'Thẻ đến hạn', value: '$due'),
+      (
+        icon: Icons.style_outlined,
+        label: context.tr('Thẻ đến hạn', 'Cards due'),
+        value: '$due',
+      ),
     ];
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -365,14 +405,17 @@ class _CharacterDeck extends StatelessWidget {
                 Icon(Icons.grid_view, color: theme.colorScheme.primary),
                 const SizedBox(width: 8),
                 Text(
-                  'Bản đồ ký tự',
+                  context.tr('Bản đồ ký tự', 'Character map'),
                   style: theme.textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
                 ),
                 const Spacer(),
                 Text(
-                  '${data.deck.masteredCount} đã thuộc',
+                  context.tr(
+                    '${data.deck.masteredCount} đã thuộc',
+                    '${data.deck.masteredCount} mastered',
+                  ),
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -381,7 +424,10 @@ class _CharacterDeck extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              'Xanh thuộc · Vàng đến hạn · Xám chờ',
+              context.tr(
+                'Xanh thuộc · Vàng đến hạn · Xám chờ',
+                'Green mastered · Amber due · Grey waiting',
+              ),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -430,10 +476,10 @@ class _DeckCell extends StatelessWidget {
         : theme.colorScheme.outlineVariant;
     return Tooltip(
       message: mastered
-          ? '$character · đã thuộc'
+          ? context.tr('$character · đã thuộc', '$character · mastered')
           : due
-          ? '$character · đến hạn'
-          : '$character · chờ đến hạn',
+          ? context.tr('$character · đến hạn', '$character · due')
+          : context.tr('$character · chờ đến hạn', '$character · waiting'),
       child: Container(
         width: 44,
         height: 44,
@@ -478,7 +524,7 @@ class _WeakCharacters extends StatelessWidget {
                 Icon(Icons.warning_amber, color: theme.colorScheme.tertiary),
                 const SizedBox(width: 8),
                 Text(
-                  'Ký tự yếu',
+                  context.tr('Ký tự yếu', 'Weak characters'),
                   style: theme.textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -488,7 +534,10 @@ class _WeakCharacters extends StatelessWidget {
             const SizedBox(height: 8),
             if (top.isEmpty)
               Text(
-                'Chưa đủ dữ liệu. Hoàn thành vài lượt luyện để xem nhầm lẫn.',
+                context.tr(
+                  'Chưa đủ dữ liệu. Hoàn thành vài lượt luyện để xem nhầm lẫn.',
+                  'Not enough data. Finish a few attempts to see confusions.',
+                ),
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -532,7 +581,7 @@ class _History extends StatelessWidget {
                 Icon(Icons.history, color: theme.colorScheme.secondary),
                 const SizedBox(width: 8),
                 Text(
-                  'Lịch sử gần đây',
+                  context.tr('Lịch sử gần đây', 'Recent history'),
                   style: theme.textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -544,19 +593,25 @@ class _History extends StatelessWidget {
                       final confirmed = await showDialog<bool>(
                         context: context,
                         builder: (context) => AlertDialog(
-                          title: const Text('Xóa lịch sử?'),
-                          content: const Text(
-                            'Các lượt luyện sẽ bị xóa khỏi thiết bị. '
-                            'Thẻ ôn tập và lộ trình Koch được giữ lại.',
+                          title: Text(
+                            context.tr('Xóa lịch sử?', 'Clear history?'),
+                          ),
+                          content: Text(
+                            context.tr(
+                              'Các lượt luyện sẽ bị xóa khỏi thiết bị. '
+                                  'Thẻ ôn tập và lộ trình Koch được giữ lại.',
+                              'Practice attempts will be removed. SRS cards and '
+                                  'Koch progress are kept.',
+                            ),
                           ),
                           actions: [
                             TextButton(
                               onPressed: () => Navigator.pop(context, false),
-                              child: const Text('Hủy'),
+                              child: Text(context.tr('Hủy', 'Cancel')),
                             ),
                             FilledButton(
                               onPressed: () => Navigator.pop(context, true),
-                              child: const Text('Xóa'),
+                              child: Text(context.tr('Xóa', 'Clear')),
                             ),
                           ],
                         ),
@@ -564,14 +619,17 @@ class _History extends StatelessWidget {
                       if (confirmed == true) await onClear();
                     },
                     icon: const Icon(Icons.delete_outline, size: 18),
-                    label: const Text('Xóa'),
+                    label: Text(context.tr('Xóa', 'Clear')),
                   ),
               ],
             ),
             const SizedBox(height: 8),
             if (attempts.isEmpty)
               Text(
-                'Chưa có lượt luyện nào. Bắt đầu ở tab Luyện tập.',
+                context.tr(
+                  'Chưa có lượt luyện nào. Bắt đầu ở tab Luyện tập.',
+                  'No attempts yet. Start in the Train tab.',
+                ),
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -684,7 +742,7 @@ class _SettingsCardState extends State<_SettingsCard> {
                 Icon(Icons.person_outline, color: theme.colorScheme.primary),
                 const SizedBox(width: 8),
                 Text(
-                  'Hồ sơ',
+                  context.tr('Hồ sơ', 'Profile'),
                   style: theme.textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -695,10 +753,10 @@ class _SettingsCardState extends State<_SettingsCard> {
             TextField(
               key: const Key('profileName'),
               controller: _name,
-              decoration: const InputDecoration(
-                labelText: 'Tên hiển thị',
-                hintText: 'Không bắt buộc',
-                prefixIcon: Icon(Icons.badge_outlined),
+              decoration: InputDecoration(
+                labelText: context.tr('Tên hiển thị', 'Display name'),
+                hintText: context.tr('Không bắt buộc', 'Optional'),
+                prefixIcon: const Icon(Icons.badge_outlined),
               ),
               onSubmitted: _saveName,
             ),
@@ -706,7 +764,7 @@ class _SettingsCardState extends State<_SettingsCard> {
             OutlinedButton.icon(
               onPressed: _saveName,
               icon: const Icon(Icons.save_outlined),
-              label: const Text('Lưu hồ sơ'),
+              label: Text(context.tr('Lưu hồ sơ', 'Save profile')),
             ),
           ],
         ),
@@ -720,7 +778,14 @@ class _SettingsCardState extends State<_SettingsCard> {
     );
     widget.controller.updateSettings(settings);
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Đã lưu hồ sơ trên thiết bị.')),
+      SnackBar(
+        content: Text(
+          context.tr(
+            'Đã lưu hồ sơ trên thiết bị.',
+            'Profile saved on this device.',
+          ),
+        ),
+      ),
     );
   }
 }

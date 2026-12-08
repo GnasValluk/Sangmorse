@@ -1,0 +1,667 @@
+import 'package:flutter/material.dart';
+import 'package:ui_kit/ui_kit.dart';
+
+import '../data/message_file_store.dart';
+import '../data/progress_controller.dart';
+import '../data/progress_models.dart';
+import '../l10n/app_language.dart';
+
+/// Local transmission library: save, reuse, export and import `.txt` files.
+class MessageLibraryScreen extends StatefulWidget {
+  /// Creates the library screen.
+  const MessageLibraryScreen({
+    super.key,
+    required this.controller,
+    this.initialText = '',
+    this.onUse,
+    this.fileStore,
+  });
+
+  /// Local learner profile that owns the library.
+  final ProgressController controller;
+
+  /// Current composer text offered for saving.
+  final String initialText;
+
+  /// Called when the learner chooses a saved transmission.
+  final ValueChanged<String>? onUse;
+
+  /// Injectable file store for tests.
+  final MessageFileStore? fileStore;
+
+  @override
+  State<MessageLibraryScreen> createState() => _MessageLibraryScreenState();
+}
+
+class _MessageLibraryScreenState extends State<MessageLibraryScreen> {
+  late final MessageFileStore _files = widget.fileStore ?? MessageFileStore();
+  late final TextEditingController _name = TextEditingController(
+    text: _defaultName(),
+  );
+  bool _busy = false;
+
+  String _defaultName() {
+    final now = DateTime.now();
+    final stamp =
+        '${now.year}${now.month.toString().padLeft(2, '0')}'
+        '${now.day.toString().padLeft(2, '0')}-'
+        '${now.hour.toString().padLeft(2, '0')}'
+        '${now.minute.toString().padLeft(2, '0')}';
+    return '${context.tr('Bản điện', 'Transmission')} $stamp';
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final text = widget.initialText.trim();
+    if (text.isEmpty) {
+      _toast(
+        context.tr(
+          'Chưa có bản điện để lưu. Hãy soạn hoặc tạo bài ngẫu nhiên trước.',
+          'There is no transmission to save. Compose or generate one first.',
+        ),
+      );
+      return;
+    }
+    final stamp = DateTime.now();
+    await widget.controller.saveMessage(
+      SavedMessage(
+        id: 'msg-${stamp.microsecondsSinceEpoch}',
+        name: _name.text.trim().isEmpty ? _defaultName() : _name.text.trim(),
+        text: text,
+        createdAt: stamp,
+      ),
+    );
+    if (!mounted) return;
+    _name.text = _defaultName();
+    _toast(context.tr('Đã lưu vào thư viện.', 'Saved to the library.'));
+  }
+
+  Future<void> _export(SavedMessage message) async {
+    await _run(() async {
+      final path = await _files.exportMessage(message);
+      if (!mounted) return;
+      _toast(context.tr('Đã xuất: $path', 'Exported: $path'));
+    });
+  }
+
+  Future<void> _exportAll() async {
+    final messages = widget.controller.data.messages;
+    if (messages.isEmpty) {
+      _toast(
+        context.tr('Thư viện đang trống.', 'The library is empty.'),
+      );
+      return;
+    }
+    await _run(() async {
+      final paths = await _files.exportAll(messages);
+      if (!mounted) return;
+      final folder = paths.isEmpty ? '' : paths.first;
+      _toast(
+        context.tr(
+          'Đã xuất ${paths.length} file vào $folder',
+          'Exported ${paths.length} files to $folder',
+        ),
+      );
+    });
+  }
+
+  Future<void> _importFromFolder() async {
+    await _run(() async {
+      final imported = await _files.importDirectory();
+      if (!mounted) return;
+      if (imported.isEmpty) {
+        _toast(
+          context.tr(
+            'Không tìm thấy file .txt trong thư mục bản điện.',
+            'No .txt files were found in the transmissions folder.',
+          ),
+        );
+        return;
+      }
+      var added = 0;
+      final existing = {
+        for (final message in widget.controller.data.messages) message.text,
+      };
+      for (final message in imported) {
+        if (existing.contains(message.text)) continue;
+        await widget.controller.saveMessage(message);
+        existing.add(message.text);
+        added++;
+      }
+      if (!mounted) return;
+      _toast(
+        context.tr(
+          'Đã nhập thêm $added bản điện.',
+          'Imported $added transmissions.',
+        ),
+      );
+    });
+  }
+
+  Future<void> _importPaste() async {
+    final controller = TextEditingController();
+    final content = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          context.tr('Dán nội dung .txt', 'Paste .txt content'),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              context.tr(
+                'Dán toàn bộ nội dung file .txt. Dòng bắt đầu bằng # được '
+                    'coi là chú thích, dòng "name:" là tên bản điện.',
+                'Paste the whole .txt file. Lines starting with # are treated '
+                    'as comments and "name:" sets the label.',
+              ),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('messageImportPaste'),
+              controller: controller,
+              minLines: 5,
+              maxLines: 10,
+              style: const TextStyle(
+                fontFamily: AppTheme.monoFamily,
+                fontSize: 14,
+              ),
+              decoration: InputDecoration(
+                hintText: context.tr('Nội dung file .txt…', '.txt content…'),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(context.tr('Hủy', 'Cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text),
+            child: Text(context.tr('Nhập', 'Import')),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (content == null || content.trim().isEmpty) return;
+    final message = _files.parse(content);
+    if (message.text.isEmpty) {
+      if (mounted) {
+        _toast(
+          context.tr('Không có nội dung hợp lệ.', 'No valid content found.'),
+        );
+      }
+      return;
+    }
+    await widget.controller.saveMessage(message);
+    if (!mounted) return;
+    _toast(context.tr('Đã nhập 1 bản điện.', 'Imported 1 transmission.'));
+  }
+
+  Future<void> _delete(SavedMessage message) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(context.tr('Xóa bản điện?', 'Delete transmission?')),
+        content: Text(
+          context.tr(
+            '“${message.name}” sẽ bị xóa khỏi thư viện trên thiết bị.',
+            '“${message.name}” will be removed from the local library.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(context.tr('Hủy', 'Cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(context.tr('Xóa', 'Delete')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) await widget.controller.deleteMessage(message.id);
+  }
+
+  Future<void> _rename(SavedMessage message) async {
+    final editor = TextEditingController(text: message.name);
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(context.tr('Đổi tên bản điện', 'Rename transmission')),
+        content: TextField(
+          controller: editor,
+          autofocus: true,
+          decoration: InputDecoration(
+            labelText: context.tr('Tên', 'Name'),
+          ),
+          onSubmitted: (value) => Navigator.pop(context, value),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(context.tr('Hủy', 'Cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, editor.text),
+            child: Text(context.tr('Lưu', 'Save')),
+          ),
+        ],
+      ),
+    );
+    editor.dispose();
+    if (name == null || name.trim().isEmpty) return;
+    await widget.controller.renameMessage(message.id, name.trim());
+  }
+
+  void _use(SavedMessage message) {
+    final onUse = widget.onUse;
+    if (onUse == null) return;
+    onUse(message.text);
+    Navigator.of(context).pop();
+  }
+
+  Future<void> _run(Future<void> Function() action) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await action();
+    } on Object catch (error) {
+      if (mounted) {
+        _toast(
+          context.tr(
+            'Không truy cập được file: $error',
+            'Could not access files: $error',
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _toast(String text) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          context.tr('Thư viện bản điện', 'Transmission library'),
+        ),
+        actions: [
+          IconButton(
+            key: const Key('messageLibraryImport'),
+            tooltip: context.tr('Nhập .txt', 'Import .txt'),
+            onPressed: _busy ? null : _openImportMenu,
+            icon: const Icon(Icons.file_open_outlined),
+          ),
+          IconButton(
+            key: const Key('messageLibraryExportAll'),
+            tooltip: context.tr('Xuất tất cả', 'Export all'),
+            onPressed: _busy ? null : _exportAll,
+            icon: const Icon(Icons.ios_share),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: AmbientBackdrop(
+        intensity: 0.5,
+        child: SafeArea(
+          child: ListenableBuilder(
+            listenable: widget.controller,
+            builder: (context, _) {
+              final messages = widget.controller.data.messages;
+              return SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 900),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _SaveCard(
+                          name: _name,
+                          text: widget.initialText,
+                          busy: _busy,
+                          onSave: _save,
+                        ),
+                        const SizedBox(height: 16),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.inventory_2_outlined,
+                              color: theme.colorScheme.primary,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                context.tr('Đã lưu', 'Saved'),
+                                style: theme.textTheme.titleLarge,
+                              ),
+                            ),
+                            Text(
+                              '${messages.length}',
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        if (messages.isEmpty)
+                          Card(
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Column(
+                                children: [
+                                  Icon(
+                                    Icons.library_music_outlined,
+                                    size: 42,
+                                    color:
+                                        theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Text(
+                                    context.tr(
+                                      'Chưa có bản điện nào. Tạo bài ngẫu '
+                                          'nhiên ở màn luyện rồi lưu lại.',
+                                      'Nothing saved yet. Generate a random '
+                                          'transmission and save it here.',
+                                    ),
+                                    textAlign: TextAlign.center,
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      color:
+                                          theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                        else
+                          for (final message in messages) ...[
+                            _MessageTile(
+                              message: message,
+                              onUse: widget.onUse == null
+                                  ? null
+                                  : () => _use(message),
+                              onExport: () => _export(message),
+                              onRename: () => _rename(message),
+                              onDelete: () => _delete(message),
+                            ),
+                            const SizedBox(height: 10),
+                          ],
+                        const SizedBox(height: 8),
+                        Text(
+                          context.tr(
+                            'File .txt được lưu trong '
+                                'Documents/sangmorse/messages và có thể mở '
+                                'bằng bất kỳ trình soạn thảo nào.',
+                            '.txt files live in Documents/sangmorse/messages '
+                                'and open in any text editor.',
+                          ),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openImportMenu() async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.folder_open_outlined),
+              title: Text(
+                context.tr('Nhập từ thư mục bản điện', 'Import from folder'),
+              ),
+              subtitle: Text('Documents/sangmorse/messages'),
+              onTap: () => Navigator.pop(context, 'folder'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.content_paste),
+              title: Text(context.tr('Dán nội dung .txt', 'Paste .txt content')),
+              onTap: () => Navigator.pop(context, 'paste'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || choice == null) return;
+    if (choice == 'folder') {
+      await _importFromFolder();
+    } else {
+      await _importPaste();
+    }
+  }
+}
+
+class _SaveCard extends StatelessWidget {
+  const _SaveCard({
+    required this.name,
+    required this.text,
+    required this.busy,
+    required this.onSave,
+  });
+
+  final TextEditingController name;
+  final String text;
+  final bool busy;
+  final VoidCallback onSave;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final hasText = text.trim().isNotEmpty;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.save_outlined, color: theme.colorScheme.primary),
+                const SizedBox(width: 8),
+                Text(
+                  context.tr('Lưu bản điện hiện tại', 'Save current transmission'),
+                  style: theme.textTheme.titleLarge,
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('messageLibraryName'),
+              controller: name,
+              decoration: InputDecoration(
+                labelText: context.tr('Tên bản điện', 'Transmission name'),
+                prefixIcon: const Icon(Icons.label_outline),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(AppRadii.control),
+                border: Border.all(color: theme.colorScheme.outlineVariant),
+              ),
+              child: SelectableText(
+                hasText
+                    ? text
+                    : context.tr(
+                        'Chưa có bản điện trong khung soạn.',
+                        'The composer is empty.',
+                      ),
+                style: TextStyle(
+                  fontFamily: AppTheme.monoFamily,
+                  fontSize: 14,
+                  letterSpacing: 0.8,
+                  color: hasText
+                      ? theme.colorScheme.onSurface
+                      : theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.icon(
+                key: const Key('messageLibrarySave'),
+                onPressed: hasText && !busy ? onSave : null,
+                icon: const Icon(Icons.add),
+                label: Text(context.tr('Lưu', 'Save')),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MessageTile extends StatelessWidget {
+  const _MessageTile({
+    required this.message,
+    required this.onUse,
+    required this.onExport,
+    required this.onRename,
+    required this.onDelete,
+  });
+
+  final SavedMessage message;
+  final VoidCallback? onUse;
+  final VoidCallback onExport;
+  final VoidCallback onRename;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final local = message.createdAt.toLocal();
+    final date =
+        '${local.day.toString().padLeft(2, '0')}/'
+        '${local.month.toString().padLeft(2, '0')}/'
+        '${local.year}';
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    message.name,
+                    style: theme.textTheme.titleMedium,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    message.text,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: AppTheme.monoFamily,
+                      fontSize: 13,
+                      letterSpacing: 0.8,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '$date · ${message.text.split(' ').length} '
+                    '${context.tr('nhóm', 'groups')}',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            if (onUse != null)
+              FilledButton.tonal(
+                key: ValueKey('messageUse-${message.id}'),
+                onPressed: onUse,
+                child: Text(context.tr('Dùng', 'Use')),
+              ),
+            PopupMenuButton<String>(
+              tooltip: context.tr('Tùy chọn', 'Options'),
+              onSelected: (value) {
+                switch (value) {
+                  case 'export':
+                    onExport();
+                  case 'rename':
+                    onRename();
+                  case 'delete':
+                    onDelete();
+                }
+              },
+              itemBuilder: (context) => [
+                PopupMenuItem(
+                  value: 'export',
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.ios_share),
+                    title: Text(context.tr('Xuất .txt', 'Export .txt')),
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'rename',
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.edit_outlined),
+                    title: Text(context.tr('Đổi tên', 'Rename')),
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'delete',
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.delete_outline),
+                    title: Text(context.tr('Xóa', 'Delete')),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "vn.sangmorse" "\0"
-            VALUE "FileDescription", "sangmorse_app" "\0"
+            VALUE "CompanyName", "Sangmorse contributors" "\0"
+            VALUE "FileDescription", "Sangmorse — Morse trainer and LAN exam platform" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "sangmorse_app" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 vn.sangmorse. All rights reserved." "\0"
+            VALUE "InternalName", "Sangmorse" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 Sangmorse contributors. Licensed under Apache-2.0." "\0"
             VALUE "OriginalFilename", "sangmorse_app.exe" "\0"
-            VALUE "ProductName", "sangmorse_app" "\0"
+            VALUE "ProductName", "Sangmorse" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

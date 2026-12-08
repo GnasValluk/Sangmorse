@@ -6,22 +6,38 @@ import 'package:morse_core/morse_core.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import '../audio/morse_player.dart';
+import '../audio/playback_tracker.dart';
 import '../data/progress_controller.dart';
 import '../data/progress_models.dart';
+import '../l10n/app_language.dart';
 import '../utils/app_log.dart';
+import '../widgets/morse_playback_monitor.dart';
+import 'message_library_screen.dart';
 import 'self_test_screen.dart';
 import 'teacher_screen.dart';
 
 /// Main training screen: listen, inspect timing, generate and score exercises.
 class HomeScreen extends StatefulWidget {
   /// Creates the home screen.
-  const HomeScreen({super.key, required this.player, this.progress});
+  const HomeScreen({
+    super.key,
+    required this.player,
+    this.progress,
+    this.draft,
+    this.onOpenSettings,
+  });
 
   /// Shared audio player.
   final MorsePlayer player;
 
   /// Optional local profile; when present, attempts and settings are saved.
   final ProgressController? progress;
+
+  /// Shared composer draft, filled when a saved transmission is chosen.
+  final ValueNotifier<String?>? draft;
+
+  /// Opens the dedicated settings tab.
+  final VoidCallback? onOpenSettings;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -44,7 +60,7 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _practiceTarget;
   ScoreReport? _report;
   Timer? _uiTimer;
-  bool _settingsSynced = false;
+  final PlaybackTracker _playback = PlaybackTracker();
 
   bool _radioEnabled = false;
   double _radioNoise = 0.35;
@@ -58,20 +74,34 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _player = widget.player;
     _messageController.addListener(_onMessageChanged);
+    widget.draft?.addListener(_onDraftChanged);
     final progress = widget.progress;
     if (progress != null) {
       _applySettings(progress.data.settings);
-      _settingsSynced = progress.isLoaded;
       progress.addListener(_onProgressChanged);
     }
   }
 
   void _onMessageChanged() => setState(() {});
 
+  void _onDraftChanged() {
+    final draft = widget.draft?.value;
+    if (draft == null || draft.trim().isEmpty) return;
+    _messageController.value = TextEditingValue(
+      text: draft,
+      selection: TextSelection.collapsed(offset: draft.length),
+    );
+    widget.draft?.value = null;
+    setState(() {
+      _practiceTarget = null;
+      _report = null;
+      _error = null;
+    });
+  }
+
   void _onProgressChanged() {
     final progress = widget.progress;
-    if (progress == null || _settingsSynced || !progress.isLoaded) return;
-    _settingsSynced = true;
+    if (progress == null || !progress.isLoaded) return;
     setState(() => _applySettings(progress.data.settings));
   }
 
@@ -140,6 +170,11 @@ class _HomeScreenState extends State<HomeScreen> {
           radioBandwidth: _radioBandwidth,
           radioDrive: _radioDrive,
           themeMode: progress.data.settings.themeMode,
+          language: progress.data.settings.language,
+          revealAnswersDuringTest:
+              progress.data.settings.revealAnswersDuringTest,
+          revealAnswersAfterTest:
+              progress.data.settings.revealAnswersAfterTest,
         ),
       ),
     );
@@ -148,6 +183,8 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     _uiTimer?.cancel();
+    _playback.dispose();
+    widget.draft?.removeListener(_onDraftChanged);
     widget.progress?.removeListener(_onProgressChanged);
     _messageController
       ..removeListener(_onMessageChanged)
@@ -172,11 +209,22 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _play(String text) async {
     final dien = BanDien.fromInput(text, numeralStyle: _numeralStyle);
     if (!dien.hasContent) {
-      setState(() => _error = 'Nhập bản điện trước khi phát.');
+      setState(
+        () => _error = context.tr(
+          'Nhập bản điện trước khi phát.',
+          'Enter a transmission before playing.',
+        ),
+      );
       return;
     }
 
     _uiTimer?.cancel();
+    _playback.stop();
+    final schedule = scheduleText(
+      dien.playable,
+      _timing,
+      alphabet: dien.alphabet,
+    );
     setState(() {
       _error = null;
       _isPlaying = true;
@@ -191,6 +239,7 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     } on MorseAudioException catch (error) {
       logEvent('home.play_failed', error.cause ?? error);
+      _playback.stop();
       if (!mounted) return;
       setState(() {
         _isPlaying = false;
@@ -199,26 +248,30 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     } on Object catch (error) {
       logEvent('home.play_failed', error);
+      _playback.stop();
       if (!mounted) return;
       setState(() {
         _isPlaying = false;
-        _error = 'Không phát được. Hãy kiểm tra âm thanh rồi thử lại.';
+        _error = context.tr(
+          'Không phát được. Hãy kiểm tra âm thanh rồi thử lại.',
+          'Playback failed. Check the audio output and try again.',
+        );
       });
       return;
     }
     if (!mounted) return;
-    final duration = scheduleText(
-      dien.playable,
-      _timing,
-      alphabet: dien.alphabet,
-    ).totalDuration;
-    _uiTimer = Timer(duration + const Duration(milliseconds: 250), () {
-      if (mounted) setState(() => _isPlaying = false);
-    });
+    _playback.start(schedule);
+    _uiTimer = Timer(
+      schedule.totalDuration + const Duration(milliseconds: 250),
+      () {
+        if (mounted) setState(() => _isPlaying = false);
+      },
+    );
   }
 
   Future<void> _stop() async {
     _uiTimer?.cancel();
+    _playback.stop();
     await _player.stop();
     if (mounted) setState(() => _isPlaying = false);
   }
@@ -233,6 +286,42 @@ class _HomeScreenState extends State<HomeScreen> {
       selection: TextSelection.collapsed(offset: normalized.body.length),
     );
     setState(() => _error = null);
+  }
+
+  /// Creates a fresh five-by-five transmission from the active alphabet.
+  void _randomMessage() {
+    final message = generateMessage(
+      const MessageConfig(groups: 5, groupSize: 5),
+      alphabet: _dien.alphabet,
+    );
+    _messageController.value = TextEditingValue(
+      text: message.text,
+      selection: TextSelection.collapsed(offset: message.text.length),
+    );
+    setState(() {
+      _error = null;
+      _practiceTarget = null;
+      _report = null;
+    });
+  }
+
+  Future<void> _openLibrary() async {
+    final progress = widget.progress;
+    if (progress == null) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MessageLibraryScreen(
+          controller: progress,
+          initialText: _messageController.text,
+          onUse: (text) {
+            _messageController.value = TextEditingValue(
+              text: text,
+              selection: TextSelection.collapsed(offset: text.length),
+            );
+          },
+        ),
+      ),
+    );
   }
 
   Future<void> _newPractice() async {
@@ -286,13 +375,20 @@ class _HomeScreenState extends State<HomeScreen> {
         title: const BrandLogo(dense: true, showMorse: false),
         actions: [
           const ThemeToggleButton(),
+          if (widget.onOpenSettings != null)
+            IconButton(
+              key: const Key('openSettingsTab'),
+              tooltip: context.tr('Tab cài đặt', 'Settings tab'),
+              onPressed: widget.onOpenSettings,
+              icon: const Icon(Icons.settings_outlined),
+            ),
           IconButton(
-            tooltip: 'Máy thu sóng ngắn',
+            tooltip: context.tr('Máy thu sóng ngắn', 'Shortwave receiver'),
             onPressed: _openRadioSheet,
             icon: Icon(_radioEnabled ? Icons.radio : Icons.radio_outlined),
           ),
           IconButton(
-            tooltip: 'Cài đặt',
+            tooltip: context.tr('Cài đặt nhanh', 'Quick settings'),
             onPressed: _openSettingsSheet,
             icon: const Icon(Icons.tune),
           ),
@@ -316,7 +412,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       StatusBanner(
                         message: _error!,
                         tone: StatusTone.error,
-                        actionLabel: _canPlay ? 'Thử lại' : null,
+                        actionLabel: _canPlay
+                            ? context.tr('Thử lại', 'Retry')
+                            : null,
                         onAction: _canPlay
                             ? () => _play(_messageController.text)
                             : null,
@@ -374,7 +472,7 @@ class _HomeScreenState extends State<HomeScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'Luyện nghe',
+              context.tr('Luyện nghe', 'Reception practice'),
               style: theme.textTheme.headlineMedium?.copyWith(
                 fontWeight: FontWeight.w700,
               ),
@@ -382,8 +480,14 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 2),
             Text(
               _radioEnabled
-                  ? 'Máy thu sóng ngắn đang bật'
-                  : 'Tín hiệu sạch · chưa bật mô phỏng máy thu',
+                  ? context.tr(
+                      'Máy thu sóng ngắn đang bật',
+                      'Shortwave receiver is on',
+                    )
+                  : context.tr(
+                      'Tín hiệu sạch · chưa bật mô phỏng máy thu',
+                      'Clean signal · receiver simulation is off',
+                    ),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -421,10 +525,16 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Nghe thử', style: theme.textTheme.titleLarge),
+                      Text(
+                        context.tr('Nghe thử', 'Preview'),
+                        style: theme.textTheme.titleLarge,
+                      ),
                       const SizedBox(height: 2),
                       Text(
-                        'Dán bản điện để nghe trước khi luyện.',
+                        context.tr(
+                          'Dán bản điện để nghe trước khi luyện.',
+                          'Paste a transmission to preview it before practice.',
+                        ),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -446,14 +556,35 @@ class _HomeScreenState extends State<HomeScreen> {
                 fontSize: 17,
                 letterSpacing: 1.4,
               ),
-              decoration: const InputDecoration(
-                labelText: 'Bản điện',
-                hintText: 'Ví dụ: PARIS PARIS',
-                prefixIcon: Icon(Icons.edit_note),
+              decoration: InputDecoration(
+                labelText: context.tr('Bản điện', 'Transmission'),
+                hintText: context.tr('Ví dụ: PARIS PARIS', 'Example: PARIS PARIS'),
+                prefixIcon: const Icon(Icons.edit_note),
               ),
             ),
             const SizedBox(height: 8),
             _GroupMeta(dien: dien, onNormalize: _normalize),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  key: const Key('randomMessageButton'),
+                  onPressed: _randomMessage,
+                  icon: const Icon(Icons.casino_outlined, size: 18),
+                  label: Text(
+                    context.tr('Tạo bài ngẫu nhiên', 'Random transmission'),
+                  ),
+                ),
+                OutlinedButton.icon(
+                  key: const Key('openMessageLibrary'),
+                  onPressed: widget.progress == null ? null : _openLibrary,
+                  icon: const Icon(Icons.library_music_outlined, size: 18),
+                  label: Text(context.tr('Thư viện', 'Library')),
+                ),
+              ],
+            ),
             const SizedBox(height: 6),
             _GroupRibbon(dien: dien),
             const SizedBox(height: 14),
@@ -466,7 +597,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        _isPlaying ? 'Đang phát bản điện' : 'Sẵn sàng phát',
+                        _isPlaying
+                            ? context.tr(
+                                'Đang phát bản điện',
+                                'Playing transmission',
+                              )
+                            : context.tr('Sẵn sàng phát', 'Ready to play'),
                         style: theme.textTheme.labelLarge,
                       ),
                       Text(
@@ -495,7 +631,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     icon: Icon(
                       _isPlaying ? Icons.graphic_eq : Icons.play_arrow,
                     ),
-                    label: Text(_isPlaying ? 'Đang phát…' : 'Phát'),
+                    label: Text(
+                      _isPlaying
+                          ? context.tr('Đang phát…', 'Playing…')
+                          : context.tr('Phát', 'Play'),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -503,7 +643,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: OutlinedButton.icon(
                     onPressed: _isPlaying ? _stop : null,
                     icon: const Icon(Icons.stop),
-                    label: const Text('Dừng'),
+                    label: Text(context.tr('Dừng', 'Stop')),
                   ),
                 ),
               ],
@@ -515,16 +655,26 @@ class _HomeScreenState extends State<HomeScreen> {
                   key: const Key('openSettings'),
                   onPressed: _openSettingsSheet,
                   icon: const Icon(Icons.tune, size: 18),
-                  label: const Text('Tùy chỉnh'),
+                  label: Text(context.tr('Tùy chỉnh', 'Customize')),
                 ),
                 const Spacer(),
                 TextButton(
                   onPressed: _openRadioSheet,
-                  child: Text(_radioEnabled ? 'Máy thu: bật' : 'Máy thu: tắt'),
+                  child: Text(
+                    _radioEnabled
+                        ? context.tr('Máy thu: bật', 'Receiver: on')
+                        : context.tr('Máy thu: tắt', 'Receiver: off'),
+                  ),
                 ),
               ],
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 8),
+            MorsePlaybackMonitor(
+              tracker: _playback,
+              text: dien.playable,
+              compact: true,
+            ),
+            const SizedBox(height: 8),
             _MorsePreview(text: dien.body, alphabet: dien.alphabet),
           ],
         ),
@@ -543,10 +693,16 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Tự kiểm tra', style: theme.textTheme.titleLarge),
+            Text(
+              context.tr('Tự kiểm tra', 'Self-test'),
+              style: theme.textTheme.titleLarge,
+            ),
             const SizedBox(height: 2),
             Text(
-              'Nghe đề, nhập lại, chấm điểm ngay.',
+              context.tr(
+                'Nghe đề, nhập lại, chấm điểm ngay.',
+                'Listen, type it back, score instantly.',
+              ),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -556,22 +712,28 @@ class _HomeScreenState extends State<HomeScreen> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                const MetricChip(label: 'Cấu hình', value: '5 × 5'),
                 MetricChip(
-                  label: 'Tốc độ',
+                  label: context.tr('Cấu hình', 'Format'),
+                  value: '5 × 5',
+                ),
+                MetricChip(
+                  label: context.tr('Tốc độ', 'Speed'),
                   value: '${_effectiveWpm.round()} WPM',
                   accent: true,
                 ),
                 MetricChip(
-                  label: 'Kiểu số',
+                  label: context.tr('Kiểu số', 'Digits'),
                   value: _numeralStyle == NumeralStyle.full
-                      ? 'đầy đủ'
-                      : 'số tắt',
+                      ? context.tr('đầy đủ', 'full')
+                      : context.tr('số tắt', 'abbrev.'),
                 ),
               ],
             ),
             const SizedBox(height: 18),
-            const _StepLabel(number: 1, text: 'Nghe đề'),
+            _StepLabel(
+              number: 1,
+              text: context.tr('Nghe đề', 'Listen to the prompt'),
+            ),
             const SizedBox(height: 8),
             Row(
               children: [
@@ -580,13 +742,15 @@ class _HomeScreenState extends State<HomeScreen> {
                     key: const Key('practiceButton'),
                     onPressed: _newPractice,
                     icon: const Icon(Icons.play_arrow),
-                    label: const Text('Tạo bản điện'),
+                    label: Text(
+                      context.tr('Tạo bản điện', 'Generate transmission'),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 10),
                 IconButton.filledTonal(
                   key: const Key('practiceReplay'),
-                  tooltip: 'Nghe lại',
+                  tooltip: context.tr('Nghe lại', 'Replay'),
                   onPressed: hasTarget ? () => _play(_practiceTarget!) : null,
                   icon: const Icon(Icons.replay),
                 ),
@@ -597,7 +761,10 @@ class _HomeScreenState extends State<HomeScreen> {
               _TargetSummary(text: _practiceTarget!),
             ],
             const SizedBox(height: 18),
-            const _StepLabel(number: 2, text: 'Nhập bản điện thu được'),
+            _StepLabel(
+              number: 2,
+              text: context.tr('Nhập bản điện thu được', 'Type what you copied'),
+            ),
             const SizedBox(height: 8),
             TextField(
               key: const Key('answerField'),
@@ -612,13 +779,22 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               decoration: InputDecoration(
                 hintText: hasTarget
-                    ? 'Nhập những gì bạn nghe được…'
-                    : 'Bấm “Tạo bản điện” để bắt đầu.',
+                    ? context.tr(
+                        'Nhập những gì bạn nghe được…',
+                        'Type what you heard…',
+                      )
+                    : context.tr(
+                        'Bấm “Tạo bản điện” để bắt đầu.',
+                        'Tap “Generate transmission” to start.',
+                      ),
                 prefixIcon: const Icon(Icons.keyboard_outlined),
               ),
             ),
             const SizedBox(height: 18),
-            const _StepLabel(number: 3, text: 'Chấm điểm'),
+            _StepLabel(
+              number: 3,
+              text: context.tr('Chấm điểm', 'Score'),
+            ),
             const SizedBox(height: 8),
             SizedBox(
               width: double.infinity,
@@ -626,7 +802,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 key: const Key('scoreButton'),
                 onPressed: hasTarget ? _scorePractice : null,
                 icon: const Icon(Icons.fact_check_outlined),
-                label: const Text('Chấm điểm'),
+                label: Text(context.tr('Chấm điểm', 'Score')),
               ),
             ),
             AnimatedSwitcher(
@@ -649,8 +825,15 @@ class _HomeScreenState extends State<HomeScreen> {
               key: const Key('openSelfTest'),
               visualDensity: VisualDensity.compact,
               leading: const Icon(Icons.assignment_turned_in_outlined),
-              title: const Text('Bài kiểm tra 50 nhóm'),
-              subtitle: const Text('Hẹn giờ · tự nộp · xem lỗi'),
+              title: Text(
+                context.tr('Bài kiểm tra 50 nhóm', 'Timed 50-group test'),
+              ),
+              subtitle: Text(
+                context.tr(
+                  'Hẹn giờ · tự nộp · xem lỗi',
+                  'Timer · auto-submit · error review',
+                ),
+              ),
               trailing: const Icon(Icons.chevron_right),
               onTap: () {
                 Navigator.of(context).push(
@@ -668,8 +851,13 @@ class _HomeScreenState extends State<HomeScreen> {
               key: const Key('homeOpenTeacherDashboard'),
               visualDensity: VisualDensity.compact,
               leading: const Icon(Icons.school_outlined),
-              title: const Text('Ca thi LAN'),
-              subtitle: const Text('Mã QR · theo dõi · xuất kết quả'),
+              title: Text(context.tr('Ca thi LAN', 'LAN exam')),
+              subtitle: Text(
+                context.tr(
+                  'Mã QR · theo dõi · xuất kết quả',
+                  'QR · monitoring · result export',
+                ),
+              ),
               trailing: const Icon(Icons.chevron_right),
               onTap: () {
                 Navigator.of(context).push(
@@ -823,7 +1011,9 @@ class _AudioStatus extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                playing ? 'ĐANG PHÁT' : 'SẴN SÀNG',
+                playing
+                    ? context.tr('ĐANG PHÁT', 'PLAYING')
+                    : context.tr('SẴN SÀNG', 'READY'),
                 style: theme.textTheme.labelSmall?.copyWith(
                   letterSpacing: 0.8,
                   color: playing
@@ -911,7 +1101,10 @@ class _TargetSummary extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              'Đề hiện tại đã sẵn sàng · ${text.split(' ').length} nhóm',
+              context.tr(
+                'Đề hiện tại đã sẵn sàng · ${text.split(' ').length} nhóm',
+                'Current prompt ready · ${text.split(' ').length} groups',
+              ),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -965,7 +1158,9 @@ class _RadioPill extends StatelessWidget {
               ),
               const SizedBox(width: 6),
               Text(
-                enabled ? 'SÓNG NGẮN' : 'SẠCH',
+                enabled
+                    ? context.tr('SÓNG NGẮN', 'SHORTWAVE')
+                    : context.tr('SẠCH', 'CLEAN'),
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: color,
                   fontWeight: FontWeight.w700,
@@ -1061,12 +1256,15 @@ class _SettingsSheet extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Cài đặt luyện nghe',
+                      context.tr('Cài đặt luyện nghe', 'Training settings'),
                       style: theme.textTheme.titleLarge,
                     ),
                     if (displayName.trim().isNotEmpty)
                       Text(
-                        'Hồ sơ: ${displayName.trim()}',
+                        context.tr(
+                          'Hồ sơ: ${displayName.trim()}',
+                          'Profile: ${displayName.trim()}',
+                        ),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -1075,7 +1273,7 @@ class _SettingsSheet extends StatelessWidget {
                 ),
               ),
               IconButton(
-                tooltip: 'Đóng',
+                tooltip: context.tr('Đóng', 'Close'),
                 onPressed: onDone,
                 icon: const Icon(Icons.close),
               ),
@@ -1083,11 +1281,11 @@ class _SettingsSheet extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           _SheetSection(
-            title: 'Tốc độ & âm sắc',
+            title: context.tr('Tốc độ & âm sắc', 'Speed & tone'),
             child: Column(
               children: [
                 _SliderRow(
-                  label: 'Tốc độ',
+                  label: context.tr('Tốc độ', 'Speed'),
                   value: '${wpm.round()} WPM',
                   child: Slider(
                     value: wpm,
@@ -1105,7 +1303,7 @@ class _SettingsSheet extends StatelessWidget {
                   ),
                 ),
                 _SliderRow(
-                  label: 'Âm sắc',
+                  label: context.tr('Âm sắc', 'Tone'),
                   value: '${tone.round()} Hz',
                   child: Slider(
                     value: tone,
@@ -1120,20 +1318,27 @@ class _SettingsSheet extends StatelessWidget {
             ),
           ),
           _SheetSection(
-            title: 'Khoảng nghỉ',
+            title: context.tr('Khoảng nghỉ', 'Spacing'),
             child: Column(
               children: [
                 SwitchListTile.adaptive(
                   key: const Key('farnsworthSwitch'),
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Giãn cách Farnsworth'),
-                  subtitle: const Text('Giữ tốc độ ký tự, nới khoảng nghỉ.'),
+                  title: Text(
+                    context.tr('Giãn cách Farnsworth', 'Farnsworth spacing'),
+                  ),
+                  subtitle: Text(
+                    context.tr(
+                      'Giữ tốc độ ký tự, nới khoảng nghỉ.',
+                      'Keep character speed, widen spaces.',
+                    ),
+                  ),
                   value: farnsworth,
                   onChanged: onFarnsworth,
                 ),
                 if (farnsworth)
                   _SliderRow(
-                    label: 'Hiệu dụng',
+                    label: context.tr('Hiệu dụng', 'Effective'),
                     value: '${effectiveWpm.round()} WPM',
                     child: Slider(
                       key: const Key('farnsworthSlider'),
@@ -1149,19 +1354,19 @@ class _SettingsSheet extends StatelessWidget {
             ),
           ),
           _SheetSection(
-            title: 'Kiểu chữ số',
+            title: context.tr('Kiểu chữ số', 'Digit style'),
             child: Align(
               alignment: Alignment.centerLeft,
               child: SegmentedButton<NumeralStyle>(
                 key: const Key('numeralStyleControl'),
-                segments: const [
+                segments: [
                   ButtonSegment(
                     value: NumeralStyle.full,
-                    label: Text('Số đầy đủ'),
+                    label: Text(context.tr('Số đầy đủ', 'Full digits')),
                   ),
                   ButtonSegment(
                     value: NumeralStyle.abbreviated,
-                    label: Text('Số tắt'),
+                    label: Text(context.tr('Số tắt', 'Abbreviated')),
                   ),
                 ],
                 selected: {numeralStyle},
@@ -1172,25 +1377,25 @@ class _SettingsSheet extends StatelessWidget {
           ),
           if (onThemeMode != null && themeMode != null)
             _SheetSection(
-              title: 'Giao diện',
+              title: context.tr('Giao diện', 'Appearance'),
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: SegmentedButton<ThemeMode>(
-                  segments: const [
+                  segments: [
                     ButtonSegment(
                       value: ThemeMode.system,
-                      icon: Icon(Icons.brightness_auto_outlined),
-                      label: Text('Tự động'),
+                      icon: const Icon(Icons.brightness_auto_outlined),
+                      label: Text(context.tr('Tự động', 'Auto')),
                     ),
                     ButtonSegment(
                       value: ThemeMode.light,
-                      icon: Icon(Icons.light_mode_outlined),
-                      label: Text('Sáng'),
+                      icon: const Icon(Icons.light_mode_outlined),
+                      label: Text(context.tr('Sáng', 'Light')),
                     ),
                     ButtonSegment(
                       value: ThemeMode.dark,
-                      icon: Icon(Icons.dark_mode_outlined),
-                      label: Text('Tối'),
+                      icon: const Icon(Icons.dark_mode_outlined),
+                      label: Text(context.tr('Tối', 'Dark')),
                     ),
                   ],
                   selected: {themeMode!},
@@ -1200,7 +1405,7 @@ class _SettingsSheet extends StatelessWidget {
               ),
             ),
           _SheetSection(
-            title: 'Máy thu',
+            title: context.tr('Máy thu', 'Receiver'),
             child: ListTile(
               key: const Key('openRadioSettings'),
               contentPadding: EdgeInsets.zero,
@@ -1210,12 +1415,18 @@ class _SettingsSheet extends StatelessWidget {
                     ? theme.colorScheme.primary
                     : theme.colorScheme.onSurfaceVariant,
               ),
-              title: const Text('Máy thu sóng ngắn'),
+              title: Text(
+                context.tr('Máy thu sóng ngắn', 'Shortwave receiver'),
+              ),
               subtitle: Text(
                 radioEnabled
-                    ? 'Nhiễu ${(radioNoise * 100).round()}% · '
-                          'pha-đinh ${(radioFading * 100).round()}%'
-                    : 'Đang tắt',
+                    ? context.tr(
+                        'Nhiễu ${(radioNoise * 100).round()}% · '
+                            'pha-đinh ${(radioFading * 100).round()}%',
+                        'Noise ${(radioNoise * 100).round()}% · '
+                            'fading ${(radioFading * 100).round()}%',
+                      )
+                    : context.tr('Đang tắt', 'Off'),
               ),
               trailing: const Icon(Icons.chevron_right),
               onTap: onOpenRadio,
@@ -1227,22 +1438,31 @@ class _SettingsSheet extends StatelessWidget {
             runSpacing: 8,
             children: [
               MetricChip(
-                label: 'đơn vị',
+                label: context.tr('đơn vị', 'unit'),
                 value: '${unitMillis.toStringAsFixed(0)} ms',
               ),
               MetricChip(
                 label: 'dash',
                 value: '${(unitMillis * 3).toStringAsFixed(0)} ms',
               ),
-              MetricChip(label: 'tổng', value: formatDuration(totalDuration)),
+              MetricChip(
+                label: context.tr('tổng', 'total'),
+                value: formatDuration(totalDuration),
+              ),
             ],
           ),
           const SizedBox(height: 16),
           Row(
             children: [
-              TextButton(onPressed: onReset, child: const Text('Mặc định')),
+              TextButton(
+                onPressed: onReset,
+                child: Text(context.tr('Mặc định', 'Defaults')),
+              ),
               const Spacer(),
-              FilledButton(onPressed: onDone, child: const Text('Xong')),
+              FilledButton(
+                onPressed: onDone,
+                child: Text(context.tr('Xong', 'Done')),
+              ),
             ],
           ),
         ],
@@ -1339,11 +1559,14 @@ class _RadioSheet extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Máy thu sóng ngắn',
+                      context.tr('Máy thu sóng ngắn', 'Shortwave receiver'),
                       style: theme.textTheme.titleLarge,
                     ),
                     Text(
-                      'Nhiễu nền · pha-đinh · lẹt xẹt · băng tần',
+                      context.tr(
+                        'Nhiễu nền · pha-đinh · lẹt xẹt · băng tần',
+                        'Noise · fading · crackle · bandwidth',
+                      ),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -1365,13 +1588,13 @@ class _RadioSheet extends StatelessWidget {
             children: [
               ChoiceChip(
                 key: const Key('radioPresetClean'),
-                label: const Text('Sạch'),
+                label: Text(context.tr('Sạch', 'Clean')),
                 selected: !enabled,
                 onSelected: (_) => onChanged(value.copyWith(enabled: false)),
               ),
               ChoiceChip(
                 key: const Key('radioPresetClear'),
-                label: const Text('Rõ'),
+                label: Text(context.tr('Rõ', 'Clear')),
                 selected: enabled && value.noise < 0.3 && value.fading < 0.3,
                 onSelected: (_) => onChanged(
                   value.copyWith(
@@ -1386,7 +1609,7 @@ class _RadioSheet extends StatelessWidget {
               ),
               ChoiceChip(
                 key: const Key('radioPresetNoisy'),
-                label: const Text('Nhiễu'),
+                label: Text(context.tr('Nhiễu', 'Noisy')),
                 selected: enabled && value.noise >= 0.5 && value.fading >= 0.4,
                 onSelected: (_) => onChanged(
                   value.copyWith(
@@ -1410,7 +1633,7 @@ class _RadioSheet extends StatelessWidget {
               child: Column(
                 children: [
                   _RadioSlider(
-                    label: 'Nhiễu nền',
+                    label: context.tr('Nhiễu nền', 'Noise'),
                     value: '${(value.noise * 100).round()}%',
                     child: Slider(
                       key: const Key('radioNoiseSlider'),
@@ -1419,7 +1642,7 @@ class _RadioSheet extends StatelessWidget {
                     ),
                   ),
                   _RadioSlider(
-                    label: 'Pha-đinh',
+                    label: context.tr('Pha-đinh', 'Fading'),
                     value: '${(value.fading * 100).round()}%',
                     child: Slider(
                       key: const Key('radioFadingSlider'),
@@ -1428,7 +1651,7 @@ class _RadioSheet extends StatelessWidget {
                     ),
                   ),
                   _RadioSlider(
-                    label: 'Lẹt xẹt',
+                    label: context.tr('Lẹt xẹt', 'Crackle'),
                     value: '${(value.crackle * 100).round()}%',
                     child: Slider(
                       key: const Key('radioCrackleSlider'),
@@ -1437,7 +1660,7 @@ class _RadioSheet extends StatelessWidget {
                     ),
                   ),
                   _RadioSlider(
-                    label: 'Băng tần',
+                    label: context.tr('Băng tần', 'Bandwidth'),
                     value: '${(value.bandwidthHz / 1000).toStringAsFixed(1)}k',
                     child: Slider(
                       key: const Key('radioBandwidthSlider'),
@@ -1450,7 +1673,7 @@ class _RadioSheet extends StatelessWidget {
                     ),
                   ),
                   _RadioSlider(
-                    label: 'Méo tiếng',
+                    label: context.tr('Méo tiếng', 'Saturation'),
                     value: '${(value.drive * 100).round()}%',
                     child: Slider(
                       key: const Key('radioDriveSlider'),
@@ -1470,14 +1693,14 @@ class _RadioSheet extends StatelessWidget {
                   key: const Key('radioPreviewButton'),
                   onPressed: onPreview,
                   icon: const Icon(Icons.play_arrow),
-                  label: const Text('Nghe thử'),
+                  label: Text(context.tr('Nghe thử', 'Preview')),
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: FilledButton(
                   onPressed: onDone,
-                  child: const Text('Xong'),
+                  child: Text(context.tr('Xong', 'Done')),
                 ),
               ),
             ],
@@ -1545,7 +1768,9 @@ class _GroupMeta extends StatelessWidget {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         Text(
-          dien.hasContent ? dien.summary : 'Chưa có nội dung',
+          dien.hasContent
+              ? dien.summary
+              : context.tr('Chưa có nội dung', 'No content yet'),
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -1567,7 +1792,10 @@ class _GroupMeta extends StatelessWidget {
                 ),
                 const SizedBox(width: 4),
                 Text(
-                  'Nhóm chưa đủ ${dien.groupSize} từ',
+                  context.tr(
+                    'Nhóm chưa đủ ${dien.groupSize} từ',
+                    'A group needs ${dien.groupSize} characters',
+                  ),
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: theme.colorScheme.onTertiaryContainer,
                   ),
@@ -1579,7 +1807,7 @@ class _GroupMeta extends StatelessWidget {
           key: const Key('normalizeButton'),
           onPressed: dien.hasContent ? onNormalize : null,
           icon: const Icon(Icons.auto_fix_high, size: 18),
-          label: const Text('Chuẩn hóa'),
+          label: Text(context.tr('Chuẩn hóa', 'Normalize')),
         ),
       ],
     );
@@ -1604,7 +1832,10 @@ class _GroupRibbon extends StatelessWidget {
           border: Border.all(color: theme.colorScheme.outlineVariant),
         ),
         child: Text(
-          'Mỗi nhóm đúng 5 từ. Ví dụ: = PARIS PARIS +',
+          context.tr(
+            'Mỗi nhóm đúng 5 từ. Ví dụ: = PARIS PARIS +',
+            'Each group has 5 characters. Example: = PARIS PARIS +',
+          ),
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -1768,7 +1999,10 @@ class _MorsePreview extends StatelessWidget {
 
     if (visible.isEmpty) {
       return Text(
-        'Nhập ký tự để xem mã Morse.',
+        context.tr(
+          'Nhập ký tự để xem mã Morse.',
+          'Enter characters to see their Morse code.',
+        ),
         style: theme.textTheme.bodySmall?.copyWith(
           color: theme.colorScheme.onSurfaceVariant,
         ),
@@ -1873,7 +2107,7 @@ class _ScorePanel extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(bottom: 3, left: 4),
                 child: Text(
-                  '/100 · ${passed ? 'Đạt' : 'Chưa đạt'}',
+                  '/100 · ${passed ? context.tr('Đạt', 'Pass') : context.tr('Chưa đạt', 'Not yet')}',
                   style: theme.textTheme.titleSmall?.copyWith(color: color),
                 ),
               ),
@@ -1881,14 +2115,21 @@ class _ScorePanel extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            'Đúng ${report.correctCharacters} · Sai ${report.substitutions} · '
-            'Thiếu ${report.missing} · Thừa ${report.extra}',
+            context.tr(
+              'Đúng ${report.correctCharacters} · Sai ${report.substitutions} · '
+                  'Thiếu ${report.missing} · Thừa ${report.extra}',
+              'Correct ${report.correctCharacters} · Wrong ${report.substitutions} · '
+                  'Missing ${report.missing} · Extra ${report.extra}',
+            ),
             style: theme.textTheme.bodyMedium,
           ),
           if (report.confusion.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(
-              'Nhầm lẫn: ${_topConfusions(report.confusion)}',
+              context.tr(
+                'Nhầm lẫn: ${_topConfusions(report.confusion)}',
+                'Confusions: ${_topConfusions(report.confusion)}',
+              ),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -1896,7 +2137,10 @@ class _ScorePanel extends StatelessWidget {
           ],
           const SizedBox(height: 10),
           Text(
-            'Đáp án (không tính mốc =, +)',
+            context.tr(
+              'Đáp án (không tính mốc =, +)',
+              'Answer (markers = and + are not scored)',
+            ),
             style: theme.textTheme.labelMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),

@@ -146,6 +146,49 @@ final class ProgressController extends ChangeNotifier {
     await _save();
   }
 
+  /// Adds or replaces a saved transmission.
+  Future<void> saveMessage(SavedMessage message) async {
+    final next = [
+      message,
+      for (final existing in _data.messages)
+        if (existing.id != message.id) existing,
+    ];
+    _data = _data.copyWith(messages: next);
+    notifyListeners();
+    await _save();
+  }
+
+  /// Renames a saved transmission.
+  Future<void> renameMessage(String id, String name) async {
+    _data = _data.copyWith(
+      messages: [
+        for (final message in _data.messages)
+          if (message.id == id) message.copyWith(name: name) else message,
+      ],
+    );
+    notifyListeners();
+    await _save();
+  }
+
+  /// Removes a saved transmission.
+  Future<void> deleteMessage(String id) async {
+    _data = _data.copyWith(
+      messages: [
+        for (final message in _data.messages)
+          if (message.id != id) message,
+      ],
+    );
+    notifyListeners();
+    await _save();
+  }
+
+  /// Replaces the whole transmission library, used by `.txt` imports.
+  Future<void> replaceMessages(List<SavedMessage> messages) async {
+    _data = _data.copyWith(messages: List.unmodifiable(messages));
+    notifyListeners();
+    await _save();
+  }
+
   /// Forgets all attempts but keeps settings and the SRS schedule.
   Future<void> clearHistory() async {
     _data = _data.copyWith(attempts: const []);

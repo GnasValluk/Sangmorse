@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import '../audio/morse_player.dart';
+import '../l10n/app_language.dart';
 
 /// Audio calibration: safety warning, continuous test tone and a tap-based
 /// latency estimate.
@@ -63,7 +64,10 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
       if (!mounted) return;
       setState(() {
         _tonePlaying = false;
-        _error = 'Không phát được âm thử: $error';
+        _error = context.tr(
+          'Không phát được âm thử: $error',
+          'Could not play the test tone: $error',
+        );
       });
       return;
     }
@@ -80,7 +84,12 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
       await widget.player.stop();
     } on Object catch (error) {
       if (!mounted) return;
-      setState(() => _error = 'Không dừng được âm thanh: $error');
+      setState(
+        () => _error = context.tr(
+          'Không dừng được âm thanh: $error',
+          'Could not stop the audio: $error',
+        ),
+      );
     }
   }
 
@@ -108,7 +117,10 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
       setState(() {
         _waitingForTap = false;
         _watch = null;
-        _tapHint = 'Không nhận được lần bấm. Thử lại.';
+        _tapHint = context.tr(
+          'Không nhận được lần bấm. Thử lại.',
+          'No tap detected. Try again.',
+        );
       });
     });
 
@@ -124,7 +136,10 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
       setState(() {
         _waitingForTap = false;
         _watch = null;
-        _error = 'Không phát được tiếng bíp: $error';
+        _error = context.tr(
+          'Không phát được tiếng bíp: $error',
+          'Could not play the beep: $error',
+        );
       });
       return;
     }
@@ -137,7 +152,10 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
     if (elapsed < 50) {
       // Almost certainly a double tap or a tap before the tone started.
       setState(
-        () => _tapHint = 'Chờ nghe tiếng bíp rồi bấm lại — lần bấm này bị bỏ.',
+        () => _tapHint = context.tr(
+          'Chờ nghe tiếng bíp rồi bấm lại — lần bấm này bị bỏ.',
+          'Wait for the beep, then tap again — this tap was ignored.',
+        ),
       );
       return;
     }
@@ -168,7 +186,9 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Hiệu chỉnh âm thanh'),
+        title: Text(
+          context.tr('Hiệu chỉnh âm thanh', 'Audio calibration'),
+        ),
         actions: const [ThemeToggleButton(), SizedBox(width: 8)],
       ),
       body: AmbientBackdrop(
@@ -183,7 +203,10 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'Tai nghe & độ trễ',
+                      context.tr(
+                        'Tai nghe & độ trễ',
+                        'Headphones & latency',
+                      ),
                       style: theme.textTheme.headlineSmall?.copyWith(
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.4,
@@ -191,7 +214,10 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Đo nhanh trước khi luyện.',
+                      context.tr(
+                        'Đo nhanh trước khi luyện.',
+                        'A quick check before practice.',
+                      ),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -234,7 +260,7 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
                 Icon(Icons.hearing, color: theme.colorScheme.primary),
                 const SizedBox(width: 8),
                 Text(
-                  'Âm thử',
+                  context.tr('Âm thử', 'Test tone'),
                   style: theme.textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -250,7 +276,7 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
             ),
             const SizedBox(height: 14),
             _CalibrationSlider(
-              label: 'Tần số',
+              label: context.tr('Tần số', 'Frequency'),
               value: '${_frequency.round()} Hz',
               child: Slider(
                 key: const Key('calibrationFrequency'),
@@ -265,7 +291,7 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
               ),
             ),
             _CalibrationSlider(
-              label: 'Âm lượng',
+              label: context.tr('Âm lượng', 'Volume'),
               value: '${(_volume * 100).round()}%',
               child: Slider(
                 key: const Key('calibrationVolume'),
@@ -286,13 +312,20 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
                 key: const Key('testToneButton'),
                 onPressed: _toggleTone,
                 icon: Icon(_tonePlaying ? Icons.stop : Icons.volume_up),
-                label: Text(_tonePlaying ? 'Dừng âm thử' : 'Phát âm thử'),
+                label: Text(
+                  _tonePlaying
+                      ? context.tr('Dừng âm thử', 'Stop test tone')
+                      : context.tr('Phát âm thử', 'Play test tone'),
+                ),
               ),
             ),
             if (_tonePlaying) ...[
               const SizedBox(height: 8),
               Text(
-                'Dừng ngay nếu thấy chói hoặc ù tai.',
+                context.tr(
+                  'Dừng ngay nếu thấy chói hoặc ù tai.',
+                  'Stop immediately if it sounds harsh or your ears ring.',
+                ),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.tertiary,
                 ),
@@ -323,18 +356,28 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
                 Icon(Icons.speed, color: theme.colorScheme.secondary),
                 const SizedBox(width: 8),
                 Text(
-                  'Đo độ trễ',
+                  context.tr('Đo độ trễ', 'Latency check'),
                   style: theme.textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
                 ),
                 const Spacer(),
-                Chip(label: Text('$count/$_maxTrials lần')),
+                Chip(
+                  label: Text(
+                    context.tr(
+                      '$count/$_maxTrials lần',
+                      '$count/$_maxTrials trials',
+                    ),
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 8),
             Text(
-              'Bấm khi nghe tiếng bíp. Lặp lại $_maxTrials lần.',
+              context.tr(
+                'Bấm khi nghe tiếng bíp. Lặp lại $_maxTrials lần.',
+                'Tap when you hear the beep. Repeat $_maxTrials times.',
+              ),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -357,10 +400,13 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
                 icon: Icon(_waitingForTap ? Icons.touch_app : Icons.play_arrow),
                 label: Text(
                   _waitingForTap
-                      ? 'Bấm ngay khi nghe thấy'
+                      ? context.tr(
+                          'Bấm ngay khi nghe thấy',
+                          'Tap as soon as you hear it',
+                        )
                       : complete
-                      ? 'Đo lại'
-                      : 'Phát tiếng bíp',
+                      ? context.tr('Đo lại', 'Measure again')
+                      : context.tr('Phát tiếng bíp', 'Play beep'),
                 ),
               ),
             ),
@@ -381,9 +427,16 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
                       duration: const Duration(milliseconds: 240),
                       child: Text(
                         complete
-                            ? 'Trung vị: $median ms'
-                            : 'Tạm tính: $median ms · còn '
-                                  '${_maxTrials - count} lần',
+                            ? context.tr(
+                                'Trung vị: $median ms',
+                                'Median: $median ms',
+                              )
+                            : context.tr(
+                                'Tạm tính: $median ms · còn '
+                                    '${_maxTrials - count} lần',
+                                'Provisional: $median ms · '
+                                    '${_maxTrials - count} left',
+                              ),
                         key: ValueKey('$median-$complete'),
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w700,
@@ -393,8 +446,11 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
                     const SizedBox(height: 4),
                     Text(
                       complete
-                          ? _latencyAdvice(median)
-                          : 'Đo thêm để ổn định kết quả.',
+                          ? _latencyAdvice(context, median)
+                          : context.tr(
+                              'Đo thêm để ổn định kết quả.',
+                              'Measure more for a stable result.',
+                            ),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -409,10 +465,23 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
     );
   }
 
-  String _latencyAdvice(int median) {
-    if (median <= 300) return 'Trong khoảng tốt. Giữ cấu hình này.';
-    if (median <= 450) return 'Hơi cao. Thử tai nghe có dây.';
-    return 'Cao. Kiểm tra tai nghe không dây và chế độ giảm trễ.';
+  String _latencyAdvice(BuildContext context, int median) {
+    if (median <= 300) {
+      return context.tr(
+        'Trong khoảng tốt. Giữ cấu hình này.',
+        'In a good range. Keep this setup.',
+      );
+    }
+    if (median <= 450) {
+      return context.tr(
+        'Hơi cao. Thử tai nghe có dây.',
+        'A little high. Try wired headphones.',
+      );
+    }
+    return context.tr(
+      'Cao. Kiểm tra tai nghe không dây và chế độ giảm trễ.',
+      'High. Check wireless headphones and low-latency mode.',
+    );
   }
 }
 

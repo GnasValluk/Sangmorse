@@ -1,0 +1,62 @@
+name: Bug report
+description: Report a reproducible problem / Báo lỗi có thể tái hiện
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Please search existing issues first.
+        Cảm ơn bạn đã báo lỗi. Vui lòng tìm issue hiện có trước.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary / Tóm tắt
+      description: What happened, and what did you expect?
+      placeholder: One or two sentences.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Sangmorse version / Phiên bản
+      placeholder: "0.1.5"
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform / Nền tảng
+      options:
+        - Windows x64
+        - Android
+        - Web
+        - Other / Khác
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / Bước tái hiện
+      placeholder: |
+        1. Open ...
+        2. Tap ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots / Log hoặc ảnh chụp
+      render: shell
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks / Kiểm tra
+      options:
+        - label: I searched existing issues. / Tôi đã tìm issue hiện có.
+          required: true
+        - label: This is not a security vulnerability. / Đây không phải lỗ hổng bảo mật.
+          required: true

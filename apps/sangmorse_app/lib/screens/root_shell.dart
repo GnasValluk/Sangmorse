@@ -7,13 +7,16 @@ import '../audio/audio_session_manager.dart';
 import '../audio/managed_morse_player.dart';
 import '../audio/morse_player.dart';
 import '../data/progress_controller.dart';
+import '../l10n/app_language.dart';
 import 'calibration_screen.dart';
 import 'exam_screen.dart';
 import 'home_screen.dart';
 import 'morse_table_screen.dart';
 import 'progress_screen.dart';
+import 'settings_screen.dart';
 
-/// App shell with navigation between training, progress and the Morse table.
+/// App shell with navigation between training, progress, settings and the
+/// Morse table.
 class RootShell extends StatefulWidget {
   /// Creates the shell.
   ///
@@ -40,6 +43,7 @@ class _RootShellState extends State<RootShell> {
       );
   late final ProgressController _progress =
       widget.progress ?? ProgressController();
+  final ValueNotifier<String?> _draft = ValueNotifier<String?>(null);
   int _index = 0;
   bool _examLocked = false;
 
@@ -58,6 +62,7 @@ class _RootShellState extends State<RootShell> {
   @override
   void dispose() {
     _progress.removeListener(_syncRadio);
+    _draft.dispose();
     unawaited(_player.dispose());
     if (widget.progress == null) _progress.dispose();
     super.dispose();
@@ -68,6 +73,11 @@ class _RootShellState extends State<RootShell> {
     setState(() => _index = index);
   }
 
+  void _useMessage(String text) {
+    _draft.value = text;
+    _select(0);
+  }
+
   void _onExamSessionChanged(bool active) {
     if (_examLocked == active) return;
     setState(() => _examLocked = active);
@@ -75,12 +85,23 @@ class _RootShellState extends State<RootShell> {
 
   @override
   Widget build(BuildContext context) {
+    final settingsIndex = 5;
     final pages = <Widget>[
-      HomeScreen(player: _player, progress: _progress),
+      HomeScreen(
+        player: _player,
+        progress: _progress,
+        draft: _draft,
+        onOpenSettings: () => _select(settingsIndex),
+      ),
       MorseTableScreen(player: _player),
       CalibrationScreen(player: _player),
       ExamScreen(player: _player, onSessionChanged: _onExamSessionChanged),
-      ProgressScreen(player: _player, controller: _progress),
+      ProgressScreen(
+        player: _player,
+        controller: _progress,
+        onOpenSettings: () => _select(settingsIndex),
+      ),
+      SettingsScreen(controller: _progress, onUseMessage: _useMessage),
     ];
     final pageStack = IndexedStack(
       index: _index,
@@ -90,6 +111,38 @@ class _RootShellState extends State<RootShell> {
       ],
     );
     final wide = MediaQuery.sizeOf(context).width >= 900;
+    final destinations = [
+      (
+        icon: Icons.headphones_outlined,
+        selected: Icons.headphones,
+        label: context.tr('Luyện tập', 'Train'),
+      ),
+      (
+        icon: Icons.grid_view_outlined,
+        selected: Icons.grid_view,
+        label: context.tr('Bảng mã', 'Alphabet'),
+      ),
+      (
+        icon: Icons.tune_outlined,
+        selected: Icons.tune,
+        label: context.tr('Hiệu chỉnh', 'Calibrate'),
+      ),
+      (
+        icon: Icons.lan_outlined,
+        selected: Icons.lan,
+        label: context.tr('Thi LAN', 'LAN exam'),
+      ),
+      (
+        icon: Icons.insights_outlined,
+        selected: Icons.insights,
+        label: context.tr('Tiến độ', 'Progress'),
+      ),
+      (
+        icon: Icons.settings_outlined,
+        selected: Icons.settings,
+        label: context.tr('Cài đặt', 'Settings'),
+      ),
+    ];
 
     if (wide) {
       return Scaffold(
@@ -105,32 +158,13 @@ class _RootShellState extends State<RootShell> {
                   padding: EdgeInsets.only(top: 8, bottom: 18),
                   child: BrandLogo(compact: true),
                 ),
-                destinations: const [
-                  NavigationRailDestination(
-                    icon: Icon(Icons.headphones_outlined),
-                    selectedIcon: Icon(Icons.headphones),
-                    label: Text('Luyện tập'),
-                  ),
-                  NavigationRailDestination(
-                    icon: Icon(Icons.grid_view_outlined),
-                    selectedIcon: Icon(Icons.grid_view),
-                    label: Text('Bảng mã'),
-                  ),
-                  NavigationRailDestination(
-                    icon: Icon(Icons.tune_outlined),
-                    selectedIcon: Icon(Icons.tune),
-                    label: Text('Hiệu chỉnh'),
-                  ),
-                  NavigationRailDestination(
-                    icon: Icon(Icons.lan_outlined),
-                    selectedIcon: Icon(Icons.lan),
-                    label: Text('Thi LAN'),
-                  ),
-                  NavigationRailDestination(
-                    icon: Icon(Icons.insights_outlined),
-                    selectedIcon: Icon(Icons.insights),
-                    label: Text('Tiến độ'),
-                  ),
+                destinations: [
+                  for (final destination in destinations)
+                    NavigationRailDestination(
+                      icon: Icon(destination.icon),
+                      selectedIcon: Icon(destination.selected),
+                      label: Text(destination.label),
+                    ),
                 ],
               ),
               const VerticalDivider(width: 1),
@@ -148,32 +182,13 @@ class _RootShellState extends State<RootShell> {
           : NavigationBar(
               selectedIndex: _index,
               onDestinationSelected: _select,
-              destinations: const [
-                NavigationDestination(
-                  icon: Icon(Icons.headphones_outlined),
-                  selectedIcon: Icon(Icons.headphones),
-                  label: 'Luyện tập',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.grid_view_outlined),
-                  selectedIcon: Icon(Icons.grid_view),
-                  label: 'Bảng mã',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.tune_outlined),
-                  selectedIcon: Icon(Icons.tune),
-                  label: 'Hiệu chỉnh',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.lan_outlined),
-                  selectedIcon: Icon(Icons.lan),
-                  label: 'Thi LAN',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.insights_outlined),
-                  selectedIcon: Icon(Icons.insights),
-                  label: 'Tiến độ',
-                ),
+              destinations: [
+                for (final destination in destinations)
+                  NavigationDestination(
+                    icon: Icon(destination.icon),
+                    selectedIcon: Icon(destination.selected),
+                    label: destination.label,
+                  ),
               ],
             ),
     );

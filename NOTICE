@@ -1,0 +1,16 @@
+Sangmorse
+Copyright 2026 Sangmorse contributors
+
+This product is licensed under the Apache License, Version 2.0.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Third-party components retain their own licenses and copyright notices.
+The application is built with Flutter and packages listed in the workspace
+`pubspec.yaml` files; their notices are distributed by their respective
+authors and package managers.
+
+The ITU Morse code table follows ITU-R M.1677-1 (International Morse code).
+Morse code itself is an international standard and is not claimed as the
+exclusive property of any party.

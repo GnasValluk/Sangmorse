@@ -1,7 +1,7 @@
 name: sangmorse_app
-description: Sangmorse — Morse reception trainer for Android and Windows.
+description: Sangmorse — Morse reception trainer and LAN exam platform for Android and Windows.
 publish_to: 'none'
-version: 0.1.4+4
+version: 0.1.5+5
 resolution: workspace
 
 environment:
@@ -9,6 +9,8 @@ environment:
 
 dependencies:
   flutter:
+    sdk: flutter
+  flutter_localizations:
     sdk: flutter
   audio_engine:
     path: ../../packages/audio_engine

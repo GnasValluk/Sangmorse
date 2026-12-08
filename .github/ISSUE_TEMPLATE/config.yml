@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security report / Báo cáo bảo mật
+    url: https://github.com/GnasValluk/Sangmorse/security/advisories/new
+    about: Please report vulnerabilities privately. / Vui lòng báo lỗ hổng riêng tư.
+  - name: Questions and ideas / Câu hỏi và ý tưởng
+    url: https://github.com/GnasValluk/Sangmorse/discussions
+    about: Ask questions or share ideas. / Đặt câu hỏi hoặc chia sẻ ý tưởng.

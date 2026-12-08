@@ -60,8 +60,12 @@ class ThemeToggleButton extends StatelessWidget {
     final controller = ThemeModeScope.maybeOf(context);
     if (controller == null) return const SizedBox.shrink();
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final english = Localizations.localeOf(context).languageCode == 'en';
+    final tooltip = dark
+        ? (english ? 'Light theme' : 'Giao diện sáng')
+        : (english ? 'Dark theme' : 'Giao diện tối');
     return IconButton(
-      tooltip: dark ? 'Giao diện sáng' : 'Giao diện tối',
+      tooltip: tooltip,
       onPressed: () =>
           controller.toggle(dark ? Brightness.dark : Brightness.light),
       icon: Icon(dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),

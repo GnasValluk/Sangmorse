@@ -1,0 +1,32 @@
+name: Feature request
+description: Suggest an improvement / Đề xuất cải tiến
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / Vấn đề
+      description: What is hard or missing today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal / Đề xuất
+      description: Describe the behaviour you would like.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives / Phương án khác
+    validations:
+      required: false
+  - type: input
+    id: version
+    attributes:
+      label: Sangmorse version / Phiên bản
+      placeholder: "0.1.5"
+    validations:
+      required: false

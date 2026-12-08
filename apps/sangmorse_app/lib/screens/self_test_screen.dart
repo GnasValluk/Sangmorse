@@ -5,9 +5,12 @@ import 'package:morse_core/morse_core.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import '../audio/morse_player.dart';
+import '../audio/playback_tracker.dart';
 import '../data/progress_controller.dart';
 import '../data/progress_models.dart';
+import '../l10n/app_language.dart';
 import '../utils/app_log.dart';
+import '../widgets/morse_playback_monitor.dart';
 
 /// Timed self-test with 1–50 groups of letters, digits or both.
 ///
@@ -74,7 +77,10 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
   int _durationSeconds = 0;
   Timer? _ticker;
   Timer? _playTimer;
+  final PlaybackTracker _playback = PlaybackTracker();
   bool _settingsSynced = false;
+  bool _revealDuring = false;
+  bool _revealAfter = true;
 
   @override
   void initState() {
@@ -87,6 +93,8 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
         .toDouble();
     _tone = settings?.toneHz ?? 650;
     _numeralStyle = settings?.numeralStyle ?? NumeralStyle.full;
+    _revealDuring = settings?.revealAnswersDuringTest ?? false;
+    _revealAfter = settings?.revealAnswersAfterTest ?? true;
     final progress = widget.progress;
     if (progress != null) {
       _settingsSynced = progress.isLoaded;
@@ -107,6 +115,8 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
       _wpm = progress.data.settings.wpm.clamp(15.0, 50.0).toDouble();
       _tone = progress.data.settings.toneHz;
       _numeralStyle = progress.data.settings.numeralStyle;
+      _revealDuring = progress.data.settings.revealAnswersDuringTest;
+      _revealAfter = progress.data.settings.revealAnswersAfterTest;
     });
   }
 
@@ -114,6 +124,7 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
   void dispose() {
     _ticker?.cancel();
     _playTimer?.cancel();
+    _playback.dispose();
     widget.progress?.removeListener(_onProgressChanged);
     _answer.dispose();
     unawaited(widget.player.stop());
@@ -129,6 +140,12 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
   void _start() {
     _ticker?.cancel();
     _playTimer?.cancel();
+    _playback.stop();
+    final settings = widget.progress?.data.settings;
+    if (settings != null) {
+      _revealDuring = settings.revealAnswersDuringTest;
+      _revealAfter = settings.revealAnswersAfterTest;
+    }
     final generated = generateMessage(
       MessageConfig(groups: _groups, groupSize: _groupSize, kind: _kind),
       alphabet: _alphabet,
@@ -181,6 +198,13 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
     }
 
     _playTimer?.cancel();
+    _playback.stop();
+    final dien = BanDien.fromGenerated(target, numeralStyle: _numeralStyle);
+    final schedule = scheduleText(
+      dien.playable,
+      TimingConfig(wpm: _wpm),
+      alphabet: dien.alphabet,
+    );
     setState(() {
       _playingAudio = true;
       _error = null;
@@ -194,6 +218,7 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
       );
     } on MorseAudioException catch (error) {
       logEvent('self_test.play_failed', error.cause ?? error);
+      _playback.stop();
       if (!mounted) return;
       setState(() {
         _playingAudio = false;
@@ -202,6 +227,7 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
       return;
     } on Object catch (error) {
       logEvent('self_test.play_failed', error);
+      _playback.stop();
       if (!mounted) return;
       setState(() {
         _playingAudio = false;
@@ -210,15 +236,13 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
       return;
     }
     if (!mounted) return;
-    final dien = BanDien.fromGenerated(target, numeralStyle: _numeralStyle);
-    final duration = scheduleText(
-      dien.playable,
-      TimingConfig(wpm: _wpm),
-      alphabet: dien.alphabet,
-    ).totalDuration;
-    _playTimer = Timer(duration + const Duration(milliseconds: 200), () {
-      if (mounted) setState(() => _playingAudio = false);
-    });
+    _playback.start(schedule);
+    _playTimer = Timer(
+      schedule.totalDuration + const Duration(milliseconds: 200),
+      () {
+        if (mounted) setState(() => _playingAudio = false);
+      },
+    );
   }
 
   Future<void> _submit({bool auto = false}) async {
@@ -227,6 +251,7 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
     if (target == null) return;
 
     _ticker?.cancel();
+    _playback.stop();
     final input = BanDien.fromInput(
       _answer.text,
       numeralStyle: _numeralStyle,
@@ -266,6 +291,7 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
   void _reset() {
     _ticker?.cancel();
     _playTimer?.cancel();
+    _playback.stop();
     unawaited(widget.player.stop());
     setState(() {
       _phase = _Phase.setup;
@@ -536,6 +562,64 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
+                if (_revealDuring) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    key: const Key('selfTestRevealDuring'),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.tertiaryContainer,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.visibility_outlined,
+                              size: 18,
+                              color: theme.colorScheme.onTertiaryContainer,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              context.tr(
+                                'Đáp án hiển thị trong lúc thi (tùy chọn cá nhân)',
+                                'Answer shown while testing (personal option)',
+                              ),
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                color: theme.colorScheme.onTertiaryContainer,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        SelectableText(
+                          BanDien.fromGenerated(
+                            _target ?? '',
+                            numeralStyle: _numeralStyle,
+                          ).playable,
+                          style: TextStyle(
+                            fontFamily: AppTheme.monoFamily,
+                            fontSize: 15,
+                            letterSpacing: 1.2,
+                            color: theme.colorScheme.onTertiaryContainer,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        MorsePlaybackMonitor(
+                          tracker: _playback,
+                          text: BanDien.fromGenerated(
+                            _target ?? '',
+                            numeralStyle: _numeralStyle,
+                          ).playable,
+                          compact: true,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 16),
                 TextField(
                   key: const Key('selfTestAnswer'),
@@ -659,7 +743,7 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
                     ),
                   ),
                 ],
-                if (report.confusion.isNotEmpty) ...[
+                if (_revealAfter && report.confusion.isNotEmpty) ...[
                   const SizedBox(height: 4),
                   Text(
                     'Nhầm lẫn: ${_topConfusions(report.confusion)}',
@@ -669,44 +753,80 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
                   ),
                 ],
                 const SizedBox(height: 16),
-                Text(
-                  'Đối chiếu từng ký tự',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
+                if (_revealAfter) ...[
+                  Text(
+                    'Đối chiếu từng ký tự',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                _DiffView(diff: _diff),
-                const SizedBox(height: 16),
-                Text(
-                  'Đáp án (mốc “=” và “+” không tính điểm)',
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                  const SizedBox(height: 8),
+                  _DiffView(diff: _diff),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Đáp án (mốc “=” và “+” không tính điểm)',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 2),
-                SelectableText(
-                  BanDien.fromGenerated(
-                    _target ?? '',
-                    numeralStyle: _numeralStyle,
-                  ).playable,
-                  style: TextStyle(
-                    fontFamily: AppTheme.monoFamily,
-                    fontSize: 15,
-                    letterSpacing: 1.2,
+                  const SizedBox(height: 2),
+                  SelectableText(
+                    BanDien.fromGenerated(
+                      _target ?? '',
+                      numeralStyle: _numeralStyle,
+                    ).playable,
+                    style: TextStyle(
+                      fontFamily: AppTheme.monoFamily,
+                      fontSize: 15,
+                      letterSpacing: 1.2,
+                    ),
                   ),
-                ),
+                ] else
+                  Container(
+                    key: const Key('selfTestAnswerHidden'),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: theme.colorScheme.outlineVariant,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.visibility_off_outlined,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            context.tr(
+                              'Đáp án và đối chiếu ký tự đang tắt. Bật '
+                                  '“Hiện đáp án sau khi thi” trong Cài đặt để xem.',
+                              'Answers and the character diff are hidden. Enable '
+                                  '“Show answers after a test” in Settings to view them.',
+                            ),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 const SizedBox(height: 16),
                 Wrap(
                   spacing: 12,
                   runSpacing: 12,
                   children: [
-                    OutlinedButton.icon(
-                      key: const Key('selfTestReplayAnswer'),
-                      onPressed: _playingAudio ? null : () => _playTarget(),
-                      icon: const Icon(Icons.volume_up),
-                      label: const Text('Nghe lại đáp án'),
-                    ),
+                    if (_revealAfter)
+                      OutlinedButton.icon(
+                        key: const Key('selfTestReplayAnswer'),
+                        onPressed: _playingAudio ? null : () => _playTarget(),
+                        icon: const Icon(Icons.volume_up),
+                        label: const Text('Nghe lại đáp án'),
+                      ),
                     FilledButton.icon(
                       key: const Key('selfTestAgain'),
                       onPressed: _start,
