@@ -6,7 +6,46 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 Mọi thay đổi đáng chú ý được ghi ở đây bằng cả tiếng Anh và tiếng Việt.
 
-## [0.1.5] — 2026-12-08
+## [0.1.6] — 2026-12-08
+
+### Added / Thêm mới
+
+- **Custom symbols** — the Settings tab can add new characters or change the
+  dot-dash signal of any built-in character. Invalid symbols and patterns are
+  rejected, and a duplicate-signal warning requires confirmation before saving.
+  **Ký hiệu tự tạo** — tab Cài đặt cho phép thêm ký tự mới hoặc đổi tín hiệu
+  chấm-gạch của ký tự có sẵn. Ký hiệu/tín hiệu không hợp lệ bị từ chối, và cảnh
+  báo trùng tín hiệu phải xác nhận trước khi lưu.
+- **Persisted overrides** — custom symbols are stored with the learner profile and
+  used by the trainer, self-test, Koch progression, SRS deck and every playback
+  path.
+  **Lưu thay đổi** — ký hiệu tự tạo được lưu cùng hồ sơ và dùng trong màn luyện,
+  tự kiểm tra, lộ trình Koch, bộ ôn SRS và mọi luồng phát.
+
+### Changed / Thay đổi
+
+- **In-place playback highlighting** — the answer now highlights the character
+  currently being keyed directly in the transmission text. The separate
+  auto-scrolling character strip was removed.
+  **Tô sáng ngay trong đáp án** — đáp án tô sáng đúng ký tự đang phát ngay trong
+  nội dung bản điện. Dải ký tự tự cuộn riêng đã được bỏ.
+- Version bumped to `0.1.6+6`.
+  Nâng phiên bản lên `0.1.6+6`.
+
+### Fixed / Sửa lỗi
+
+- Receiver audio no longer jumps between noticeably loud and quiet passages: the
+  AGC range, fading depth and receiver gain were tightened, and marked elements
+  are normalized back to the configured amplitude after the radio simulation.
+  Âm thanh máy thu không còn lúc to lúc nhỏ rõ rệt: biên AGC, độ sâu fading và
+  gain máy thu được thu hẹp, và các phần tử có tín hiệu được chuẩn hóa về biên độ
+  đã cấu hình sau khi mô phỏng vô tuyến.
+- Abbreviated numerals `3` and `7` now keep their full ITU patterns (`...--` and
+  `--...`) instead of being shortened.
+  Số tắt `3` và `7` nay giữ nguyên mẫu ITU đầy đủ (`...--` và `--...`) thay vì bị
+  rút gọn.
+
+
 
 ### Added / Thêm mới
 

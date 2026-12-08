@@ -28,7 +28,7 @@ generates reproducible Morse transmissions, renders them with a precise PARIS
 timing engine, models a shortwave receiver, scores every copied character, and
 can run a complete LAN examination with Ed25519-signed results.
 
-The current release is **0.1.5** for **Android** and **Windows x64**. The
+The current release is **0.1.6** for **Android** and **Windows x64**. The
 codebase is a Dart/Flutter workspace, so the same core powers the app, the LAN
 exam server and the command-line tools.
 
@@ -56,8 +56,11 @@ exam server and the command-line tools.
 - **Self-tests** — timed 5–50 group tests with replay limits, automatic submit,
   comparison against the previous attempt and optional answer reveal during or
   after the test. Teacher-hosted LAN exams never reveal answers.
-- **Live character tracking** — during transmission the trainer highlights the
-  current character, its Morse pattern and overall playback progress.
+- **Live character tracking** — while a transmission plays, the displayed answer
+  highlights the character being keyed in place, alongside its Morse pattern and
+  overall playback progress.
+- **Custom symbols** — add new characters or override a built-in signal in
+  Settings, with a warning before saving a duplicate pattern.
 - **LAN exams** — teacher dashboard, join codes and QR links, roster CSV, live
   commands, Ed25519-signed results, audit chain, review mode and PDF reports.
 - **Bilingual UI** — Vietnamese and English can be switched at runtime and the
@@ -72,8 +75,8 @@ exam server and the command-line tools.
 
 | Platform | File | Notes |
 | --- | --- | --- |
-| Windows 10/11 x64 | `Sangmorse-0.1.5-windows-x64.zip` | Unzip and run `Sangmorse\sangmorse_app.exe` |
-| Android 6.0+ | `Sangmorse-0.1.5-android.apk` | Allow installation from unknown sources |
+| Windows 10/11 x64 | `Sangmorse-0.1.6-windows-x64.zip` | Unzip and run `Sangmorse\sangmorse_app.exe` |
+| Android 6.0+ | `Sangmorse-0.1.6-android.apk` | Allow installation from unknown sources |
 
 Checksums, older versions and detailed notes are on the
 [releases page](https://github.com/GnasValluk/Sangmorse/releases).

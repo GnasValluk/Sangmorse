@@ -80,16 +80,16 @@ void main() {
   });
 
   group('abbreviated numerals', () {
-    test('each run of the ITU digit collapses to one element', () {
+    test('only digits with a real abbreviation are shortened', () {
       const expected = {
         '0': '-',
         '1': '.-',
         '2': '..-',
-        '3': '...-',
+        '3': '...--',
         '4': '....-',
         '5': '.....',
         '6': '-....',
-        '7': '-...',
+        '7': '--...',
         '8': '-..',
         '9': '-.',
       };
@@ -124,6 +124,50 @@ void main() {
       expect(NumeralStyle.fromName('full'), NumeralStyle.full);
       expect(NumeralStyle.fromName('unknown'), NumeralStyle.full);
       expect(NumeralStyle.fromName(null), NumeralStyle.full);
+    });
+  });
+
+  group('custom symbols', () {
+    test('overrides an existing signal and adds a new character', () {
+      final alphabet = MorseAlphabet.itu.withOverrides({
+        'A': '-.-.',
+        'Đ': '..-..',
+      });
+
+      expect(alphabet.codeFor('A'), '-.-.');
+      expect(alphabet.codeFor('Đ'), '..-..');
+      expect(alphabet.codeFor('B'), '-...');
+    });
+
+    test('accepts typographic dots and dashes', () {
+      expect(normalizeMorsePattern('·−·'), '.-.');
+      expect(normalizeMorsePattern('. - .'), isNull);
+      expect(normalizeMorsePattern(''), isNull);
+    });
+
+    test('symbols fold diacritics and must be one character', () {
+      expect(normalizeCustomSymbol(' đ '), 'D');
+      expect(normalizeCustomSymbol('AB'), isNull);
+      expect(normalizeCustomSymbol(' '), isNull);
+    });
+
+    test('BanDien keeps custom characters when an alphabet is supplied', () {
+      final alphabet = MorseAlphabet.itu.withOverrides({'#': '....--'});
+      final dien = BanDien.fromInput('A # €', alphabet: alphabet);
+
+      expect(dien.body, 'A #');
+      expect(dien.alphabet.codeFor('#'), '....--');
+      expect(dien.playable, '= A # +');
+    });
+
+    test('withOverrides ignores invalid entries', () {
+      final alphabet = MorseAlphabet.itu.withOverrides({
+        'AB': '.-',
+        'X': 'abc',
+      });
+
+      expect(alphabet.codeFor('X'), '-..-');
+      expect(alphabet.codeFor('A'), '.-');
     });
   });
 }

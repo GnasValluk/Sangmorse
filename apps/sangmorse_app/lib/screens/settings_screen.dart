@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:morse_core/morse_core.dart';
 import 'package:ui_kit/ui_kit.dart';
 
+import '../data/custom_symbols.dart';
 import '../data/progress_controller.dart';
 import '../data/progress_models.dart';
 import '../l10n/app_language.dart';
@@ -106,6 +107,71 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _editCustomSymbol({String? symbol}) async {
+    final settings = widget.controller.data.settings;
+    final saved = await showDialog<({String symbol, String pattern})>(
+      context: context,
+      builder: (_) => _CustomSymbolDialog(
+        symbol: symbol,
+        pattern: symbol == null ? null : settings.customSymbols[symbol],
+        numeralStyle: settings.numeralStyle,
+        customSymbols: settings.customSymbols,
+      ),
+    );
+    if (saved == null || !mounted) return;
+
+    final next = <String, String>{
+      ...widget.controller.data.settings.customSymbols,
+    };
+    if (symbol != null && symbol != saved.symbol) next.remove(symbol);
+    next[saved.symbol] = saved.pattern;
+    await _update(
+      widget.controller.data.settings.copyWith(
+        customSymbols: Map.unmodifiable(next),
+      ),
+    );
+  }
+
+  Future<void> _deleteCustomSymbol(String symbol) async {
+    final settings = widget.controller.data.settings;
+    final next = <String, String>{...settings.customSymbols}..remove(symbol);
+    await _update(settings.copyWith(customSymbols: Map.unmodifiable(next)));
+  }
+
+  Future<void> _clearCustomSymbols() async {
+    final settings = widget.controller.data.settings;
+    if (settings.customSymbols.isEmpty) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(
+          context.tr('Xóa ký hiệu tự tạo?', 'Delete custom symbols?'),
+        ),
+        content: Text(
+          context.tr(
+            'Mọi thay đổi tín hiệu và ký hiệu mới sẽ trở về bảng ITU chuẩn.',
+            'Every custom override and new symbol will return to the standard '
+                'ITU table.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(context.tr('Hủy', 'Cancel')),
+          ),
+          FilledButton(
+            key: const Key('customSymbolsClearConfirm'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(context.tr('Xóa', 'Clear')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      await _update(settings.copyWith(customSymbols: const {}));
+    }
   }
 
   @override
@@ -363,6 +429,138 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                         ),
                         _SectionCard(
+                          icon: Icons.keyboard_alt_outlined,
+                          title: context.tr('Ký hiệu tự tạo', 'Custom symbols'),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                context.tr(
+                                  'Thêm ký tự mới hoặc đổi tín hiệu chấm-gạch '
+                                      'của ký tự có sẵn. Cảnh báo sẽ hiện khi '
+                                      'tín hiệu bị trùng.',
+                                  'Add a new character or change the dot-dash '
+                                      'signal of an existing one. A warning '
+                                      'appears when a signal is duplicated.',
+                                ),
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              if (settings.customSymbols.isEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 8,
+                                  ),
+                                  child: Text(
+                                    context.tr(
+                                      'Chưa có ký hiệu tự tạo. Bảng ITU đang '
+                                          'được dùng.',
+                                      'No custom symbols yet. The ITU table is '
+                                          'in use.',
+                                    ),
+                                    key: const Key('customSymbolsEmpty'),
+                                    style: theme.textTheme.bodyMedium,
+                                  ),
+                                )
+                              else
+                                for (final entry
+                                    in settings.customSymbols.entries)
+                                  ListTile(
+                                    key: Key('customSymbol_${entry.key}'),
+                                    contentPadding: EdgeInsets.zero,
+                                    leading: CircleAvatar(
+                                      radius: 18,
+                                      child: Text(
+                                        entry.key,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                    title: Text(
+                                      '${entry.key}  '
+                                      '${entry.value.replaceAll('.', '·').replaceAll('-', '−')}',
+                                      style: TextStyle(
+                                        fontFamily: AppTheme.monoFamily,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    subtitle: Text(
+                                      baseAlphabetFor(
+                                                settings.numeralStyle,
+                                              ).codeFor(entry.key) ==
+                                              null
+                                          ? context.tr(
+                                              'Ký hiệu mới',
+                                              'New symbol',
+                                            )
+                                          : context.tr(
+                                              'Ghi đè tín hiệu chuẩn',
+                                              'Overrides the standard signal',
+                                            ),
+                                    ),
+                                    trailing: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        IconButton(
+                                          tooltip: context.tr(
+                                            'Sửa ký hiệu',
+                                            'Edit symbol',
+                                          ),
+                                          onPressed: () => _editCustomSymbol(
+                                            symbol: entry.key,
+                                          ),
+                                          icon: const Icon(Icons.edit_outlined),
+                                        ),
+                                        IconButton(
+                                          tooltip: context.tr(
+                                            'Xóa ký hiệu',
+                                            'Delete symbol',
+                                          ),
+                                          onPressed: () =>
+                                              _deleteCustomSymbol(entry.key),
+                                          icon: const Icon(
+                                            Icons.delete_outline,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                              const SizedBox(height: 4),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  FilledButton.tonalIcon(
+                                    key: const Key('settingsAddCustomSymbol'),
+                                    onPressed: _editCustomSymbol,
+                                    icon: const Icon(Icons.add),
+                                    label: Text(
+                                      context.tr('Thêm ký hiệu', 'Add symbol'),
+                                    ),
+                                  ),
+                                  if (settings.customSymbols.isNotEmpty)
+                                    TextButton.icon(
+                                      key: const Key(
+                                        'settingsClearCustomSymbols',
+                                      ),
+                                      onPressed: _clearCustomSymbols,
+                                      icon: const Icon(Icons.restart_alt),
+                                      label: Text(
+                                        context.tr(
+                                          'Về bảng chuẩn',
+                                          'Reset to standard',
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        _SectionCard(
                           icon: Icons.visibility_outlined,
                           title: context.tr(
                             'Đáp án bài kiểm tra',
@@ -549,7 +747,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Sangmorse 0.1.5 · Apache-2.0',
+                                'Sangmorse 0.1.6 · Apache-2.0',
                                 style: theme.textTheme.titleMedium,
                               ),
                               const SizedBox(height: 4),
@@ -588,6 +786,230 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _CustomSymbolDialog extends StatefulWidget {
+  const _CustomSymbolDialog({
+    required this.symbol,
+    required this.pattern,
+    required this.numeralStyle,
+    required this.customSymbols,
+  });
+
+  /// Symbol being edited, or `null` when adding a new one.
+  final String? symbol;
+
+  /// Current custom pattern for [symbol], if any.
+  final String? pattern;
+
+  /// Digit style that selects the base alphabet.
+  final NumeralStyle numeralStyle;
+
+  /// All persisted custom entries.
+  final Map<String, String> customSymbols;
+
+  @override
+  State<_CustomSymbolDialog> createState() => _CustomSymbolDialogState();
+}
+
+class _CustomSymbolDialogState extends State<_CustomSymbolDialog> {
+  late final TextEditingController _symbolController = TextEditingController(
+    text: widget.symbol ?? '',
+  );
+  late final TextEditingController _patternController = TextEditingController(
+    text: widget.pattern ?? '',
+  );
+
+  @override
+  void dispose() {
+    _symbolController.dispose();
+    _patternController.dispose();
+    super.dispose();
+  }
+
+  String? _conflictFor(String nextSymbol, String nextPattern) {
+    final proposed = <String, String>{
+      for (final entry in widget.customSymbols.entries)
+        if (entry.key != widget.symbol) entry.key: entry.value,
+      nextSymbol: nextPattern,
+    };
+    final alphabet = alphabetFor(widget.numeralStyle, customSymbols: proposed);
+    return conflictingSymbol(alphabet, nextPattern, except: nextSymbol);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final base = baseAlphabetFor(widget.numeralStyle);
+    final symbol = normalizeCustomSymbol(_symbolController.text);
+    final pattern = normalizeMorsePattern(_patternController.text);
+
+    String? error;
+    String info = '';
+    String? warning;
+    if (symbol == null) {
+      error = context.tr(
+        'Ký hiệu phải là đúng một ký tự, ví dụ A, Đ hoặc #.',
+        'The symbol must be exactly one character, for example A, D or #.',
+      );
+    } else if (pattern == null) {
+      error = context.tr(
+        'Tín hiệu chỉ dùng dấu chấm (.) và gạch (-), tối đa 16 phần tử.',
+        'The signal may only use dots (.) and dashes (-), at most 16 elements.',
+      );
+    } else {
+      final basePattern = base.codeFor(symbol);
+      if (basePattern != null) {
+        info = basePattern == pattern
+            ? context.tr(
+                '$symbol vẫn giữ tín hiệu chuẩn $basePattern.',
+                '$symbol keeps the standard $basePattern signal.',
+              )
+            : context.tr(
+                'Ghi đè $symbol · tín hiệu chuẩn là $basePattern.',
+                'Overrides $symbol · standard signal is $basePattern.',
+              );
+      }
+      final other = _conflictFor(symbol, pattern);
+      if (other != null) {
+        warning = context.tr(
+          'Tín hiệu $pattern đã được dùng cho $other.',
+          'The $pattern signal is already used by $other.',
+        );
+      }
+    }
+
+    return AlertDialog(
+      title: Text(
+        widget.symbol == null
+            ? context.tr('Thêm ký hiệu', 'Add a symbol')
+            : context.tr('Sửa ký hiệu', 'Edit symbol'),
+      ),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              key: const Key('customSymbolName'),
+              controller: _symbolController,
+              autofocus: widget.symbol == null,
+              maxLength: 2,
+              textCapitalization: TextCapitalization.characters,
+              decoration: InputDecoration(
+                labelText: context.tr(
+                  'Ký hiệu (một ký tự)',
+                  'Symbol (one character)',
+                ),
+                hintText: context.tr('Ví dụ: A, Đ, #', 'E.g. A, D, #'),
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 4),
+            TextField(
+              key: const Key('customSymbolPattern'),
+              controller: _patternController,
+              autofocus: widget.symbol != null,
+              decoration: InputDecoration(
+                labelText: context.tr('Tín hiệu Morse', 'Morse signal'),
+                hintText: '.- -... ...--',
+                helperText: context.tr(
+                  'Dùng . và - (hoặc · và −).',
+                  'Use . and - (or · and −).',
+                ),
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+            if (info.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                info,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+            if (warning != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                warning,
+                key: const Key('customSymbolWarning'),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.error,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+            if (error != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                error,
+                key: const Key('customSymbolError'),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(context.tr('Hủy', 'Cancel')),
+        ),
+        FilledButton(
+          key: const Key('customSymbolSave'),
+          onPressed: () async {
+            final nextSymbol = normalizeCustomSymbol(_symbolController.text);
+            final nextPattern = normalizeMorsePattern(_patternController.text);
+            if (nextSymbol == null || nextPattern == null) {
+              setState(() {});
+              return;
+            }
+            final other = _conflictFor(nextSymbol, nextPattern);
+            if (other != null) {
+              final proceed = await showDialog<bool>(
+                context: context,
+                builder: (confirmContext) => AlertDialog(
+                  title: Text(
+                    context.tr('Tín hiệu bị trùng', 'Duplicate signal'),
+                  ),
+                  content: Text(
+                    context.tr(
+                      'Tín hiệu "$nextPattern" đã được dùng cho "$other". Hai '
+                          'ký hiệu cùng tín hiệu sẽ gây nhầm lẫn khi thu. Vẫn '
+                          'lưu?',
+                      'The signal "$nextPattern" is already used by "$other". '
+                          'Two symbols with the same signal are ambiguous when '
+                          'copying. Save anyway?',
+                    ),
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(confirmContext).pop(false),
+                      child: Text(context.tr('Quay lại', 'Go back')),
+                    ),
+                    FilledButton(
+                      key: const Key('customSymbolConfirmDuplicate'),
+                      onPressed: () => Navigator.of(confirmContext).pop(true),
+                      child: Text(context.tr('Vẫn lưu', 'Save anyway')),
+                    ),
+                  ],
+                ),
+              );
+              if (proceed != true) return;
+            }
+            if (!context.mounted) return;
+            Navigator.of(
+              context,
+            ).pop((symbol: nextSymbol, pattern: nextPattern));
+          },
+          child: Text(context.tr('Lưu', 'Save')),
+        ),
+      ],
     );
   }
 }

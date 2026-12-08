@@ -93,6 +93,9 @@ final class SynthesizedAudio {
 /// Renders a scheduled Morse message to mono Float32 PCM.
 ///
 /// Marks get a raised-cosine envelope to avoid key clicks; gaps are silence.
+/// When the receiver simulation is active, the marked elements are normalized
+/// back to [ToneConfig.amplitude] so noise, fading and AGC colour do not make
+/// one transmission noticeably louder or quieter than the next.
 SynthesizedAudio synthesizeMorse(
   ScheduleResult schedule, {
   ToneConfig config = const ToneConfig(),
@@ -103,23 +106,57 @@ SynthesizedAudio synthesizeMorse(
     config.sampleRate,
   );
   final output = Float32List(totalSamples);
+  final marks = <(int, int)>[];
   var offset = 0;
 
   for (final segment in schedule.segments) {
     final count = _samplesForDuration(segment.duration, config.sampleRate);
     if (segment.on) {
       _writeTone(output, offset, count, config);
+      marks.add((offset, count));
     }
     offset += count;
   }
 
+  final samples = radio.enabled
+      ? _normalizeMarkPeak(
+          applyRadio(output, sampleRate: config.sampleRate, config: radio),
+          marks,
+          config.amplitude,
+        )
+      : output;
+
   return SynthesizedAudio(
-    samples: radio.enabled
-        ? applyRadio(output, sampleRate: config.sampleRate, config: radio)
-        : output,
+    samples: samples,
     sampleRate: config.sampleRate,
     tone: config,
   );
+}
+
+/// Scales the marked elements of [samples] to a consistent [targetPeak].
+Float32List _normalizeMarkPeak(
+  Float32List samples,
+  List<(int, int)> marks,
+  double targetPeak,
+) {
+  var peak = 0.0;
+  for (final (offset, count) in marks) {
+    final end = math.min(samples.length, offset + count);
+    for (var i = offset; i < end; i++) {
+      final value = samples[i].abs();
+      if (value > peak) peak = value;
+    }
+  }
+  if (peak <= 0) return samples;
+
+  final gain = (targetPeak / peak).clamp(0.5, 1.8);
+  if ((gain - 1).abs() < 0.005) return samples;
+
+  final normalized = Float32List(samples.length);
+  for (var i = 0; i < samples.length; i++) {
+    normalized[i] = (samples[i] * gain).clamp(-1.0, 1.0);
+  }
+  return normalized;
 }
 
 /// Renders a continuous sine tone of [duration] for calibration and testing.

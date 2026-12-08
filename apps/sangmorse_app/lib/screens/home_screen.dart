@@ -7,6 +7,7 @@ import 'package:ui_kit/ui_kit.dart';
 
 import '../audio/morse_player.dart';
 import '../audio/playback_tracker.dart';
+import '../data/custom_symbols.dart';
 import '../data/progress_controller.dart';
 import '../data/progress_models.dart';
 import '../l10n/app_language.dart';
@@ -55,6 +56,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _farnsworth = false;
   double _farnsworthWpm = 12;
   NumeralStyle _numeralStyle = NumeralStyle.full;
+  Map<String, String> _customSymbols = const {};
   bool _isPlaying = false;
   String? _error;
   String? _practiceTarget;
@@ -111,6 +113,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _farnsworth = settings.farnsworth;
     _farnsworthWpm = settings.farnsworthWpm;
     _numeralStyle = settings.numeralStyle;
+    _customSymbols = settings.customSymbols;
     _radioEnabled = settings.radioEnabled;
     _radioNoise = settings.radioNoise;
     _radioFading = settings.radioFading;
@@ -163,6 +166,7 @@ class _HomeScreenState extends State<HomeScreen> {
           farnsworth: _farnsworth,
           farnsworthWpm: _farnsworthWpm,
           numeralStyle: _numeralStyle,
+          customSymbols: progress.data.settings.customSymbols,
           radioEnabled: _radioEnabled,
           radioNoise: _radioNoise,
           radioFading: _radioFading,
@@ -200,13 +204,23 @@ class _HomeScreenState extends State<HomeScreen> {
     farnsworthWpm: _farnsworth ? _effectiveWpm : null,
   );
 
-  BanDien get _dien =>
-      BanDien.fromInput(_messageController.text, numeralStyle: _numeralStyle);
+  MorseAlphabet get _alphabet =>
+      alphabetFor(_numeralStyle, customSymbols: _customSymbols);
+
+  BanDien get _dien => BanDien.fromInput(
+    _messageController.text,
+    numeralStyle: _numeralStyle,
+    alphabet: _alphabet,
+  );
 
   bool get _canPlay => _dien.hasContent;
 
   Future<void> _play(String text) async {
-    final dien = BanDien.fromInput(text, numeralStyle: _numeralStyle);
+    final dien = BanDien.fromInput(
+      text,
+      numeralStyle: _numeralStyle,
+      alphabet: _alphabet,
+    );
     if (!dien.hasContent) {
       setState(
         () => _error = context.tr(
@@ -235,6 +249,7 @@ class _HomeScreenState extends State<HomeScreen> {
         frequencyHz: _tone,
         farnsworthWpm: _farnsworth ? _effectiveWpm : null,
         numeralStyle: _numeralStyle,
+        alphabet: _alphabet,
       );
     } on MorseAudioException catch (error) {
       logEvent('home.play_failed', error.cause ?? error);
@@ -279,6 +294,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final normalized = BanDien.normalize(
       _messageController.text,
       numeralStyle: _numeralStyle,
+      alphabet: _alphabet,
     );
     _messageController.value = TextEditingValue(
       text: normalized.body,
@@ -291,7 +307,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _randomMessage() {
     final message = generateMessage(
       const MessageConfig(groups: 5, groupSize: 5),
-      alphabet: _dien.alphabet,
+      alphabet: _alphabet,
     );
     _messageController.value = TextEditingValue(
       text: message.text,
@@ -342,6 +358,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final input = BanDien.fromInput(
       _answerController.text,
       numeralStyle: _numeralStyle,
+      alphabet: _alphabet,
     ).scoringTarget;
     final report = score(target, input);
     setState(() => _report = report);
@@ -676,13 +693,14 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
             const SizedBox(height: 8),
-            MorsePlaybackMonitor(
-              tracker: _playback,
-              text: dien.playable,
-              compact: true,
-            ),
+            MorsePlaybackMonitor(tracker: _playback, compact: true),
             const SizedBox(height: 8),
-            _MorsePreview(text: dien.body, alphabet: dien.alphabet),
+            _MorsePreview(
+              text: dien.body,
+              alphabet: dien.alphabet,
+              tracker: _playback,
+              startIndex: 1,
+            ),
           ],
         ),
       ),
@@ -1990,10 +2008,19 @@ class _SliderRow extends StatelessWidget {
 }
 
 class _MorsePreview extends StatelessWidget {
-  const _MorsePreview({required this.text, required this.alphabet});
+  const _MorsePreview({
+    required this.text,
+    required this.alphabet,
+    this.tracker,
+    this.startIndex = 0,
+  });
 
   final String text;
   final MorseAlphabet alphabet;
+  final PlaybackTracker? tracker;
+
+  /// Tracker index of the first visible character.
+  final int startIndex;
 
   @override
   Widget build(BuildContext context) {
@@ -2016,32 +2043,55 @@ class _MorsePreview extends StatelessWidget {
       );
     }
 
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      children: [
-        for (final char in visible)
-          _MorseCell(character: char, pattern: alphabet.codeFor(char) ?? '?'),
-        if (characters.length > visible.length)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            child: Text(
-              '+${characters.length - visible.length}',
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+    Widget cells(BuildContext context) {
+      final index = tracker?.characterIndex;
+      final keyDown = tracker?.keyDown ?? false;
+      return Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          for (var i = 0; i < visible.length; i++)
+            _MorseCell(
+              character: visible[i],
+              pattern: alphabet.codeFor(visible[i]) ?? '?',
+              current: index == startIndex + i,
+              keyDown: keyDown,
+            ),
+          if (characters.length > visible.length)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Text(
+                '+${characters.length - visible.length}',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
-          ),
-      ],
+        ],
+      );
+    }
+
+    final source = tracker;
+    if (source == null) return cells(context);
+    return AnimatedBuilder(
+      animation: source,
+      builder: (context, _) => cells(context),
     );
   }
 }
 
 class _MorseCell extends StatelessWidget {
-  const _MorseCell({required this.character, required this.pattern});
+  const _MorseCell({
+    required this.character,
+    required this.pattern,
+    this.current = false,
+    this.keyDown = false,
+  });
 
   final String character;
   final String pattern;
+  final bool current;
+  final bool keyDown;
 
   @override
   Widget build(BuildContext context) {
@@ -2050,20 +2100,37 @@ class _MorseCell extends StatelessWidget {
       width: 52,
       padding: const EdgeInsets.symmetric(vertical: 6),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerLow,
+        color: current
+            ? (keyDown
+                  ? theme.colorScheme.primary
+                  : theme.colorScheme.primaryContainer)
+            : theme.colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(AppRadii.chip),
-        border: Border.all(color: theme.colorScheme.outlineVariant),
+        border: Border.all(
+          color: current
+              ? theme.colorScheme.primary
+              : theme.colorScheme.outlineVariant,
+          width: current ? 1.6 : 1,
+        ),
       ),
       child: Column(
         children: [
-          Text(character, style: theme.textTheme.titleMedium),
+          Text(
+            character,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: current ? FontWeight.w800 : null,
+              color: current && keyDown ? theme.colorScheme.onPrimary : null,
+            ),
+          ),
           const SizedBox(height: 2),
           Text(
             pattern.replaceAll('.', '·').replaceAll('-', '−'),
             style: TextStyle(
               fontFamily: AppTheme.monoFamily,
               fontSize: 11,
-              color: theme.colorScheme.primary,
+              color: current && keyDown
+                  ? theme.colorScheme.onPrimary
+                  : theme.colorScheme.primary,
               letterSpacing: 0.8,
             ),
           ),

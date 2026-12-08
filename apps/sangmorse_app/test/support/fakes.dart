@@ -14,6 +14,7 @@ import 'package:morse_core/morse_core.dart';
 final class FakeMorsePlayer implements MorsePlayer {
   final List<String> played = [];
   final List<NumeralStyle> playedStyles = [];
+  final List<MorseAlphabet?> playedAlphabets = [];
   final List<({String label, String pattern})> patterns = [];
   final List<({double frequencyHz, double amplitude, Duration duration})>
   tones = [];
@@ -31,9 +32,11 @@ final class FakeMorsePlayer implements MorsePlayer {
     double? farnsworthWpm,
     double amplitude = 0.8,
     NumeralStyle numeralStyle = NumeralStyle.full,
+    MorseAlphabet? alphabet,
   }) async {
     played.add(text);
     playedStyles.add(numeralStyle);
+    playedAlphabets.add(alphabet);
   }
 
   @override

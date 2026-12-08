@@ -5,6 +5,7 @@ import 'package:morse_core/morse_core.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import '../audio/morse_player.dart';
+import '../data/custom_symbols.dart';
 import '../data/progress_controller.dart';
 import '../l10n/app_language.dart';
 
@@ -53,13 +54,18 @@ class _SrsScreenState extends State<SrsScreen> {
     super.dispose();
   }
 
+  MorseAlphabet get _alphabet => alphabetFor(
+    NumeralStyle.full,
+    customSymbols: widget.controller.data.settings.customSymbols,
+  );
+
   Future<void> _play(SrsCard card) async {
     setState(() {
       _playing = true;
       _error = null;
     });
     try {
-      final pattern = MorseAlphabet.itu.codeFor(card.character);
+      final pattern = _alphabet.codeFor(card.character);
       if (pattern == null) {
         throw StateError(
           context.tr(
@@ -137,7 +143,7 @@ class _SrsScreenState extends State<SrsScreen> {
 
   Widget _buildCard(BuildContext context, ThemeData theme) {
     final card = _session[_index];
-    final pattern = MorseAlphabet.itu.codeFor(card.character) ?? '?';
+    final pattern = _alphabet.codeFor(card.character) ?? '?';
     final progress = '${_index + 1}/${_session.length}';
 
     return Column(

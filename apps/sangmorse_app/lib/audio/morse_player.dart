@@ -36,6 +36,7 @@ abstract interface class MorsePlayer {
     double? farnsworthWpm,
     double amplitude = 0.8,
     NumeralStyle numeralStyle = NumeralStyle.full,
+    MorseAlphabet? alphabet,
   });
 
   /// Renders and plays a raw Morse [pattern] (dots and dashes).
@@ -94,8 +95,13 @@ final class SoLoudMorsePlayer implements MorsePlayer {
     double? farnsworthWpm,
     double amplitude = 0.8,
     NumeralStyle numeralStyle = NumeralStyle.full,
+    MorseAlphabet? alphabet,
   }) {
-    final dien = BanDien.fromInput(text, numeralStyle: numeralStyle);
+    final dien = BanDien.fromInput(
+      text,
+      numeralStyle: numeralStyle,
+      alphabet: alphabet,
+    );
     if (!dien.hasContent) {
       throw const MorseAudioException(
         'Bản điện không có nội dung. Hãy nhập ký tự rồi phát lại.',

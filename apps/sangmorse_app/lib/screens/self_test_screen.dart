@@ -6,6 +6,7 @@ import 'package:ui_kit/ui_kit.dart';
 
 import '../audio/morse_player.dart';
 import '../audio/playback_tracker.dart';
+import '../data/custom_symbols.dart';
 import '../data/progress_controller.dart';
 import '../data/progress_models.dart';
 import '../l10n/app_language.dart';
@@ -63,6 +64,7 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
   late int _timeLimitMinutes;
   MessageKind _kind = MessageKind.letters;
   NumeralStyle _numeralStyle = NumeralStyle.full;
+  Map<String, String> _customSymbols = const {};
   int _replaysAllowed = 1;
   int _replaysUsed = 0;
 
@@ -93,6 +95,7 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
         .toDouble();
     _tone = settings?.toneHz ?? 650;
     _numeralStyle = settings?.numeralStyle ?? NumeralStyle.full;
+    _customSymbols = settings?.customSymbols ?? const {};
     _revealDuring = settings?.revealAnswersDuringTest ?? false;
     _revealAfter = settings?.revealAnswersAfterTest ?? true;
     final progress = widget.progress;
@@ -115,6 +118,7 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
       _wpm = progress.data.settings.wpm.clamp(15.0, 50.0).toDouble();
       _tone = progress.data.settings.toneHz;
       _numeralStyle = progress.data.settings.numeralStyle;
+      _customSymbols = progress.data.settings.customSymbols;
       _revealDuring = progress.data.settings.revealAnswersDuringTest;
       _revealAfter = progress.data.settings.revealAnswersAfterTest;
     });
@@ -133,9 +137,8 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
 
   int get _secondsLeft => _remainingSeconds.clamp(0, 1 << 30);
 
-  MorseAlphabet get _alphabet => _numeralStyle == NumeralStyle.abbreviated
-      ? MorseAlphabet.abbreviatedNumerals
-      : MorseAlphabet.itu;
+  MorseAlphabet get _alphabet =>
+      alphabetFor(_numeralStyle, customSymbols: _customSymbols);
 
   void _start() {
     _ticker?.cancel();
@@ -145,6 +148,7 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
     if (settings != null) {
       _revealDuring = settings.revealAnswersDuringTest;
       _revealAfter = settings.revealAnswersAfterTest;
+      _customSymbols = settings.customSymbols;
     }
     final generated = generateMessage(
       MessageConfig(groups: _groups, groupSize: _groupSize, kind: _kind),
@@ -199,7 +203,11 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
 
     _playTimer?.cancel();
     _playback.stop();
-    final dien = BanDien.fromGenerated(target, numeralStyle: _numeralStyle);
+    final dien = BanDien.fromGenerated(
+      target,
+      numeralStyle: _numeralStyle,
+      alphabet: _alphabet,
+    );
     final schedule = scheduleText(
       dien.playable,
       TimingConfig(wpm: _wpm),
@@ -215,6 +223,7 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
         wpm: _wpm,
         frequencyHz: _tone,
         numeralStyle: _numeralStyle,
+        alphabet: _alphabet,
       );
     } on MorseAudioException catch (error) {
       logEvent('self_test.play_failed', error.cause ?? error);
@@ -259,6 +268,7 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
     final input = BanDien.fromInput(
       _answer.text,
       numeralStyle: _numeralStyle,
+      alphabet: _alphabet,
     ).scoringTarget;
     final report = score(target, input);
     final diff = diffCharacters(target, input);
@@ -551,6 +561,11 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
   Widget _buildRunning(BuildContext context) {
     final theme = Theme.of(context);
     final lowTime = _remainingSeconds <= 60;
+    final playable = BanDien.fromGenerated(
+      _target ?? '',
+      numeralStyle: _numeralStyle,
+      alphabet: _alphabet,
+    ).playable;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -646,11 +661,11 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
                           ],
                         ),
                         const SizedBox(height: 6),
-                        SelectableText(
-                          BanDien.fromGenerated(
-                            _target ?? '',
-                            numeralStyle: _numeralStyle,
-                          ).playable,
+                        MorsePlaybackText(
+                          key: const Key('selfTestRevealText'),
+                          tracker: _playback,
+                          text: playable,
+                          selectable: true,
                           style: TextStyle(
                             fontFamily: AppTheme.monoFamily,
                             fontSize: 15,
@@ -659,14 +674,7 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
                           ),
                         ),
                         const SizedBox(height: 8),
-                        MorsePlaybackMonitor(
-                          tracker: _playback,
-                          text: BanDien.fromGenerated(
-                            _target ?? '',
-                            numeralStyle: _numeralStyle,
-                          ).playable,
-                          compact: true,
-                        ),
+                        MorsePlaybackMonitor(tracker: _playback, compact: true),
                       ],
                     ),
                   ),
@@ -865,6 +873,7 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
                     BanDien.fromGenerated(
                       _target ?? '',
                       numeralStyle: _numeralStyle,
+                      alphabet: _alphabet,
                     ).playable,
                     style: TextStyle(
                       fontFamily: AppTheme.monoFamily,

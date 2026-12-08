@@ -7,15 +7,16 @@ import '../l10n/app_language.dart';
 /// Shows which character of a transmission is being keyed right now.
 ///
 /// The framed [text] may include the `=` and `+` markers; whitespace is skipped
-/// because the encoder counts only encoded characters. The strip highlights the
+/// because the encoder counts only encoded characters. The text highlights the
 /// same zero-based index that [PlaybackTracker] reports.
-class MorsePlaybackMonitor extends StatelessWidget {
-  /// Creates a monitor.
-  const MorsePlaybackMonitor({
+class MorsePlaybackText extends StatelessWidget {
+  /// Creates a highlighted playback text.
+  const MorsePlaybackText({
     super.key,
     required this.tracker,
     required this.text,
-    this.compact = false,
+    this.style,
+    this.selectable = false,
   });
 
   /// Playback position source.
@@ -23,6 +24,76 @@ class MorsePlaybackMonitor extends StatelessWidget {
 
   /// Framed transmission that is being played.
   final String text;
+
+  /// Base text style.
+  final TextStyle? style;
+
+  /// Whether the text can be selected and copied.
+  final bool selectable;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return AnimatedBuilder(
+      animation: tracker,
+      builder: (context, _) {
+        final currentIndex = tracker.characterIndex;
+        final keyDown = tracker.keyDown;
+        final spans = <InlineSpan>[];
+        var index = 0;
+        for (final rune in text.runes) {
+          final char = String.fromCharCode(rune);
+          if (char.trim().isEmpty) {
+            spans.add(TextSpan(text: char));
+            continue;
+          }
+          final current = index == currentIndex;
+          spans.add(
+            TextSpan(
+              text: char,
+              style: current
+                  ? TextStyle(
+                      color: keyDown
+                          ? theme.colorScheme.onPrimary
+                          : theme.colorScheme.onPrimaryContainer,
+                      backgroundColor: keyDown
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.primaryContainer,
+                      fontWeight: FontWeight.w800,
+                      decoration: TextDecoration.underline,
+                      decorationColor: theme.colorScheme.primary,
+                      decorationThickness: 2.2,
+                    )
+                  : null,
+            ),
+          );
+          index++;
+        }
+
+        final rich = TextSpan(style: style, children: spans);
+        if (selectable) {
+          return SelectableText.rich(rich);
+        }
+        return Text.rich(rich);
+      },
+    );
+  }
+}
+
+/// Live playback status: the keyed character, its pattern and progress.
+///
+/// The transmission itself is rendered by [MorsePlaybackText], so nothing here
+/// scrolls under the answer.
+class MorsePlaybackMonitor extends StatelessWidget {
+  /// Creates a monitor.
+  const MorsePlaybackMonitor({
+    super.key,
+    required this.tracker,
+    this.compact = false,
+  });
+
+  /// Playback position source.
+  final PlaybackTracker tracker;
 
   /// Uses a denser layout for a card footer.
   final bool compact;
@@ -109,118 +180,10 @@ class MorsePlaybackMonitor extends StatelessWidget {
                   minHeight: 5,
                 ),
               ),
-              const SizedBox(height: 9),
-              SizedBox(
-                height: 34,
-                child: _TrackedStrip(
-                  text: text,
-                  currentIndex: index,
-                  keyDown: tracker.keyDown,
-                ),
-              ),
             ],
           ),
         );
       },
-    );
-  }
-}
-
-class _TrackedStrip extends StatefulWidget {
-  const _TrackedStrip({
-    required this.text,
-    required this.currentIndex,
-    required this.keyDown,
-  });
-
-  final String text;
-  final int? currentIndex;
-  final bool keyDown;
-
-  @override
-  State<_TrackedStrip> createState() => _TrackedStripState();
-}
-
-class _TrackedStripState extends State<_TrackedStrip> {
-  final ScrollController _scroll = ScrollController();
-
-  @override
-  void didUpdateWidget(covariant _TrackedStrip oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.currentIndex != oldWidget.currentIndex &&
-        widget.currentIndex != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _follow());
-    }
-  }
-
-  void _follow() {
-    if (!_scroll.hasClients) return;
-    final target = (widget.currentIndex! * 28.0) - 80;
-    final max = _scroll.position.maxScrollExtent;
-    _scroll.animateTo(
-      target.clamp(0, max),
-      duration: const Duration(milliseconds: 180),
-      curve: Curves.easeOut,
-    );
-  }
-
-  @override
-  void dispose() {
-    _scroll.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cells = <Widget>[];
-    var index = 0;
-    for (final rune in widget.text.runes) {
-      final char = String.fromCharCode(rune);
-      if (char.trim().isEmpty) {
-        cells.add(const SizedBox(width: 8));
-        continue;
-      }
-      final current = index == widget.currentIndex;
-      cells.add(
-        Container(
-          width: 22,
-          height: 30,
-          margin: const EdgeInsets.symmetric(horizontal: 1),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: current
-                ? (widget.keyDown
-                      ? theme.colorScheme.primary
-                      : theme.colorScheme.primaryContainer)
-                : theme.colorScheme.surface,
-            borderRadius: BorderRadius.circular(4),
-            border: Border.all(
-              color: current
-                  ? theme.colorScheme.primary
-                  : theme.colorScheme.outlineVariant,
-            ),
-          ),
-          child: Text(
-            char,
-            style: TextStyle(
-              fontFamily: AppTheme.monoFamily,
-              fontSize: 12,
-              fontWeight: current ? FontWeight.w800 : FontWeight.w500,
-              color: current && widget.keyDown
-                  ? theme.colorScheme.onPrimary
-                  : theme.colorScheme.onSurface,
-            ),
-          ),
-        ),
-      );
-      index++;
-    }
-
-    return ListView(
-      controller: _scroll,
-      scrollDirection: Axis.horizontal,
-      children: cells,
     );
   }
 }

@@ -28,7 +28,7 @@ nghe. Ứng dụng sinh bản điện Morse tái lặp được theo seed, phát
 gian chuẩn PARIS, mô phỏng máy thu sóng ngắn, chấm từng ký tự và có thể tổ chức
 một ca thi LAN hoàn chỉnh với kết quả ký Ed25519.
 
-Bản phát hành hiện tại là **0.1.5** cho **Android** và **Windows x64**. Toàn bộ
+Bản phát hành hiện tại là **0.1.6** cho **Android** và **Windows x64**. Toàn bộ
 mã nguồn nằm trong workspace Dart/Flutter để dùng chung lõi cho app, server thi
 LAN và các công cụ dòng lệnh.
 
@@ -54,8 +54,10 @@ LAN và các công cụ dòng lệnh.
 - **Tự kiểm tra** — đề 5–50 nhóm, giới hạn nghe lại, hết giờ tự nộp, so sánh với
   lần trước và tùy chọn hiện đáp án trong lúc làm hoặc sau khi nộp. Ca thi giáo
   viên trên LAN luôn giữ kín đáp án.
-- **Theo dõi nốt đang phát** — khi phát bản điện, màn luyện hiển thị ký tự hiện
-  tại, mẫu Morse và tiến trình phát.
+- **Theo dõi nốt đang phát** — khi phát bản điện, đáp án đang hiển thị được tô
+  sáng đúng ký tự đang phát, kèm mẫu Morse và tiến trình phát.
+- **Ký hiệu tự tạo** — thêm ký tự mới hoặc đổi tín hiệu có sẵn trong Cài đặt, có
+  cảnh báo trước khi lưu nếu tín hiệu bị trùng.
 - **Thi LAN** — dashboard giáo viên, mã vào thi và QR, roster CSV, lệnh trực tiếp,
   kết quả ký Ed25519, chuỗi audit, phúc khảo và báo cáo PDF.
 - **Giao diện song ngữ** — chuyển Việt/Anh tức thời và lưu lựa chọn. Mọi màn hình
@@ -68,8 +70,8 @@ LAN và các công cụ dòng lệnh.
 
 | Nền tảng | Tệp | Ghi chú |
 | --- | --- | --- |
-| Windows 10/11 x64 | `Sangmorse-0.1.5-windows-x64.zip` | Giải nén, chạy `Sangmorse\sangmorse_app.exe` |
-| Android 6.0+ | `Sangmorse-0.1.5-android.apk` | Cần bật "Cài đặt từ nguồn không xác định" |
+| Windows 10/11 x64 | `Sangmorse-0.1.6-windows-x64.zip` | Giải nén, chạy `Sangmorse\sangmorse_app.exe` |
+| Android 6.0+ | `Sangmorse-0.1.6-android.apk` | Cần bật "Cài đặt từ nguồn không xác định" |
 
 Checksum, bản cũ và ghi chú chi tiết nằm trên
 [trang phát hành](https://github.com/GnasValluk/Sangmorse/releases).

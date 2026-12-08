@@ -5,6 +5,7 @@ import 'package:morse_core/morse_core.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import '../audio/morse_player.dart';
+import '../data/custom_symbols.dart';
 import '../data/progress_controller.dart';
 import '../data/progress_models.dart';
 import '../l10n/app_language.dart';
@@ -55,6 +56,11 @@ class _KochScreenState extends State<KochScreen> {
 
   KochState get _state => widget.controller.data.koch;
 
+  MorseAlphabet get _alphabet => alphabetFor(
+    widget.controller.data.settings.numeralStyle,
+    customSymbols: widget.controller.data.settings.customSymbols,
+  );
+
   Future<void> _start() async {
     _timer?.cancel();
     final generated = generateMessage(
@@ -64,6 +70,7 @@ class _KochScreenState extends State<KochScreen> {
         kind: MessageKind.custom,
         customAlphabet: _state.characters.join(),
       ),
+      alphabet: _alphabet,
       seed: widget.seed,
     );
     setState(() {
@@ -79,6 +86,8 @@ class _KochScreenState extends State<KochScreen> {
         text: generated.text,
         wpm: _state.wpm,
         frequencyHz: widget.controller.data.settings.toneHz,
+        numeralStyle: widget.controller.data.settings.numeralStyle,
+        alphabet: _alphabet,
       );
     } on MorseAudioException catch (error) {
       if (!mounted) return;
@@ -99,7 +108,11 @@ class _KochScreenState extends State<KochScreen> {
       return;
     }
     if (!mounted) return;
-    final dien = BanDien.fromGenerated(generated.text);
+    final dien = BanDien.fromGenerated(
+      generated.text,
+      numeralStyle: widget.controller.data.settings.numeralStyle,
+      alphabet: _alphabet,
+    );
     final duration = scheduleText(
       dien.playable,
       TimingConfig(wpm: _state.wpm),

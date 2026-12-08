@@ -63,6 +63,29 @@ void main() {
       expect(audio.nonZeroSampleCount, greaterThan(0));
     });
 
+    test('receiver colour keeps a consistent marked-element peak', () {
+      final schedule = scheduleText('PARIS PARIS', TimingConfig(wpm: 20));
+      final clean = synthesizeMorse(
+        schedule,
+        config: const ToneConfig(amplitude: 0.8),
+      );
+      final radio = synthesizeMorse(
+        schedule,
+        config: const ToneConfig(amplitude: 0.8),
+        radio: const RadioConfig(
+          enabled: true,
+          noise: 0.6,
+          fading: 0.8,
+          crackle: 0.5,
+          seed: 99,
+        ),
+      );
+
+      expect(clean.peak, closeTo(0.8, 0.02));
+      expect(radio.peak, closeTo(0.8, 0.12));
+      expect(radio.peak, lessThanOrEqualTo(1));
+    });
+
     test('Farnsworth audio is longer with the same mark durations', () {
       const text = 'PARIS PARIS';
       final plain = synthesizeMorse(scheduleText(text, TimingConfig(wpm: 25)));

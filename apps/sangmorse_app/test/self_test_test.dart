@@ -193,6 +193,44 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('custom symbols are used for playback', (tester) async {
+    final controller = _controller();
+    await controller.load();
+    await controller.updateSettings(
+      controller.data.settings.copyWith(customSymbols: {'A': '-.-.'}),
+    );
+    final player = FakeMorsePlayer();
+    await _pump(tester, MorsePlayerFixture(player, controller));
+
+    await tester.tap(find.byKey(const Key('selfTestStart')));
+    await tester.pump();
+
+    expect(player.playedAlphabets.single?.codeFor('A'), '-.-.');
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('reveals the answer as highlighted playback text', (
+    tester,
+  ) async {
+    final controller = _controller();
+    await controller.load();
+    await controller.updateSettings(
+      controller.data.settings.copyWith(revealAnswersDuringTest: true),
+    );
+    final player = FakeMorsePlayer();
+    await _pump(tester, MorsePlayerFixture(player, controller));
+
+    await tester.tap(find.byKey(const Key('selfTestStart')));
+    await tester.pump();
+
+    expect(find.byKey(const Key('selfTestRevealDuring')), findsOneWidget);
+    expect(find.byKey(const Key('selfTestRevealText')), findsOneWidget);
+    expect(find.byKey(const Key('playbackTracker')), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('the default exercise has 50 groups', (tester) async {
     tester.view.physicalSize = const Size(1000, 1400);
     tester.view.devicePixelRatio = 1;

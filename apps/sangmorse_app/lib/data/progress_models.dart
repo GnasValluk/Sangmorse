@@ -1,6 +1,8 @@
 import 'package:audio_engine/audio_engine.dart';
 import 'package:morse_core/morse_core.dart';
 
+import 'custom_symbols.dart';
+
 /// One completed training attempt, stored locally on the device.
 final class PracticeAttempt {
   /// Creates an attempt.
@@ -153,6 +155,7 @@ final class LearnerSettings {
     this.farnsworth = false,
     this.farnsworthWpm = 12,
     this.numeralStyle = NumeralStyle.full,
+    this.customSymbols = const {},
     this.radioEnabled = false,
     this.radioNoise = 0.35,
     this.radioFading = 0.28,
@@ -182,6 +185,10 @@ final class LearnerSettings {
       farnsworth: json['farnsworth'] == true,
       farnsworthWpm: farnsworthWpm,
       numeralStyle: NumeralStyle.fromName(json['numeralStyle'] as String?),
+      customSymbols: normalizeCustomSymbols({
+        for (final entry in _map(json['customSymbols']).entries)
+          entry.key: entry.value.toString(),
+      }),
       radioEnabled: json['radioEnabled'] == true,
       radioNoise: _double(
         json['radioNoise'],
@@ -235,6 +242,9 @@ final class LearnerSettings {
   /// Digit style used for bản điện previews and generated exercises.
   final NumeralStyle numeralStyle;
 
+  /// Learner-defined Morse symbols and overrides, keyed by character.
+  final Map<String, String> customSymbols;
+
   /// Whether the shortwave receiver simulation is active.
   final bool radioEnabled;
 
@@ -286,6 +296,7 @@ final class LearnerSettings {
     'farnsworth': farnsworth,
     'farnsworthWpm': farnsworthWpm,
     'numeralStyle': numeralStyle.name,
+    'customSymbols': customSymbols,
     'radioEnabled': radioEnabled,
     'radioNoise': radioNoise,
     'radioFading': radioFading,
@@ -306,6 +317,7 @@ final class LearnerSettings {
     bool? farnsworth,
     double? farnsworthWpm,
     NumeralStyle? numeralStyle,
+    Map<String, String>? customSymbols,
     bool? radioEnabled,
     double? radioNoise,
     double? radioFading,
@@ -324,6 +336,7 @@ final class LearnerSettings {
       farnsworth: farnsworth ?? this.farnsworth,
       farnsworthWpm: farnsworthWpm ?? this.farnsworthWpm,
       numeralStyle: numeralStyle ?? this.numeralStyle,
+      customSymbols: customSymbols ?? this.customSymbols,
       radioEnabled: radioEnabled ?? this.radioEnabled,
       radioNoise: radioNoise ?? this.radioNoise,
       radioFading: radioFading ?? this.radioFading,
@@ -413,7 +426,7 @@ final class ProgressData {
 
   /// Persisted JSON representation.
   Map<String, Object?> toJson() => {
-    'version': 2,
+    'version': 3,
     'settings': settings.toJson(),
     'attempts': [for (final attempt in attempts) attempt.toJson()],
     'cards': [for (final card in deck.cards) _cardToJson(card)],

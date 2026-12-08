@@ -63,6 +63,7 @@ final class BanDien {
     required this.body,
     this.groupSize = 5,
     this.numeralStyle = NumeralStyle.full,
+    this.customAlphabet,
   });
 
   /// Parses free-form [input] without regrouping it.
@@ -74,11 +75,13 @@ final class BanDien {
     String input, {
     int groupSize = 5,
     NumeralStyle numeralStyle = NumeralStyle.full,
+    MorseAlphabet? alphabet,
   }) {
     return BanDien(
-      body: cleanBody(input),
+      body: cleanBody(input, alphabet: alphabet),
       groupSize: groupSize,
       numeralStyle: numeralStyle,
+      customAlphabet: alphabet,
     );
   }
 
@@ -87,11 +90,13 @@ final class BanDien {
     String message, {
     int groupSize = 5,
     NumeralStyle numeralStyle = NumeralStyle.full,
+    MorseAlphabet? alphabet,
   }) {
     return BanDien.fromInput(
       message,
       groupSize: groupSize,
       numeralStyle: numeralStyle,
+      alphabet: alphabet,
     );
   }
 
@@ -102,12 +107,14 @@ final class BanDien {
     String input, {
     int groupSize = 5,
     NumeralStyle numeralStyle = NumeralStyle.full,
+    MorseAlphabet? alphabet,
     bool regroup = true,
   }) {
     final parsed = BanDien.fromInput(
       input,
       groupSize: groupSize,
       numeralStyle: numeralStyle,
+      alphabet: alphabet,
     );
     if (!regroup) return parsed;
     return parsed.regrouped();
@@ -122,10 +129,15 @@ final class BanDien {
   /// Digit style used for previews and encoding.
   final NumeralStyle numeralStyle;
 
-  /// The alphabet matching [numeralStyle].
-  MorseAlphabet get alphabet => numeralStyle == NumeralStyle.abbreviated
-      ? MorseAlphabet.abbreviatedNumerals
-      : MorseAlphabet.itu;
+  /// Optional alphabet with learner-defined symbols and overrides.
+  final MorseAlphabet? customAlphabet;
+
+  /// The alphabet matching [numeralStyle], including [customAlphabet] when set.
+  MorseAlphabet get alphabet =>
+      customAlphabet ??
+      (numeralStyle == NumeralStyle.abbreviated
+          ? MorseAlphabet.abbreviatedNumerals
+          : MorseAlphabet.itu);
 
   /// Whether the body contains at least one supported character.
   bool get hasContent => body.isNotEmpty;
@@ -155,14 +167,19 @@ final class BanDien {
 
   /// Returns a copy with a different [body].
   BanDien withBody(String newBody) => BanDien(
-    body: cleanBody(newBody),
+    body: cleanBody(newBody, alphabet: customAlphabet),
     groupSize: groupSize,
     numeralStyle: numeralStyle,
+    customAlphabet: customAlphabet,
   );
 
   /// Returns a copy using [style].
-  BanDien withNumeralStyle(NumeralStyle style) =>
-      BanDien(body: body, groupSize: groupSize, numeralStyle: style);
+  BanDien withNumeralStyle(NumeralStyle style) => BanDien(
+    body: body,
+    groupSize: groupSize,
+    numeralStyle: style,
+    customAlphabet: customAlphabet,
+  );
 
   /// Regroups the body into blocks of [groupSize] characters.
   BanDien regrouped() {
@@ -177,11 +194,13 @@ final class BanDien {
       body: buffer.toString(),
       groupSize: groupSize,
       numeralStyle: numeralStyle,
+      customAlphabet: customAlphabet,
     );
   }
 
   /// Removes markers, diacritics and unsupported characters from [input].
-  static String cleanBody(String input) {
+  static String cleanBody(String input, {MorseAlphabet? alphabet}) {
+    final supported = alphabet ?? MorseAlphabet.itu;
     var normalized = stripVietnameseDiacritics(input).toUpperCase();
 
     // Learners often paste the whole bản điện including its markers.
@@ -198,7 +217,7 @@ final class BanDien {
       final buffer = StringBuffer();
       for (final rune in token.runes) {
         final char = String.fromCharCode(rune);
-        if (MorseAlphabet.itu.supports(char)) buffer.write(char);
+        if (supported.supports(char)) buffer.write(char);
       }
       if (buffer.isNotEmpty) cleaned.add(buffer.toString());
     }

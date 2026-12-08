@@ -137,7 +137,7 @@ Float32List applyRadio(
 
   final noiseAmp = 0.095 * config.noise;
   final rumbleAmp = 0.05 * config.noise;
-  final fadeDepth = 0.92 * config.fading;
+  final fadeDepth = 0.68 * config.fading;
   final humAmp = 0.045 * config.hum;
   final crackleRate = (1.2 + 14 * config.crackle) * (0.5 + 0.5 * config.noise);
 
@@ -146,8 +146,8 @@ Float32List applyRadio(
   final lfoPhase = random.nextDouble() * math.pi * 2;
   final flutterPhase = random.nextDouble() * math.pi * 2;
 
-  final attackCoef = 1 - math.exp(-1 / (sampleRate * 0.0018));
-  final releaseCoef = 1 - math.exp(-1 / (sampleRate * 0.14));
+  final attackCoef = 1 - math.exp(-1 / (sampleRate * 0.006));
+  final releaseCoef = 1 - math.exp(-1 / (sampleRate * 0.35));
   var agcEnvelope = 0.0;
   var agcGain = 1.0;
 
@@ -179,7 +179,7 @@ Float32List applyRadio(
     delayLine[delayIndex] = signal;
     delayIndex++;
     if (delayIndex >= delayLength) delayIndex = 0;
-    final combAmount = 0.34 * config.fading * (0.35 + 0.65 * slow);
+    final combAmount = 0.22 * config.fading * (0.35 + 0.65 * slow);
     signal = signal * (1 - combAmount) + delayed * combAmount;
     signal *= fadeGain;
 
@@ -224,7 +224,7 @@ Float32List applyRadio(
     agcEnvelope +=
         (detector - agcEnvelope) *
         (detector > agcEnvelope ? attackCoef : releaseCoef);
-    final targetGain = (0.48 / (agcEnvelope + 0.035)).clamp(0.45, 2.0);
+    final targetGain = (0.48 / (agcEnvelope + 0.035)).clamp(0.78, 1.25);
     agcGain +=
         (targetGain - agcGain) *
         (targetGain < agcGain ? attackCoef : releaseCoef);

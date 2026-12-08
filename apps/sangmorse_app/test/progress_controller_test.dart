@@ -48,6 +48,7 @@ void main() {
             toneHz: 700,
             farnsworth: true,
             farnsworthWpm: 14,
+            customSymbols: {'A': '-.-.', '#': '....--'},
             radioEnabled: true,
             radioNoise: 0.55,
             radioFading: 0.4,
@@ -75,6 +76,7 @@ void main() {
         expect(restored.settings.radioConfig.enabled, isTrue);
         expect(restored.settings.radioConfig.bandwidthHz, 2100);
         expect(restored.settings.themeMode, 'dark');
+        expect(restored.settings.customSymbols, {'A': '-.-.', '#': '....--'});
         expect(restored.attempts, hasLength(1));
         expect(restored.attempts.single.target, 'PARIS');
         expect(restored.deck.cardFor('K')!.isDue(now), isFalse);
