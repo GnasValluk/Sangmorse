@@ -186,9 +186,7 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          context.tr('Hiệu chỉnh âm thanh', 'Audio calibration'),
-        ),
+        title: Text(context.tr('Hiệu chỉnh âm thanh', 'Audio calibration')),
         actions: const [ThemeToggleButton(), SizedBox(width: 8)],
       ),
       body: AmbientBackdrop(
@@ -203,10 +201,7 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      context.tr(
-                        'Tai nghe & độ trễ',
-                        'Headphones & latency',
-                      ),
+                      context.tr('Tai nghe & độ trễ', 'Headphones & latency'),
                       style: theme.textTheme.headlineSmall?.copyWith(
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.4,

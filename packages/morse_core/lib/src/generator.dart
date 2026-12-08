@@ -134,7 +134,8 @@ GeneratedMessage generateMessage(
 }) {
   config.validate(alphabet);
   final pool = config.pool(alphabet);
-  final effectiveSeed = seed ?? config.seed ?? DateTime.now().microsecondsSinceEpoch;
+  final effectiveSeed =
+      seed ?? config.seed ?? DateTime.now().microsecondsSinceEpoch;
   final random = Random(effectiveSeed);
   final groups = <String>[];
 

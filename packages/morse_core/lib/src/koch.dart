@@ -5,9 +5,46 @@ import 'dart:math' as math;
 
 /// Default Koch character order used by Sangmorse (matches the sample app).
 const List<String> kochOrder = [
-  'K', 'M', 'R', 'S', 'U', 'A', 'P', 'T', 'L', 'O', 'W', 'I', '.', 'N',
-  'J', 'E', 'F', '0', 'Y', ',', 'V', 'G', '5', '/', 'Q', '9', 'Z', 'H',
-  '3', '8', 'B', '?', '4', '2', '7', 'C', '1', 'D', '6', 'X',
+  'K',
+  'M',
+  'R',
+  'S',
+  'U',
+  'A',
+  'P',
+  'T',
+  'L',
+  'O',
+  'W',
+  'I',
+  '.',
+  'N',
+  'J',
+  'E',
+  'F',
+  '0',
+  'Y',
+  ',',
+  'V',
+  'G',
+  '5',
+  '/',
+  'Q',
+  '9',
+  'Z',
+  'H',
+  '3',
+  '8',
+  'B',
+  '?',
+  '4',
+  '2',
+  '7',
+  'C',
+  '1',
+  'D',
+  '6',
+  'X',
 ];
 
 /// Persistent Koch state for one learner.
@@ -40,7 +77,8 @@ final class KochState {
   final int highAccuracyStreak;
 
   /// Unlocked characters, in learning order.
-  List<String> get characters => List.unmodifiable(kochOrder.take(unlockedCount));
+  List<String> get characters =>
+      List.unmodifiable(kochOrder.take(unlockedCount));
 
   /// Most recently unlocked character.
   String get newestCharacter => kochOrder[unlockedCount - 1];
@@ -141,13 +179,17 @@ KochAdvance advanceKoch(KochState state, KochSessionResult result) {
       streak++;
       if (streak >= 3) {
         final next = math.min(40.0, wpm + 2);
-        if (next != wpm) reasons.add('Tăng tốc +${(next - wpm).toStringAsFixed(0)} WPM');
+        if (next != wpm) {
+          reasons.add('Tăng tốc +${(next - wpm).toStringAsFixed(0)} WPM');
+        }
         wpm = next;
         streak = 0;
       }
     } else if (accuracy < 0.8) {
       final next = math.max(10.0, wpm - 2);
-      if (next != wpm) reasons.add('Giảm tốc ${(next - wpm).toStringAsFixed(0)} WPM');
+      if (next != wpm) {
+        reasons.add('Giảm tốc ${(next - wpm).toStringAsFixed(0)} WPM');
+      }
       wpm = next;
       streak = 0;
     } else {

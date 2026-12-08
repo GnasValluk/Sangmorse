@@ -25,7 +25,10 @@ void main() {
         const Duration(milliseconds: 60),
       );
       expect(
-        gaps.where((g) => g.kind == MorseElementKind.characterGap).first.duration,
+        gaps
+            .where((g) => g.kind == MorseElementKind.characterGap)
+            .first
+            .duration,
         const Duration(milliseconds: 180),
       );
       expect(gaps.last.kind, MorseElementKind.wordGap);

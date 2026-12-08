@@ -6,10 +6,7 @@ void main() {
   test('starts on the first character and clears when stopped', () {
     final tracker = PlaybackTracker();
     addTearDown(tracker.dispose);
-    final schedule = scheduleText(
-      '= PARIS +',
-      TimingConfig(wpm: 20),
-    );
+    final schedule = scheduleText('= PARIS +', TimingConfig(wpm: 20));
 
     tracker.start(schedule);
 

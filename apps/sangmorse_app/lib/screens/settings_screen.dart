@@ -111,7 +111,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final language = AppLanguageScope.maybeOf(context)?.language ??
+    final language =
+        AppLanguageScope.maybeOf(context)?.language ??
         AppLanguage.fromName(widget.controller.data.settings.language);
     final themeMode = ThemeModeScope.maybeOf(context)?.mode ?? ThemeMode.system;
     return Scaffold(
@@ -135,7 +136,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Text(
-                          context.tr('Tùy chỉnh trải nghiệm', 'Tune your setup'),
+                          context.tr(
+                            'Tùy chỉnh trải nghiệm',
+                            'Tune your setup',
+                          ),
                           style: theme.textTheme.headlineSmall?.copyWith(
                             fontWeight: FontWeight.w800,
                           ),
@@ -159,7 +163,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             segments: [
                               ButtonSegment(
                                 value: AppLanguage.vi,
-                                label: Text(context.tr('Tiếng Việt', 'Vietnamese')),
+                                label: Text(
+                                  context.tr('Tiếng Việt', 'Vietnamese'),
+                                ),
                               ),
                               ButtonSegment(
                                 value: AppLanguage.en,
@@ -179,7 +185,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             segments: [
                               ButtonSegment(
                                 value: ThemeMode.system,
-                                icon: const Icon(Icons.brightness_auto_outlined),
+                                icon: const Icon(
+                                  Icons.brightness_auto_outlined,
+                                ),
                                 label: Text(context.tr('Tự động', 'Auto')),
                               ),
                               ButtonSegment(
@@ -216,7 +224,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                       'Không bắt buộc',
                                       'Optional',
                                     ),
-                                    prefixIcon: const Icon(Icons.badge_outlined),
+                                    prefixIcon: const Icon(
+                                      Icons.badge_outlined,
+                                    ),
                                   ),
                                   onSubmitted: (_) => _saveName(),
                                 ),
@@ -280,7 +290,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                         _SectionCard(
                           icon: Icons.tune,
-                          title: context.tr('Khoảng nghỉ & chữ số', 'Spacing & digits'),
+                          title: context.tr(
+                            'Khoảng nghỉ & chữ số',
+                            'Spacing & digits',
+                          ),
                           child: Column(
                             children: [
                               SwitchListTile.adaptive(
@@ -306,7 +319,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               if (settings.farnsworth)
                                 _SliderRow(
                                   label: context.tr('Hiệu dụng', 'Effective'),
-                                  value: '${settings.farnsworthWpm.round()} WPM',
+                                  value:
+                                      '${settings.farnsworthWpm.round()} WPM',
                                   child: Slider(
                                     value: settings.farnsworthWpm,
                                     min: 5,
@@ -407,7 +421,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                         _SectionCard(
                           icon: Icons.radio,
-                          title: context.tr('Máy thu sóng ngắn', 'Shortwave receiver'),
+                          title: context.tr(
+                            'Máy thu sóng ngắn',
+                            'Shortwave receiver',
+                          ),
                           child: Column(
                             children: [
                               SwitchListTile.adaptive(
@@ -474,7 +491,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                         _SectionCard(
                           icon: Icons.library_music_outlined,
-                          title: context.tr('Thư viện bản điện', 'Transmission library'),
+                          title: context.tr(
+                            'Thư viện bản điện',
+                            'Transmission library',
+                          ),
                           child: ListTile(
                             key: const Key('settingsOpenLibrary'),
                             contentPadding: EdgeInsets.zero,

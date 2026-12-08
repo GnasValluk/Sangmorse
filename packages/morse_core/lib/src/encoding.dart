@@ -65,7 +65,8 @@ final class MorseElement {
   int get hashCode => Object.hash(kind, character, pattern, characterIndex);
 
   @override
-  String toString() => 'MorseElement(kind: ${kind.name}, character: $character)';
+  String toString() =>
+      'MorseElement(kind: ${kind.name}, character: $character)';
 }
 
 /// Encodes [text] into Morse elements.
@@ -78,7 +79,10 @@ List<MorseElement> encode(
   MorseAlphabet alphabet = MorseAlphabet.itu,
 }) {
   final normalized = stripVietnameseDiacritics(text).toUpperCase();
-  final words = normalized.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+  final words = normalized
+      .split(RegExp(r'\s+'))
+      .where((w) => w.isNotEmpty)
+      .toList();
   final elements = <MorseElement>[];
   var characterIndex = 0;
 
@@ -96,16 +100,16 @@ List<MorseElement> encode(
       for (var i = 0; i < pattern.length; i++) {
         elements.add(
           MorseElement(
-            kind: pattern[i] == '.' ? MorseElementKind.dot : MorseElementKind.dash,
+            kind: pattern[i] == '.'
+                ? MorseElementKind.dot
+                : MorseElementKind.dash,
             character: character,
             pattern: pattern,
             characterIndex: characterIndex,
           ),
         );
         if (i < pattern.length - 1) {
-          elements.add(
-            const MorseElement(kind: MorseElementKind.intraGap),
-          );
+          elements.add(const MorseElement(kind: MorseElementKind.intraGap));
         }
       }
 

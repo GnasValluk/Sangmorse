@@ -14,7 +14,10 @@ void main() {
         elements.where((e) => e.kind == MorseElementKind.wordGap),
         isEmpty,
       );
-      expect(elements.where((e) => e.kind == MorseElementKind.intraGap), hasLength(9));
+      expect(
+        elements.where((e) => e.kind == MorseElementKind.intraGap),
+        hasLength(9),
+      );
     });
 
     test('uses one word gap between words regardless of whitespace', () {
@@ -23,10 +26,7 @@ void main() {
         elements.where((e) => e.kind == MorseElementKind.wordGap),
         hasLength(1),
       );
-      expect(
-        elements.where((e) => e.character == 'A'),
-        hasLength(2),
-      );
+      expect(elements.where((e) => e.character == 'A'), hasLength(2));
     });
 
     test('is case insensitive and strips diacritics', () {
@@ -48,12 +48,13 @@ void main() {
 
     test('character indexes increase across words', () {
       final elements = encode('AB CD');
-      final indices = elements
-          .map((e) => e.characterIndex)
-          .whereType<int>()
-          .toSet()
-          .toList()
-        ..sort();
+      final indices =
+          elements
+              .map((e) => e.characterIndex)
+              .whereType<int>()
+              .toSet()
+              .toList()
+            ..sort();
       expect(indices, [0, 1, 2, 3]);
       expect(characterCount(elements), 4);
     });

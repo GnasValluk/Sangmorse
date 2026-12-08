@@ -29,10 +29,9 @@ void main() {
     });
 
     test('single-group ramp returns the end speed', () {
-      expect(
-        SpeedRampConfig(startWpm: 10, endWpm: 14, groups: 1).build(),
-        [14],
-      );
+      expect(SpeedRampConfig(startWpm: 10, endWpm: 14, groups: 1).build(), [
+        14,
+      ]);
     });
 
     test('rejects invalid ranges', () {

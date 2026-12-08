@@ -378,15 +378,24 @@ void main() {
         .cast<Map<String, Object?>>();
     expect(diff, isNotEmpty);
     expect(diff.where((row) => row['kind'] == 'substitution'), hasLength(1));
-    expect(diff.where((row) => row['kind'] == 'match'), hasLength(answer.length - 1));
+    expect(
+      diff.where((row) => row['kind'] == 'match'),
+      hasLength(answer.length - 1),
+    );
     final result = detail['result']! as Map<String, Object?>;
     expect(result['signature'], isNotNull);
     expect(result['score'], lessThan(100));
 
     final audit = (detail['audit']! as List<Object?>)
         .cast<Map<String, Object?>>();
-    expect(audit.where((entry) => entry['action'] == 'exam.review'), hasLength(1));
-    expect(audit.where((entry) => entry['action'] == 'exam.submit'), hasLength(1));
+    expect(
+      audit.where((entry) => entry['action'] == 'exam.review'),
+      hasLength(1),
+    );
+    expect(
+      audit.where((entry) => entry['action'] == 'exam.submit'),
+      hasLength(1),
+    );
 
     final pending = await _post(server, '/api/exams/$code/join', {
       'candidateNo': '02',

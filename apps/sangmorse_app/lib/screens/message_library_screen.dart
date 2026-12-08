@@ -92,9 +92,7 @@ class _MessageLibraryScreenState extends State<MessageLibraryScreen> {
   Future<void> _exportAll() async {
     final messages = widget.controller.data.messages;
     if (messages.isEmpty) {
-      _toast(
-        context.tr('Thư viện đang trống.', 'The library is empty.'),
-      );
+      _toast(context.tr('Thư viện đang trống.', 'The library is empty.'));
       return;
     }
     await _run(() async {
@@ -148,9 +146,7 @@ class _MessageLibraryScreenState extends State<MessageLibraryScreen> {
     final content = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(
-          context.tr('Dán nội dung .txt', 'Paste .txt content'),
-        ),
+        title: Text(context.tr('Dán nội dung .txt', 'Paste .txt content')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -243,9 +239,7 @@ class _MessageLibraryScreenState extends State<MessageLibraryScreen> {
         content: TextField(
           controller: editor,
           autofocus: true,
-          decoration: InputDecoration(
-            labelText: context.tr('Tên', 'Name'),
-          ),
+          decoration: InputDecoration(labelText: context.tr('Tên', 'Name')),
           onSubmitted: (value) => Navigator.pop(context, value),
         ),
         actions: [
@@ -302,9 +296,7 @@ class _MessageLibraryScreenState extends State<MessageLibraryScreen> {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          context.tr('Thư viện bản điện', 'Transmission library'),
-        ),
+        title: Text(context.tr('Thư viện bản điện', 'Transmission library')),
         actions: [
           IconButton(
             key: const Key('messageLibraryImport'),
@@ -374,8 +366,7 @@ class _MessageLibraryScreenState extends State<MessageLibraryScreen> {
                                   Icon(
                                     Icons.library_music_outlined,
                                     size: 42,
-                                    color:
-                                        theme.colorScheme.onSurfaceVariant,
+                                    color: theme.colorScheme.onSurfaceVariant,
                                   ),
                                   const SizedBox(height: 10),
                                   Text(
@@ -387,8 +378,7 @@ class _MessageLibraryScreenState extends State<MessageLibraryScreen> {
                                     ),
                                     textAlign: TextAlign.center,
                                     style: theme.textTheme.bodyMedium?.copyWith(
-                                      color:
-                                          theme.colorScheme.onSurfaceVariant,
+                                      color: theme.colorScheme.onSurfaceVariant,
                                     ),
                                   ),
                                 ],
@@ -450,7 +440,9 @@ class _MessageLibraryScreenState extends State<MessageLibraryScreen> {
             ),
             ListTile(
               leading: const Icon(Icons.content_paste),
-              title: Text(context.tr('Dán nội dung .txt', 'Paste .txt content')),
+              title: Text(
+                context.tr('Dán nội dung .txt', 'Paste .txt content'),
+              ),
               onTap: () => Navigator.pop(context, 'paste'),
             ),
           ],
@@ -494,7 +486,10 @@ class _SaveCard extends StatelessWidget {
                 Icon(Icons.save_outlined, color: theme.colorScheme.primary),
                 const SizedBox(width: 8),
                 Text(
-                  context.tr('Lưu bản điện hiện tại', 'Save current transmission'),
+                  context.tr(
+                    'Lưu bản điện hiện tại',
+                    'Save current transmission',
+                  ),
                   style: theme.textTheme.titleLarge,
                 ),
               ],

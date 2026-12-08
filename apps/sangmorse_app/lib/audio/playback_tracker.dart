@@ -113,8 +113,7 @@ final class PlaybackTracker extends ChangeNotifier {
 
   void _update(Duration elapsed) {
     var index = _segmentIndex.clamp(0, _segmentEnds.length - 1);
-    while (index < _segmentEnds.length - 1 &&
-        elapsed >= _segmentEnds[index]) {
+    while (index < _segmentEnds.length - 1 && elapsed >= _segmentEnds[index]) {
       index++;
     }
     _segmentIndex = index;

@@ -96,8 +96,10 @@ class _SangmorseAppState extends State<SangmorseApp> {
         child: AnimatedBuilder(
           animation: Listenable.merge([_theme, _language]),
           builder: (context, _) => MaterialApp(
-            onGenerateTitle: (context) =>
-                context.tr('Sangmorse — Luyện thu Morse', 'Sangmorse — Morse trainer'),
+            onGenerateTitle: (context) => context.tr(
+              'Sangmorse — Luyện thu Morse',
+              'Sangmorse — Morse trainer',
+            ),
             debugShowCheckedModeBanner: false,
             theme: AppTheme.light(),
             darkTheme: AppTheme.dark(),

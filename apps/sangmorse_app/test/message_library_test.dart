@@ -32,14 +32,17 @@ void main() {
     expect(restored.messages.single.text, 'PARIS PARIS');
   });
 
-  test('missing language defaults to Vietnamese and ignores empty messages', () {
-    final restored = ProgressData.fromJson({
-      'messages': [
-        {'id': 'a', 'name': 'empty', 'text': '   '},
-      ],
-    }, now);
+  test(
+    'missing language defaults to Vietnamese and ignores empty messages',
+    () {
+      final restored = ProgressData.fromJson({
+        'messages': [
+          {'id': 'a', 'name': 'empty', 'text': '   '},
+        ],
+      }, now);
 
-    expect(restored.settings.language, 'vi');
-    expect(restored.messages, isEmpty);
-  });
+      expect(restored.settings.language, 'vi');
+      expect(restored.messages, isEmpty);
+    },
+  );
 }

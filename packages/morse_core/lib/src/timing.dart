@@ -152,10 +152,7 @@ final class ScheduleResult {
 /// 7-unit word gap. With Farnsworth enabled the surplus silence is distributed
 /// across character/word gaps in a 3:7 ratio and corrected for the real number
 /// of gaps, so the measured effective speed matches [TimingConfig.effectiveWpm].
-ScheduleResult schedule(
-  List<MorseElement> elements,
-  TimingConfig config,
-) {
+ScheduleResult schedule(List<MorseElement> elements, TimingConfig config) {
   if (elements.isEmpty) {
     return ScheduleResult(
       segments: const [],
@@ -236,7 +233,9 @@ ScheduleResult schedule(
         orElse: () => timed.last,
       );
       final nominalUnits =
-          stretchedGap.element.kind == MorseElementKind.characterGap ? 3.0 : 7.0;
+          stretchedGap.element.kind == MorseElementKind.characterGap
+          ? 3.0
+          : 7.0;
       spacingFactor = stretchedGap.millis / (nominalUnits * unit);
     }
   }
@@ -296,7 +295,10 @@ final class _Piece {
 String formatDuration(Duration duration) {
   final minutes = duration.inMinutes;
   final seconds = duration.inSeconds.remainder(60).toString().padLeft(2, '0');
-  final millis = duration.inMilliseconds.remainder(1000).toString().padLeft(3, '0');
+  final millis = duration.inMilliseconds
+      .remainder(1000)
+      .toString()
+      .padLeft(3, '0');
   return '$minutes:$seconds.$millis';
 }
 

@@ -20,7 +20,11 @@ void main() {
 
     test('honours group count and group size', () {
       final message = generateMessage(
-        const MessageConfig(groups: 50, groupSize: 5, kind: MessageKind.letters),
+        const MessageConfig(
+          groups: 50,
+          groupSize: 5,
+          kind: MessageKind.letters,
+        ),
         seed: 7,
       );
       final groups = message.text.split(' ');
@@ -30,7 +34,11 @@ void main() {
 
     test('letters kind only emits A-Z', () {
       final message = generateMessage(
-        const MessageConfig(groups: 20, groupSize: 5, kind: MessageKind.letters),
+        const MessageConfig(
+          groups: 20,
+          groupSize: 5,
+          kind: MessageKind.letters,
+        ),
         seed: 99,
       );
       expect(RegExp(r'^[A-Z ]+$').hasMatch(message.text), isTrue);
