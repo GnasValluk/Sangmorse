@@ -6,6 +6,7 @@ import 'package:ui_kit/ui_kit.dart';
 
 import '../audio/morse_player.dart';
 import '../data/progress_controller.dart';
+import '../l10n/app_language.dart';
 
 /// One SRS session: listen to a character, reveal it and grade recall.
 class SrsScreen extends StatefulWidget {
@@ -60,7 +61,12 @@ class _SrsScreenState extends State<SrsScreen> {
     try {
       final pattern = MorseAlphabet.itu.codeFor(card.character);
       if (pattern == null) {
-        throw StateError('Ký tự ${card.character} chưa có mã Morse.');
+        throw StateError(
+          context.tr(
+            'Ký tự ${card.character} chưa có mã Morse.',
+            'Character ${card.character} has no Morse code yet.',
+          ),
+        );
       }
       await widget.player.playPattern(
         pattern: pattern,
@@ -69,7 +75,14 @@ class _SrsScreenState extends State<SrsScreen> {
         frequencyHz: widget.controller.data.settings.toneHz,
       );
     } on Object catch (error) {
-      if (mounted) setState(() => _error = 'Không phát được: $error');
+      if (mounted) {
+        setState(
+          () => _error = context.tr(
+            'Không phát được: $error',
+            'Could not play: $error',
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _playing = false);
     }
@@ -94,7 +107,7 @@ class _SrsScreenState extends State<SrsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Ôn tập ngắt quãng'),
+        title: Text(context.tr('Ôn tập ngắt quãng', 'Spaced review')),
         actions: const [ThemeToggleButton(), SizedBox(width: 8)],
       ),
       body: AmbientBackdrop(
@@ -133,14 +146,14 @@ class _SrsScreenState extends State<SrsScreen> {
         Row(
           children: [
             Text(
-              'Thẻ $progress',
+              context.tr('Thẻ $progress', 'Card $progress'),
               style: theme.textTheme.labelLarge?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
             const Spacer(),
             Text(
-              'Đã ôn $_reviewed',
+              context.tr('Đã ôn $_reviewed', 'Reviewed $_reviewed'),
               style: theme.textTheme.labelLarge?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -173,7 +186,10 @@ class _SrsScreenState extends State<SrsScreen> {
                 Text(
                   _revealed
                       ? pattern.replaceAll('.', '·').replaceAll('-', '−')
-                      : 'Nghe rồi nhớ lại ký tự',
+                      : context.tr(
+                          'Nghe rồi nhớ lại ký tự',
+                          'Listen, then recall the character',
+                        ),
                   style: theme.textTheme.titleLarge?.copyWith(
                     fontFamily: 'monospace',
                     letterSpacing: 2,
@@ -185,7 +201,11 @@ class _SrsScreenState extends State<SrsScreen> {
                   key: const Key('srsPlay'),
                   onPressed: _playing ? null : () => _play(card),
                   icon: const Icon(Icons.volume_up),
-                  label: Text(_playing ? 'Đang phát…' : 'Nghe lại'),
+                  label: Text(
+                    _playing
+                        ? context.tr('Đang phát…', 'Playing…')
+                        : context.tr('Nghe lại', 'Listen again'),
+                  ),
                 ),
                 if (_error != null) ...[
                   const SizedBox(height: 12),
@@ -204,13 +224,16 @@ class _SrsScreenState extends State<SrsScreen> {
             key: const Key('srsReveal'),
             onPressed: () => setState(() => _revealed = true),
             icon: const Icon(Icons.visibility_outlined),
-            label: const Text('Hiện ký tự'),
+            label: Text(context.tr('Hiện ký tự', 'Reveal character')),
           )
         else
           Column(
             children: [
               Text(
-                'Bạn nhớ được không?',
+                context.tr(
+                  'Bạn nhớ được không?',
+                  'How well did you recall it?',
+                ),
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
@@ -221,8 +244,8 @@ class _SrsScreenState extends State<SrsScreen> {
                   Expanded(
                     child: _GradeButton(
                       key: const Key('srsAgain'),
-                      label: 'Quên',
-                      hint: '10 phút',
+                      label: context.tr('Quên', 'Forgot'),
+                      hint: context.tr('10 phút', '10 min'),
                       color: AppColors.red,
                       onPressed: () => _grade(1),
                     ),
@@ -231,8 +254,8 @@ class _SrsScreenState extends State<SrsScreen> {
                   Expanded(
                     child: _GradeButton(
                       key: const Key('srsHard'),
-                      label: 'Khó',
-                      hint: '1 ngày',
+                      label: context.tr('Khó', 'Hard'),
+                      hint: context.tr('1 ngày', '1 day'),
                       color: theme.colorScheme.tertiary,
                       onPressed: () => _grade(3),
                     ),
@@ -241,8 +264,8 @@ class _SrsScreenState extends State<SrsScreen> {
                   Expanded(
                     child: _GradeButton(
                       key: const Key('srsGood'),
-                      label: 'Được',
-                      hint: '6 ngày',
+                      label: context.tr('Được', 'Good'),
+                      hint: context.tr('6 ngày', '6 days'),
                       color: AppColors.purple,
                       onPressed: () => _grade(4),
                     ),
@@ -251,8 +274,8 @@ class _SrsScreenState extends State<SrsScreen> {
                   Expanded(
                     child: _GradeButton(
                       key: const Key('srsEasy'),
-                      label: 'Dễ',
-                      hint: 'lâu hơn',
+                      label: context.tr('Dễ', 'Easy'),
+                      hint: context.tr('lâu hơn', 'longer'),
                       color: AppColors.green,
                       onPressed: () => _grade(5),
                     ),
@@ -324,7 +347,7 @@ class _EmptyState extends StatelessWidget {
             Icon(Icons.check_circle_outline, size: 56, color: AppColors.green),
             const SizedBox(height: 16),
             Text(
-              'Hôm nay đã hết thẻ',
+              context.tr('Hôm nay đã hết thẻ', 'No cards left today'),
               style: theme.textTheme.headlineSmall?.copyWith(
                 fontWeight: FontWeight.w700,
               ),
@@ -332,8 +355,11 @@ class _EmptyState extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               next == null
-                  ? 'Chưa có thẻ ôn tập.'
-                  : 'Thẻ tiếp theo đến hạn lúc ${_dateTime(next)}.',
+                  ? context.tr('Chưa có thẻ ôn tập.', 'No review cards yet.')
+                  : context.tr(
+                      'Thẻ tiếp theo đến hạn lúc ${_dateTime(next)}.',
+                      'Next card is due at ${_dateTime(next)}.',
+                    ),
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
@@ -369,7 +395,7 @@ class _FinishedState extends StatelessWidget {
             Icon(Icons.celebration_outlined, size: 56, color: AppColors.amber),
             const SizedBox(height: 16),
             Text(
-              'Đã ôn $reviewed thẻ',
+              context.tr('Đã ôn $reviewed thẻ', 'Reviewed $reviewed cards'),
               style: theme.textTheme.headlineSmall?.copyWith(
                 fontWeight: FontWeight.w700,
               ),
@@ -377,8 +403,14 @@ class _FinishedState extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               next == null
-                  ? 'Bạn đã hoàn thành bộ thẻ.'
-                  : 'Thẻ tiếp theo: ${_dateTime(next)}.',
+                  ? context.tr(
+                      'Bạn đã hoàn thành bộ thẻ.',
+                      'You have finished the deck.',
+                    )
+                  : context.tr(
+                      'Thẻ tiếp theo: ${_dateTime(next)}.',
+                      'Next card: ${_dateTime(next)}.',
+                    ),
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
@@ -387,7 +419,7 @@ class _FinishedState extends StatelessWidget {
             const SizedBox(height: 20),
             FilledButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Xong'),
+              child: Text(context.tr('Xong', 'Done')),
             ),
           ],
         ),

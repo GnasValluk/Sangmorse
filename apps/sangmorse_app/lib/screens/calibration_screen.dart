@@ -509,7 +509,7 @@ class _SafetyCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'An toàn tai nghe',
+                  context.tr('An toàn tai nghe', 'Headphone safety'),
                   style: theme.textTheme.titleSmall?.copyWith(
                     color: theme.colorScheme.tertiary,
                     fontWeight: FontWeight.w700,
@@ -517,8 +517,12 @@ class _SafetyCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Bắt đầu ở mức nhỏ, không nghe liên tục lâu. Nếu ù tai, '
-                  'dừng ngay.',
+                  context.tr(
+                    'Bắt đầu ở mức nhỏ, không nghe liên tục lâu. Nếu ù tai, '
+                        'dừng ngay.',
+                    'Start at a low volume and avoid long, continuous '
+                        'listening. If your ears ring, stop immediately.',
+                  ),
                   style: theme.textTheme.bodySmall,
                 ),
               ],

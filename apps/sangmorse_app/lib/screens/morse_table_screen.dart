@@ -5,6 +5,7 @@ import 'package:morse_core/morse_core.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import '../audio/morse_player.dart';
+import '../l10n/app_language.dart';
 
 /// Reference table for every ITU character and prosign; tap to listen.
 class MorseTableScreen extends StatefulWidget {
@@ -48,7 +49,10 @@ class _MorseTableScreenState extends State<MorseTableScreen> {
       if (!mounted) return;
       setState(() {
         _active = null;
-        _error = 'Không phát được: $error';
+        _error = context.tr(
+          'Không phát được: $error',
+          'Could not play: $error',
+        );
       });
       return;
     }
@@ -67,7 +71,7 @@ class _MorseTableScreenState extends State<MorseTableScreen> {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Bảng mã Morse'),
+        title: Text(context.tr('Bảng mã Morse', 'Morse code table')),
         actions: [
           const ThemeToggleButton(),
           Padding(
@@ -99,7 +103,7 @@ class _MorseTableScreenState extends State<MorseTableScreen> {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      'Bảng mã Morse',
+                      context.tr('Bảng mã Morse', 'Morse code table'),
                       style: theme.textTheme.headlineSmall?.copyWith(
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.4,
@@ -107,7 +111,7 @@ class _MorseTableScreenState extends State<MorseTableScreen> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Chạm để nghe.',
+                      context.tr('Chạm để nghe.', 'Tap to listen.'),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -127,7 +131,7 @@ class _MorseTableScreenState extends State<MorseTableScreen> {
                                 ),
                                 const SizedBox(width: 8),
                                 Text(
-                                  'Thử nhanh',
+                                  context.tr('Thử nhanh', 'Quick test'),
                                   style: theme.textTheme.titleMedium?.copyWith(
                                     fontWeight: FontWeight.w700,
                                   ),
@@ -141,8 +145,14 @@ class _MorseTableScreenState extends State<MorseTableScreen> {
                                 const SizedBox(width: 8),
                                 Text(
                                   _active == null
-                                      ? 'Chạm một ký tự'
-                                      : 'Đang phát: $_active',
+                                      ? context.tr(
+                                          'Chạm một ký tự',
+                                          'Tap a character',
+                                        )
+                                      : context.tr(
+                                          'Đang phát: $_active',
+                                          'Playing: $_active',
+                                        ),
                                   style: theme.textTheme.labelLarge?.copyWith(
                                     color: theme.colorScheme.onSurfaceVariant,
                                   ),
@@ -151,7 +161,7 @@ class _MorseTableScreenState extends State<MorseTableScreen> {
                             ),
                             const SizedBox(height: 12),
                             _SliderRow(
-                              label: 'Tốc độ',
+                              label: context.tr('Tốc độ', 'Speed'),
                               value: '${_wpm.round()} WPM',
                               child: Slider(
                                 value: _wpm,
@@ -164,7 +174,7 @@ class _MorseTableScreenState extends State<MorseTableScreen> {
                               ),
                             ),
                             _SliderRow(
-                              label: 'Âm sắc',
+                              label: context.tr('Âm sắc', 'Tone'),
                               value: '${_tone.round()} Hz',
                               child: Slider(
                                 value: _tone,
@@ -211,7 +221,7 @@ class _MorseTableScreenState extends State<MorseTableScreen> {
                     ),
                     const SizedBox(height: 8),
                     _Section(
-                      title: 'Chữ cái',
+                      title: context.tr('Chữ cái', 'Letters'),
                       entries: [
                         for (final char in MorseAlphabet.itu.letters)
                           _Entry(char, MorseAlphabet.itu.codeFor(char)!),
@@ -220,7 +230,7 @@ class _MorseTableScreenState extends State<MorseTableScreen> {
                       onTap: _play,
                     ),
                     _Section(
-                      title: 'Chữ số',
+                      title: context.tr('Chữ số', 'Digits'),
                       entries: [
                         for (final char in MorseAlphabet.itu.digits)
                           _Entry(char, MorseAlphabet.itu.codeFor(char)!),
@@ -229,7 +239,7 @@ class _MorseTableScreenState extends State<MorseTableScreen> {
                       onTap: _play,
                     ),
                     _Section(
-                      title: 'Dấu câu',
+                      title: context.tr('Dấu câu', 'Punctuation'),
                       entries: [
                         for (final char in MorseAlphabet.itu.punctuation)
                           _Entry(char, MorseAlphabet.itu.codeFor(char)!),

@@ -78,7 +78,10 @@ class ProgressScreen extends StatelessWidget {
                       children: [
                         Text(
                           data.settings.displayName.trim().isEmpty
-                              ? context.tr('Hồ sơ luyện tập', 'Practice profile')
+                              ? context.tr(
+                                  'Hồ sơ luyện tập',
+                                  'Practice profile',
+                                )
                               : context.tr(
                                   'Chào ${data.settings.displayName.trim()}',
                                   'Hello ${data.settings.displayName.trim()}',
@@ -98,8 +101,11 @@ class ProgressScreen extends StatelessWidget {
                         if (controller.lastError != null) ...[
                           const SizedBox(height: 12),
                           _Warning(
-                            text:
-                                'Không lưu được hồ sơ: ${controller.lastError}',
+                            text: context.tr(
+                              'Không lưu được hồ sơ: ${controller.lastError}',
+                              'Could not save the profile: '
+                                  '${controller.lastError}',
+                            ),
                           ),
                         ],
                         const SizedBox(height: 20),
@@ -149,7 +155,10 @@ class ProgressScreen extends StatelessWidget {
                                       '${data.koch.wpm.round()} WPM · '
                                       'next: ${data.koch.nextCharacter ?? 'complete'}',
                                 ),
-                                action: context.tr('Luyện Koch', 'Practice Koch'),
+                                action: context.tr(
+                                  'Luyện Koch',
+                                  'Practice Koch',
+                                ),
                                 onPressed: () => _openKoch(context),
                               ),
                             ];

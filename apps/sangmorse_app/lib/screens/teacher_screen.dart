@@ -11,6 +11,7 @@ import '../exam/exam_report_assets.dart';
 import '../exam/exam_report_writer.dart';
 import '../exam/teacher_client.dart';
 import '../exam/teacher_session_store.dart';
+import '../l10n/app_language.dart';
 
 /// Teacher dashboard for the LAN exam server.
 ///
@@ -62,9 +63,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
   late final TextEditingController _portController = TextEditingController(
     text: widget.initialPort,
   );
-  final TextEditingController _titleController = TextEditingController(
-    text: 'Ca thi Morse',
-  );
+  final TextEditingController _titleController = TextEditingController();
   final TextEditingController _groupsController = TextEditingController(
     text: '10',
   );
@@ -97,6 +96,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
   bool _exporting = false;
   bool _exportingPdf = false;
   bool _loadingReview = false;
+  bool _titleSeeded = false;
   String? _error;
   String? _notice;
   DateTime? _lastRefresh;
@@ -108,13 +108,24 @@ class _TeacherScreenState extends State<TeacherScreen> {
     unawaited(_restoreSession());
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_titleSeeded) return;
+    _titleSeeded = true;
+    _titleController.text = context.tr('Ca thi Morse', 'Morse exam');
+  }
+
   /// Restores the last teacher session saved before the app was closed.
   Future<void> _restoreSession() async {
     final saved = await _sessions.read();
     if (!mounted || saved == null || _exam != null || _creating) return;
     setState(() {
       _exam = saved;
-      _notice = 'Đã khôi phục ca thi ${saved.joinCode}.';
+      _notice = context.tr(
+        'Đã khôi phục ca thi ${saved.joinCode}.',
+        'Restored exam ${saved.joinCode}.',
+      );
     });
     _startPolling();
     await _refresh();
@@ -181,12 +192,22 @@ class _TeacherScreenState extends State<TeacherScreen> {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     final baseUri = _baseUri();
     if (baseUri == null) {
-      setState(() => _error = 'Nhập địa chỉ máy chủ và cổng hợp lệ.');
+      setState(
+        () => _error = context.tr(
+          'Nhập địa chỉ máy chủ và cổng hợp lệ.',
+          'Enter a valid server address and port.',
+        ),
+      );
       return;
     }
     final preview = _rosterPreview();
     if (preview.error != null) {
-      setState(() => _error = 'Danh sách thí sinh lỗi: ${preview.error}');
+      setState(
+        () => _error = context.tr(
+          'Danh sách thí sinh lỗi: ${preview.error}',
+          'Candidate roster error: ${preview.error}',
+        ),
+      );
       return;
     }
 
@@ -219,8 +240,10 @@ class _TeacherScreenState extends State<TeacherScreen> {
         _exam = exam;
         _creating = false;
         _status = null;
-        _notice =
-            'Đã tạo ca thi ${exam.joinCode}. Mời thí sinh quét mã QR để vào.';
+        _notice = context.tr(
+          'Đã tạo ca thi ${exam.joinCode}. Mời thí sinh quét mã QR để vào.',
+          'Created exam ${exam.joinCode}. Ask candidates to scan the QR code.',
+        );
       });
       unawaited(_persistSession(exam));
       _startPolling();
@@ -229,7 +252,10 @@ class _TeacherScreenState extends State<TeacherScreen> {
       if (!mounted) return;
       setState(() {
         _creating = false;
-        _error = 'Không tạo được ca thi: $error';
+        _error = context.tr(
+          'Không tạo được ca thi: $error',
+          'Could not create the exam: $error',
+        );
       });
     }
   }
@@ -258,7 +284,12 @@ class _TeacherScreenState extends State<TeacherScreen> {
       if (!mounted) return;
       setState(() {
         _refreshing = false;
-        if (!silent) _error = 'Không cập nhật được trạng thái: $error';
+        if (!silent) {
+          _error = context.tr(
+            'Không cập nhật được trạng thái: $error',
+            'Could not refresh the status: $error',
+          );
+        }
       });
     }
   }
@@ -291,22 +322,31 @@ class _TeacherScreenState extends State<TeacherScreen> {
       if (!mounted) return;
       setState(() {
         _sending = false;
-        _error = 'Không gửi được lệnh: $error';
+        _error = context.tr(
+          'Không gửi được lệnh: $error',
+          'Could not send the command: $error',
+        );
       });
     }
   }
 
   String _commandLabel(String type, int recipients) {
     final label = switch (type) {
-      ExamCommand.start => 'Đã bắt đầu ca thi',
-      ExamCommand.pause => 'Đã tạm dừng ca thi',
-      ExamCommand.resume => 'Đã tiếp tục ca thi',
-      ExamCommand.extend => 'Đã gia hạn ca thi',
-      ExamCommand.announce => 'Đã gửi thông báo',
-      ExamCommand.finish => 'Đã kết thúc ca thi',
-      _ => 'Đã gửi lệnh',
+      ExamCommand.start => context.tr('Đã bắt đầu ca thi', 'Exam started'),
+      ExamCommand.pause => context.tr('Đã tạm dừng ca thi', 'Exam paused'),
+      ExamCommand.resume => context.tr('Đã tiếp tục ca thi', 'Exam resumed'),
+      ExamCommand.extend => context.tr('Đã gia hạn ca thi', 'Exam extended'),
+      ExamCommand.announce => context.tr(
+        'Đã gửi thông báo',
+        'Announcement sent',
+      ),
+      ExamCommand.finish => context.tr('Đã kết thúc ca thi', 'Exam finished'),
+      _ => context.tr('Đã gửi lệnh', 'Command sent'),
     };
-    return '$label · $recipients thiết bị nhận.';
+    return context.tr(
+      '$label · $recipients thiết bị nhận.',
+      '$label · $recipients devices notified.',
+    );
   }
 
   Future<void> _extend() async {
@@ -331,19 +371,23 @@ class _TeacherScreenState extends State<TeacherScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Kết thúc ca thi?'),
-        content: const Text(
-          'Máy chủ sẽ khóa ca thi và app của thí sinh tự nộp bài. '
-          'Thao tác này không thể hoàn tác.',
+        title: Text(context.tr('Kết thúc ca thi?', 'Finish the exam?')),
+        content: Text(
+          context.tr(
+            'Máy chủ sẽ khóa ca thi và app của thí sinh tự nộp bài. '
+                'Thao tác này không thể hoàn tác.',
+            'The server will lock the exam and candidate apps will submit '
+                'automatically. This cannot be undone.',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Hủy'),
+            child: Text(context.tr('Hủy', 'Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Kết thúc'),
+            child: Text(context.tr('Kết thúc', 'Finish')),
           ),
         ],
       ),
@@ -372,7 +416,10 @@ class _TeacherScreenState extends State<TeacherScreen> {
       if (!mounted) return;
       setState(() {
         _exporting = false;
-        _error = 'Không xuất được kết quả: $error';
+        _error = context.tr(
+          'Không xuất được kết quả: $error',
+          'Could not export the results: $error',
+        );
       });
     }
   }
@@ -401,7 +448,10 @@ class _TeacherScreenState extends State<TeacherScreen> {
       if (!mounted) return;
       setState(() {
         _exportingPdf = false;
-        _error = 'Không xuất được PDF: $error';
+        _error = context.tr(
+          'Không xuất được PDF: $error',
+          'Could not export the PDF: $error',
+        );
       });
     }
   }
@@ -425,7 +475,10 @@ class _TeacherScreenState extends State<TeacherScreen> {
       if (!mounted) return;
       setState(() {
         _loadingReview = false;
-        _error = 'Không mở được bài phúc khảo: $error';
+        _error = context.tr(
+          'Không mở được bài phúc khảo: $error',
+          'Could not open the review: $error',
+        );
       });
     }
   }
@@ -441,9 +494,11 @@ class _TeacherScreenState extends State<TeacherScreen> {
   Future<void> _copy(String value, String label) async {
     await Clipboard.setData(ClipboardData(text: value));
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text('Đã sao chép $label.')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(context.tr('Đã sao chép $label.', 'Copied $label.')),
+      ),
+    );
   }
 
   void _resetSession() {
@@ -463,18 +518,18 @@ class _TeacherScreenState extends State<TeacherScreen> {
     final exam = _exam;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Ca thi LAN'),
+        title: Text(context.tr('Ca thi LAN', 'LAN exam')),
         actions: [
           const ThemeToggleButton(),
           if (exam != null)
             IconButton(
-              tooltip: 'Tạo ca thi khác',
+              tooltip: context.tr('Tạo ca thi khác', 'Create another exam'),
               onPressed: _creating ? null : _resetSession,
               icon: const Icon(Icons.add_circle_outline),
             ),
           IconButton(
             key: const Key('teacherExportPdf'),
-            tooltip: 'Xuất PDF',
+            tooltip: context.tr('Xuất PDF', 'Export PDF'),
             onPressed: exam == null || _status == null || _exportingPdf
                 ? null
                 : _exportPdf,
@@ -487,7 +542,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
                 : const Icon(Icons.picture_as_pdf_outlined),
           ),
           IconButton(
-            tooltip: 'Xuất CSV',
+            tooltip: context.tr('Xuất CSV', 'Export CSV'),
             onPressed: exam == null || _exporting ? null : _exportCsv,
             icon: _exporting
                 ? const SizedBox(
@@ -512,8 +567,14 @@ class _TeacherScreenState extends State<TeacherScreen> {
                   children: [
                     Text(
                       exam == null
-                          ? 'Mở ca thi trên mạng LAN.'
-                          : 'Ca thi ${exam.joinCode} đang mở.',
+                          ? context.tr(
+                              'Mở ca thi trên mạng LAN.',
+                              'Open an exam on the local network.',
+                            )
+                          : context.tr(
+                              'Ca thi ${exam.joinCode} đang mở.',
+                              'Exam ${exam.joinCode} is open.',
+                            ),
                       style: Theme.of(context).textTheme.headlineSmall
                           ?.copyWith(fontWeight: FontWeight.w700),
                     ),
@@ -571,7 +632,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
                   Icon(Icons.dns_outlined, color: theme.colorScheme.primary),
                   const SizedBox(width: 8),
                   Text(
-                    'Máy chủ và đề thi',
+                    context.tr('Máy chủ và đề thi', 'Server and exam'),
                     style: theme.textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -588,13 +649,17 @@ class _TeacherScreenState extends State<TeacherScreen> {
                       key: const Key('teacherHost'),
                       controller: _hostController,
                       enabled: !_creating,
-                      decoration: const InputDecoration(
-                        labelText: 'Địa chỉ máy chủ',
+                      decoration: InputDecoration(
+                        labelText: context.tr(
+                          'Địa chỉ máy chủ',
+                          'Server address',
+                        ),
                         hintText: '192.168.1.10',
-                        prefixIcon: Icon(Icons.lan_outlined),
+                        prefixIcon: const Icon(Icons.lan_outlined),
                       ),
-                      validator: (value) =>
-                          (value ?? '').trim().isEmpty ? 'Nhập địa chỉ' : null,
+                      validator: (value) => (value ?? '').trim().isEmpty
+                          ? context.tr('Nhập địa chỉ', 'Enter an address')
+                          : null,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -605,13 +670,13 @@ class _TeacherScreenState extends State<TeacherScreen> {
                       enabled: !_creating,
                       keyboardType: TextInputType.number,
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      decoration: const InputDecoration(
-                        labelText: 'Cổng',
-                        prefixIcon: Icon(Icons.settings_ethernet),
+                      decoration: InputDecoration(
+                        labelText: context.tr('Cổng', 'Port'),
+                        prefixIcon: const Icon(Icons.settings_ethernet),
                       ),
                       validator: (value) => (int.tryParse(value ?? '') ?? 0) > 0
                           ? null
-                          : 'Cổng sai',
+                          : context.tr('Cổng sai', 'Invalid port'),
                     ),
                   ),
                 ],
@@ -621,12 +686,13 @@ class _TeacherScreenState extends State<TeacherScreen> {
                 key: const Key('teacherTitle'),
                 controller: _titleController,
                 enabled: !_creating,
-                decoration: const InputDecoration(
-                  labelText: 'Tên ca thi',
-                  prefixIcon: Icon(Icons.assignment_outlined),
+                decoration: InputDecoration(
+                  labelText: context.tr('Tên ca thi', 'Exam name'),
+                  prefixIcon: const Icon(Icons.assignment_outlined),
                 ),
-                validator: (value) =>
-                    (value ?? '').trim().isEmpty ? 'Nhập tên ca thi' : null,
+                validator: (value) => (value ?? '').trim().isEmpty
+                    ? context.tr('Nhập tên ca thi', 'Enter an exam name')
+                    : null,
               ),
               const SizedBox(height: 16),
               LayoutBuilder(
@@ -636,7 +702,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
                     _NumberField(
                       key: const Key('teacherGroups'),
                       controller: _groupsController,
-                      label: 'Số nhóm',
+                      label: context.tr('Số nhóm', 'Groups'),
                       icon: Icons.tag,
                       enabled: !_creating,
                       min: 1,
@@ -645,7 +711,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
                     _NumberField(
                       key: const Key('teacherGroupSize'),
                       controller: _groupSizeController,
-                      label: 'Từ/nhóm',
+                      label: context.tr('Từ/nhóm', 'Characters/group'),
                       icon: Icons.short_text,
                       enabled: !_creating,
                       min: 1,
@@ -654,17 +720,23 @@ class _TeacherScreenState extends State<TeacherScreen> {
                     _NumberField(
                       key: const Key('teacherWpm'),
                       controller: _wpmController,
-                      label: 'Tốc độ (WPM)',
+                      label: context.tr('Tốc độ (WPM)', 'Speed (WPM)'),
                       icon: Icons.speed,
                       enabled: !_creating,
                       min: 5,
                       max: 40,
-                      helperText: '1 WPM ≈ 5 chữ/phút',
+                      helperText: context.tr(
+                        '1 WPM ≈ 5 chữ/phút',
+                        '1 WPM ≈ 5 characters/minute',
+                      ),
                     ),
                     _NumberField(
                       key: const Key('teacherDuration'),
                       controller: _durationController,
-                      label: 'Thời gian (phút)',
+                      label: context.tr(
+                        'Thời gian (phút)',
+                        'Duration (minutes)',
+                      ),
                       icon: Icons.timer_outlined,
                       enabled: !_creating,
                       min: 1,
@@ -673,7 +745,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
                     _NumberField(
                       key: const Key('teacherFrequency'),
                       controller: _frequencyController,
-                      label: 'Âm sắc (Hz)',
+                      label: context.tr('Âm sắc (Hz)', 'Tone (Hz)'),
                       icon: Icons.graphic_eq,
                       enabled: !_creating,
                       min: 300,
@@ -702,7 +774,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                'Kiểu chữ số',
+                context.tr('Kiểu chữ số', 'Numeral style'),
                 style: theme.textTheme.labelLarge?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -710,14 +782,14 @@ class _TeacherScreenState extends State<TeacherScreen> {
               const SizedBox(height: 8),
               SegmentedButton<NumeralStyle>(
                 key: const Key('teacherNumeralStyle'),
-                segments: const [
+                segments: [
                   ButtonSegment(
                     value: NumeralStyle.full,
-                    label: Text('Số đầy đủ'),
+                    label: Text(context.tr('Số đầy đủ', 'Full numerals')),
                   ),
                   ButtonSegment(
                     value: NumeralStyle.abbreviated,
-                    label: Text('Số tắt'),
+                    label: Text(context.tr('Số tắt', 'Abbreviated numerals')),
                   ),
                 ],
                 selected: {_numeralStyle},
@@ -729,9 +801,15 @@ class _TeacherScreenState extends State<TeacherScreen> {
               SwitchListTile.adaptive(
                 key: const Key('teacherFarnsworth'),
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Giãn cách Farnsworth'),
-                subtitle: const Text(
-                  'Giữ tốc độ ký tự, nới khoảng nghỉ cho người mới.',
+                title: Text(
+                  context.tr('Giãn cách Farnsworth', 'Farnsworth spacing'),
+                ),
+                subtitle: Text(
+                  context.tr(
+                    'Giữ tốc độ ký tự, nới khoảng nghỉ cho người mới.',
+                    'Keep the character speed and stretch the gaps for '
+                        'beginners.',
+                  ),
                 ),
                 value: _farnsworth,
                 onChanged: _creating
@@ -744,7 +822,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
                   child: _NumberField(
                     key: const Key('teacherFarnsworthWpm'),
                     controller: _farnsworthController,
-                    label: 'Tốc độ hiệu dụng',
+                    label: context.tr('Tốc độ hiệu dụng', 'Effective speed'),
                     icon: Icons.tune,
                     enabled: !_creating,
                     min: 5,
@@ -756,7 +834,10 @@ class _TeacherScreenState extends State<TeacherScreen> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Danh sách thí sinh (SBD, họ tên)',
+                      context.tr(
+                        'Danh sách thí sinh (SBD, họ tên)',
+                        'Candidate roster (ID, full name)',
+                      ),
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
@@ -765,14 +846,18 @@ class _TeacherScreenState extends State<TeacherScreen> {
                   TextButton.icon(
                     onPressed: _creating ? null : _pasteRoster,
                     icon: const Icon(Icons.content_paste),
-                    label: const Text('Dán CSV'),
+                    label: Text(context.tr('Dán CSV', 'Paste CSV')),
                   ),
                 ],
               ),
               const SizedBox(height: 6),
               Text(
-                'Mỗi dòng “SBD,Họ tên”. Để trống nếu cho phép thí sinh tự nhập '
-                'SBD khi vào thi.',
+                context.tr(
+                  'Mỗi dòng “SBD,Họ tên”. Để trống nếu cho phép thí sinh tự nhập '
+                      'SBD khi vào thi.',
+                  'One “ID,Full name” per line. Leave empty to let candidates '
+                      'enter their own ID when joining.',
+                ),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -789,8 +874,14 @@ class _TeacherScreenState extends State<TeacherScreen> {
                   hintText: '01,Nguyễn An\n02,Trần Bình\n03,Lê Chi',
                   errorText: preview.error,
                   helperText: preview.count > 0
-                      ? '${preview.count} thí sinh'
-                      : 'Không giới hạn danh sách',
+                      ? context.tr(
+                          '${preview.count} thí sinh',
+                          '${preview.count} candidates',
+                        )
+                      : context.tr(
+                          'Không giới hạn danh sách',
+                          'No roster limit',
+                        ),
                 ),
               ),
               const SizedBox(height: 20),
@@ -807,7 +898,12 @@ class _TeacherScreenState extends State<TeacherScreen> {
                         )
                       : const Icon(Icons.rocket_launch_outlined),
                   label: Text(
-                    _creating ? 'Đang tạo ca thi…' : 'Tạo ca thi trên máy chủ',
+                    _creating
+                        ? context.tr('Đang tạo ca thi…', 'Creating exam…')
+                        : context.tr(
+                            'Tạo ca thi trên máy chủ',
+                            'Create exam on the server',
+                          ),
                   ),
                 ),
               ),
@@ -822,7 +918,12 @@ class _TeacherScreenState extends State<TeacherScreen> {
     final clipboard = await Clipboard.getData('text/plain');
     final text = clipboard?.text;
     if (text == null || text.trim().isEmpty) {
-      setState(() => _error = 'Bộ nhớ tạm không có nội dung CSV.');
+      setState(
+        () => _error = context.tr(
+          'Bộ nhớ tạm không có nội dung CSV.',
+          'The clipboard has no CSV content.',
+        ),
+      );
       return;
     }
     _rosterController.text = text;
@@ -869,7 +970,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
                           ? null
                           : () => _send(ExamCommand.start),
                       icon: const Icon(Icons.play_arrow),
-                      label: const Text('Bắt đầu'),
+                      label: Text(context.tr('Bắt đầu', 'Start')),
                     ),
                     if (status?.paused ?? false)
                       FilledButton.icon(
@@ -878,7 +979,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
                             ? null
                             : () => _send(ExamCommand.resume),
                         icon: const Icon(Icons.play_circle_outline),
-                        label: const Text('Tiếp tục'),
+                        label: Text(context.tr('Tiếp tục', 'Resume')),
                       )
                     else
                       OutlinedButton.icon(
@@ -887,19 +988,19 @@ class _TeacherScreenState extends State<TeacherScreen> {
                             ? null
                             : () => _send(ExamCommand.pause),
                         icon: const Icon(Icons.pause_circle_outline),
-                        label: const Text('Tạm dừng'),
+                        label: Text(context.tr('Tạm dừng', 'Pause')),
                       ),
                     OutlinedButton.icon(
                       key: const Key('teacherExtend'),
                       onPressed: _sending || finished ? null : _extend,
                       icon: const Icon(Icons.more_time),
-                      label: const Text('Gia hạn'),
+                      label: Text(context.tr('Gia hạn', 'Extend')),
                     ),
                     OutlinedButton.icon(
                       key: const Key('teacherAnnounce'),
                       onPressed: _sending || finished ? null : _announce,
                       icon: const Icon(Icons.campaign_outlined),
-                      label: const Text('Thông báo'),
+                      label: Text(context.tr('Thông báo', 'Announce')),
                     ),
                     FilledButton.icon(
                       key: const Key('teacherFinish'),
@@ -909,11 +1010,11 @@ class _TeacherScreenState extends State<TeacherScreen> {
                       ),
                       onPressed: _sending || finished ? null : _finish,
                       icon: const Icon(Icons.flag_outlined),
-                      label: const Text('Kết thúc'),
+                      label: Text(context.tr('Kết thúc', 'Finish')),
                     ),
                     IconButton.filledTonal(
                       key: const Key('teacherRefresh'),
-                      tooltip: 'Cập nhật ngay',
+                      tooltip: context.tr('Cập nhật ngay', 'Refresh now'),
                       onPressed: _refreshing ? null : _refresh,
                       icon: _refreshing
                           ? const SizedBox(
@@ -938,8 +1039,14 @@ class _TeacherScreenState extends State<TeacherScreen> {
                     const SizedBox(width: 8),
                     Text(
                       _autoRefresh
-                          ? 'Tự cập nhật mỗi 3 giây'
-                          : 'Đã tắt tự cập nhật',
+                          ? context.tr(
+                              'Tự cập nhật mỗi 3 giây',
+                              'Auto-refresh every 3 seconds',
+                            )
+                          : context.tr(
+                              'Đã tắt tự cập nhật',
+                              'Auto-refresh is off',
+                            ),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -947,7 +1054,10 @@ class _TeacherScreenState extends State<TeacherScreen> {
                     const Spacer(),
                     if (_lastRefresh != null)
                       Text(
-                        'Cập nhật ${_hhmmss(_lastRefresh!)}',
+                        context.tr(
+                          'Cập nhật ${_hhmmss(_lastRefresh!)}',
+                          'Updated ${_hhmmss(_lastRefresh!)}',
+                        ),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -973,26 +1083,26 @@ class _TeacherScreenState extends State<TeacherScreen> {
             Icon(Icons.lan, color: theme.colorScheme.primary),
             const SizedBox(width: 8),
             Text(
-              'Mã vào thi',
+              context.tr('Mã vào thi', 'Join code'),
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w600,
               ),
             ),
             const Spacer(),
             if (status?.finishedAt != null)
-              const Chip(
-                avatar: Icon(Icons.flag_outlined, size: 16),
-                label: Text('Đã kết thúc'),
+              Chip(
+                avatar: const Icon(Icons.flag_outlined, size: 16),
+                label: Text(context.tr('Đã kết thúc', 'Finished')),
               )
             else if (status?.paused ?? false)
-              const Chip(
-                avatar: Icon(Icons.pause, size: 16),
-                label: Text('Đang tạm dừng'),
+              Chip(
+                avatar: const Icon(Icons.pause, size: 16),
+                label: Text(context.tr('Đang tạm dừng', 'Paused')),
               )
             else
-              const Chip(
-                avatar: Icon(Icons.circle, size: 12),
-                label: Text('Đang mở'),
+              Chip(
+                avatar: const Icon(Icons.circle, size: 12),
+                label: Text(context.tr('Đang mở', 'Open')),
               ),
           ],
         ),
@@ -1014,8 +1124,12 @@ class _TeacherScreenState extends State<TeacherScreen> {
           children: [
             Chip(
               label: Text(
-                '${status?.spec.groups ?? 0} nhóm × '
-                '${status?.spec.groupSize ?? 0} từ',
+                context.tr(
+                  '${status?.spec.groups ?? 0} nhóm × '
+                      '${status?.spec.groupSize ?? 0} từ',
+                  '${status?.spec.groups ?? 0} groups × '
+                      '${status?.spec.groupSize ?? 0} characters',
+                ),
               ),
             ),
             Chip(
@@ -1024,16 +1138,28 @@ class _TeacherScreenState extends State<TeacherScreen> {
                 '${(status?.spec.frequencyHz ?? 0).round()} Hz',
               ),
             ),
-            Chip(label: Text('${status?.spec.durationMinutes ?? 0} phút')),
+            Chip(
+              label: Text(
+                context.tr(
+                  '${status?.spec.durationMinutes ?? 0} phút',
+                  '${status?.spec.durationMinutes ?? 0} min',
+                ),
+              ),
+            ),
             if (status?.rosterEnforced ?? false)
-              const Chip(
-                avatar: Icon(Icons.verified_user_outlined, size: 16),
-                label: Text('Theo danh sách'),
+              Chip(
+                avatar: const Icon(Icons.verified_user_outlined, size: 16),
+                label: Text(context.tr('Theo danh sách', 'Roster enforced')),
               ),
             if (status?.endsAt != null)
               Chip(
                 avatar: const Icon(Icons.timer_outlined, size: 16),
-                label: Text('Hết giờ ${_hhmm(status!.endsAt!)}'),
+                label: Text(
+                  context.tr(
+                    'Hết giờ ${_hhmm(status!.endsAt!)}',
+                    'Ends ${_hhmm(status.endsAt!)}',
+                  ),
+                ),
               ),
           ],
         ),
@@ -1051,8 +1177,11 @@ class _TeacherScreenState extends State<TeacherScreen> {
             ),
             IconButton(
               key: const Key('teacherCopyJoinLink'),
-              tooltip: 'Sao chép liên kết',
-              onPressed: () => _copy(exam.joinUri, 'liên kết ca thi'),
+              tooltip: context.tr('Sao chép liên kết', 'Copy link'),
+              onPressed: () => _copy(
+                exam.joinUri,
+                context.tr('liên kết ca thi', 'exam link'),
+              ),
               icon: const Icon(Icons.copy, size: 20),
             ),
           ],
@@ -1061,26 +1190,33 @@ class _TeacherScreenState extends State<TeacherScreen> {
           tilePadding: EdgeInsets.zero,
           childrenPadding: EdgeInsets.zero,
           title: Text(
-            'Thông tin kết nối lại',
+            context.tr('Thông tin kết nối lại', 'Reconnect details'),
             style: theme.textTheme.labelLarge?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
           children: [
             _CopyRow(
-              label: 'Mã ca thi',
+              label: context.tr('Mã ca thi', 'Exam code'),
               value: exam.joinCode,
-              onCopy: () => _copy(exam.joinCode, 'mã ca thi'),
+              onCopy: () =>
+                  _copy(exam.joinCode, context.tr('mã ca thi', 'exam code')),
             ),
             _CopyRow(
-              label: 'Mã giáo viên',
+              label: context.tr('Mã giáo viên', 'Teacher code'),
               value: exam.teacherToken,
-              onCopy: () => _copy(exam.teacherToken, 'mã giáo viên'),
+              onCopy: () => _copy(
+                exam.teacherToken,
+                context.tr('mã giáo viên', 'teacher code'),
+              ),
             ),
             _CopyRow(
-              label: 'Máy chủ',
+              label: context.tr('Máy chủ', 'Server'),
               value: exam.baseUri.toString(),
-              onCopy: () => _copy('${exam.baseUri}', 'địa chỉ máy chủ'),
+              onCopy: () => _copy(
+                '${exam.baseUri}',
+                context.tr('địa chỉ máy chủ', 'server address'),
+              ),
             ),
           ],
         ),
@@ -1114,7 +1250,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
           ),
           const SizedBox(height: 10),
           Text(
-            'Quét để vào ca thi',
+            context.tr('Quét để vào ca thi', 'Scan to join'),
             style: theme.textTheme.labelLarge?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -1133,31 +1269,31 @@ class _TeacherScreenState extends State<TeacherScreen> {
       runSpacing: 12,
       children: [
         _StatTile(
-          label: 'Thí sinh',
+          label: context.tr('Thí sinh', 'Candidates'),
           value: '$total',
           icon: Icons.groups_outlined,
           color: Theme.of(context).colorScheme.primary,
         ),
         _StatTile(
-          label: 'Đã vào',
+          label: context.tr('Đã vào', 'Joined'),
           value: '${status?.joinedCount ?? 0}',
           icon: Icons.login,
           color: AppColors.purple,
         ),
         _StatTile(
-          label: 'Đã nộp',
+          label: context.tr('Đã nộp', 'Submitted'),
           value: '${status?.submittedCount ?? 0}',
           icon: Icons.upload_file,
           color: AppColors.green,
         ),
         _StatTile(
-          label: 'Điểm TB',
+          label: context.tr('Điểm TB', 'Avg score'),
           value: average == null ? '—' : average.toStringAsFixed(1),
           icon: Icons.insights,
           color: AppColors.amber,
         ),
         _StatTile(
-          label: 'Mất focus',
+          label: context.tr('Mất focus', 'Focus losses'),
           value: '${status?.focusLosses ?? 0}',
           icon: Icons.visibility_off_outlined,
           color: (status?.focusLosses ?? 0) > 0
@@ -1185,15 +1321,19 @@ class _TeacherScreenState extends State<TeacherScreen> {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  'Danh sách thí sinh',
+                  context.tr('Danh sách thí sinh', 'Candidates'),
                   style: theme.textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
                 ),
                 const Spacer(),
                 Text(
-                  '${candidates.where((row) => row.hasSubmitted).length}/'
-                  '${candidates.length} đã nộp',
+                  context.tr(
+                    '${candidates.where((row) => row.hasSubmitted).length}/'
+                        '${candidates.length} đã nộp',
+                    '${candidates.where((row) => row.hasSubmitted).length}/'
+                        '${candidates.length} submitted',
+                  ),
                   style: theme.textTheme.labelLarge?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -1205,8 +1345,12 @@ class _TeacherScreenState extends State<TeacherScreen> {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 18),
                 child: Text(
-                  'Chưa có thí sinh. Danh sách sẽ xuất hiện khi thí sinh vào '
-                  'thi hoặc khi bạn nạp roster trước.',
+                  context.tr(
+                    'Chưa có thí sinh. Danh sách sẽ xuất hiện khi thí sinh vào '
+                        'thi hoặc khi bạn nạp roster trước.',
+                    'No candidates yet. They appear here when they join, or '
+                        'when you load a roster in advance.',
+                  ),
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -1232,15 +1376,25 @@ class _TeacherScreenState extends State<TeacherScreen> {
                     scrollDirection: Axis.horizontal,
                     child: DataTable(
                       columnSpacing: 24,
-                      columns: const [
-                        DataColumn(label: Text('SBD')),
-                        DataColumn(label: Text('Họ tên')),
-                        DataColumn(label: Text('Vào thi')),
-                        DataColumn(label: Text('Nộp bài')),
-                        DataColumn(label: Text('Điểm')),
-                        DataColumn(label: Text('Chữ ký')),
-                        DataColumn(label: Text('Focus')),
-                        DataColumn(label: Text('Phúc khảo')),
+                      columns: [
+                        DataColumn(label: Text(context.tr('SBD', 'ID'))),
+                        DataColumn(
+                          label: Text(context.tr('Họ tên', 'Full name')),
+                        ),
+                        DataColumn(
+                          label: Text(context.tr('Vào thi', 'Joined')),
+                        ),
+                        DataColumn(
+                          label: Text(context.tr('Nộp bài', 'Submitted')),
+                        ),
+                        DataColumn(label: Text(context.tr('Điểm', 'Score'))),
+                        DataColumn(
+                          label: Text(context.tr('Chữ ký', 'Signature')),
+                        ),
+                        DataColumn(label: Text(context.tr('Focus', 'Focus'))),
+                        DataColumn(
+                          label: Text(context.tr('Phúc khảo', 'Review')),
+                        ),
                       ],
                       rows: [
                         for (final row in candidates)
@@ -1291,7 +1445,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
                                   onPressed: row.hasSubmitted && !_loadingReview
                                       ? () => _reviewCandidate(row)
                                       : null,
-                                  child: const Text('Xem'),
+                                  child: Text(context.tr('Xem', 'View')),
                                 ),
                               ),
                             ],
@@ -1344,22 +1498,25 @@ class _ExtendDialogState extends State<_ExtendDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Gia hạn ca thi'),
+      title: Text(context.tr('Gia hạn ca thi', 'Extend exam')),
       content: TextField(
         key: const Key('teacherExtendMinutes'),
         controller: _controller,
         autofocus: true,
         keyboardType: TextInputType.number,
         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        decoration: const InputDecoration(
-          labelText: 'Số phút gia hạn',
-          helperText: 'Từ 1 đến 120 phút',
+        decoration: InputDecoration(
+          labelText: context.tr('Số phút gia hạn', 'Minutes to add'),
+          helperText: context.tr(
+            'Từ 1 đến 120 phút',
+            'Between 1 and 120 minutes',
+          ),
         ),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Hủy'),
+          child: Text(context.tr('Hủy', 'Cancel')),
         ),
         FilledButton(
           onPressed: () {
@@ -1367,7 +1524,7 @@ class _ExtendDialogState extends State<_ExtendDialog> {
             if (value == null || value < 1 || value > 120) return;
             Navigator.of(context).pop(value);
           },
-          child: const Text('Gia hạn'),
+          child: Text(context.tr('Gia hạn', 'Extend')),
         ),
       ],
     );
@@ -1393,7 +1550,9 @@ class _AnnounceDialogState extends State<_AnnounceDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Thông báo tới thí sinh'),
+      title: Text(
+        context.tr('Thông báo tới thí sinh', 'Announce to candidates'),
+      ),
       content: TextField(
         key: const Key('teacherAnnouncement'),
         controller: _controller,
@@ -1401,15 +1560,18 @@ class _AnnounceDialogState extends State<_AnnounceDialog> {
         minLines: 3,
         maxLines: 5,
         maxLength: 500,
-        decoration: const InputDecoration(
-          labelText: 'Nội dung thông báo',
-          hintText: 'Ví dụ: Còn 5 phút, kiểm tra bài làm.',
+        decoration: InputDecoration(
+          labelText: context.tr('Nội dung thông báo', 'Announcement text'),
+          hintText: context.tr(
+            'Ví dụ: Còn 5 phút, kiểm tra bài làm.',
+            'Example: 5 minutes left, check your answers.',
+          ),
         ),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Hủy'),
+          child: Text(context.tr('Hủy', 'Cancel')),
         ),
         FilledButton(
           onPressed: () {
@@ -1417,7 +1579,7 @@ class _AnnounceDialogState extends State<_AnnounceDialog> {
             if (text.isEmpty) return;
             Navigator.of(context).pop(text);
           },
-          child: const Text('Gửi'),
+          child: Text(context.tr('Gửi', 'Send')),
         ),
       ],
     );
@@ -1556,7 +1718,9 @@ class _CandidateTile extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  row.name.isEmpty ? 'Chưa có tên' : row.name,
+                  row.name.isEmpty
+                      ? context.tr('Chưa có tên', 'No name')
+                      : row.name,
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
@@ -1579,23 +1743,33 @@ class _CandidateTile extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               _MiniStatus(
-                label: row.hasJoined ? 'Đã vào' : 'Chưa vào',
+                label: row.hasJoined
+                    ? context.tr('Đã vào', 'Joined')
+                    : context.tr('Chưa vào', 'Not joined'),
                 active: row.hasJoined,
               ),
               _MiniStatus(
-                label: row.hasSubmitted ? 'Đã nộp' : 'Chưa nộp',
+                label: row.hasSubmitted
+                    ? context.tr('Đã nộp', 'Submitted')
+                    : context.tr('Chưa nộp', 'Not submitted'),
                 active: row.hasSubmitted,
               ),
               if (row.joinedAt != null)
                 Text(
-                  'vào ${_TeacherScreenState._hhmm(row.joinedAt!)}',
+                  context.tr(
+                    'vào ${_TeacherScreenState._hhmm(row.joinedAt!)}',
+                    'joined ${_TeacherScreenState._hhmm(row.joinedAt!)}',
+                  ),
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
               if (row.focusLosses > 0)
                 Text(
-                  'mất focus ${row.focusLosses}',
+                  context.tr(
+                    'mất focus ${row.focusLosses}',
+                    'focus lost ${row.focusLosses}',
+                  ),
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: AppColors.red,
                   ),
@@ -1613,7 +1787,7 @@ class _CandidateTile extends StatelessWidget {
                   visualDensity: VisualDensity.compact,
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                 ),
-                child: const Text('Phúc khảo'),
+                child: Text(context.tr('Phúc khảo', 'Review')),
               ),
             ],
           ),
@@ -1684,7 +1858,9 @@ class _VerifiedCell extends StatelessWidget {
       );
     }
     return Tooltip(
-      message: row.verified ? 'Chữ ký Ed25519 hợp lệ' : 'Chữ ký không hợp lệ',
+      message: row.verified
+          ? context.tr('Chữ ký Ed25519 hợp lệ', 'Valid Ed25519 signature')
+          : context.tr('Chữ ký không hợp lệ', 'Invalid signature'),
       child: Icon(
         row.verified ? Icons.verified : Icons.gpp_bad,
         size: 20,
@@ -1727,7 +1903,7 @@ class _CopyRow extends StatelessWidget {
           ),
         ),
         IconButton(
-          tooltip: 'Sao chép $label',
+          tooltip: context.tr('Sao chép $label', 'Copy $label'),
           onPressed: onCopy,
           icon: const Icon(Icons.copy, size: 18),
         ),
@@ -1791,7 +1967,10 @@ class _CandidateReviewDialog extends StatelessWidget {
           Expanded(
             child: Text(
               detail.name.isEmpty
-                  ? 'Thí sinh ${detail.candidateNo}'
+                  ? context.tr(
+                      'Thí sinh ${detail.candidateNo}',
+                      'Candidate ${detail.candidateNo}',
+                    )
                   : detail.name,
               overflow: TextOverflow.ellipsis,
             ),
@@ -1821,8 +2000,11 @@ class _CandidateReviewDialog extends StatelessWidget {
                     avatar: const Icon(Icons.upload_file, size: 16),
                     label: Text(
                       detail.submittedAt == null
-                          ? 'Chưa nộp'
-                          : 'Nộp ${_TeacherScreenState._hhmmss(detail.submittedAt!)}',
+                          ? context.tr('Chưa nộp', 'Not submitted')
+                          : context.tr(
+                              'Nộp ${_TeacherScreenState._hhmmss(detail.submittedAt!)}',
+                              'Submitted ${_TeacherScreenState._hhmmss(detail.submittedAt!)}',
+                            ),
                     ),
                   ),
                   Chip(
@@ -1832,51 +2014,79 @@ class _CandidateReviewDialog extends StatelessWidget {
                     ),
                     label: Text(
                       result == null
-                          ? 'Không có chữ ký'
+                          ? context.tr('Không có chữ ký', 'No signature')
                           : (result.verified
-                                ? 'Chữ ký hợp lệ'
-                                : 'Chữ ký không hợp lệ'),
+                                ? context.tr('Chữ ký hợp lệ', 'Valid signature')
+                                : context.tr(
+                                    'Chữ ký không hợp lệ',
+                                    'Invalid signature',
+                                  )),
                     ),
                   ),
                   if (detail.focusLosses > 0)
                     Chip(
                       avatar: const Icon(Icons.visibility_off, size: 16),
-                      label: Text('Mất focus ${detail.focusLosses} lần'),
+                      label: Text(
+                        context.tr(
+                          'Mất focus ${detail.focusLosses} lần',
+                          'Focus lost ${detail.focusLosses} times',
+                        ),
+                      ),
                     ),
                 ],
               ),
               const SizedBox(height: 16),
-              _SectionTitle('Đáp án của máy chủ'),
+              _SectionTitle(context.tr('Đáp án của máy chủ', 'Server answer')),
               SelectableText(
                 detail.answer,
                 key: const Key('reviewAnswer'),
                 style: const TextStyle(fontFamily: 'monospace', fontSize: 15),
               ),
               const SizedBox(height: 16),
-              _SectionTitle('Bài làm của thí sinh'),
+              _SectionTitle(
+                context.tr('Bài làm của thí sinh', 'Candidate answer'),
+              ),
               SelectableText(
-                detail.input.isEmpty ? '(bỏ trống)' : detail.input,
+                detail.input.isEmpty
+                    ? context.tr('(bỏ trống)', '(empty)')
+                    : detail.input,
                 key: const Key('reviewInput'),
                 style: const TextStyle(fontFamily: 'monospace', fontSize: 15),
               ),
               const SizedBox(height: 16),
-              _SectionTitle('Đối chiếu từng ký tự'),
+              _SectionTitle(
+                context.tr(
+                  'Đối chiếu từng ký tự',
+                  'Character-by-character comparison',
+                ),
+              ),
               _DiffView(diff: detail.diff),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 12,
                 runSpacing: 4,
-                children: const [
-                  _LegendDot(color: AppColors.green, label: 'Đúng'),
-                  _LegendDot(color: AppColors.red, label: 'Sai / thừa'),
-                  _LegendDot(color: AppColors.amber, label: 'Thiếu'),
+                children: [
+                  _LegendDot(
+                    color: AppColors.green,
+                    label: context.tr('Đúng', 'Correct'),
+                  ),
+                  _LegendDot(
+                    color: AppColors.red,
+                    label: context.tr('Sai / thừa', 'Wrong / extra'),
+                  ),
+                  _LegendDot(
+                    color: AppColors.amber,
+                    label: context.tr('Thiếu', 'Missing'),
+                  ),
                 ],
               ),
               const SizedBox(height: 16),
-              _SectionTitle('Nhật ký của thí sinh'),
+              _SectionTitle(
+                context.tr('Nhật ký của thí sinh', 'Candidate log'),
+              ),
               if (detail.audit.isEmpty)
                 Text(
-                  'Chưa có sự kiện.',
+                  context.tr('Chưa có sự kiện.', 'No events yet.'),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -1893,15 +2103,19 @@ class _CandidateReviewDialog extends StatelessWidget {
             await Clipboard.setData(ClipboardData(text: detail.answer));
             if (!context.mounted) return;
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Đã sao chép đáp án.')),
+              SnackBar(
+                content: Text(
+                  context.tr('Đã sao chép đáp án.', 'Answer copied.'),
+                ),
+              ),
             );
           },
           icon: const Icon(Icons.copy),
-          label: const Text('Sao chép đáp án'),
+          label: Text(context.tr('Sao chép đáp án', 'Copy answer')),
         ),
         FilledButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Đóng'),
+          child: Text(context.tr('Đóng', 'Close')),
         ),
       ],
     );
@@ -1936,7 +2150,9 @@ class _DiffView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (diff.isEmpty) {
-      return const Text('Không có dữ liệu đối chiếu.');
+      return Text(
+        context.tr('Không có dữ liệu đối chiếu.', 'No comparison data.'),
+      );
     }
     return Wrap(
       spacing: 3,
@@ -1945,13 +2161,23 @@ class _DiffView extends StatelessWidget {
         for (final segment in diff)
           Tooltip(
             message: switch (segment.kind) {
-              DiffKind.match => 'Đúng',
-              DiffKind.substitution =>
+              DiffKind.match => context.tr('Đúng', 'Correct'),
+              DiffKind.substitution => context.tr(
                 'Nghe ${segment.expected} nhưng nhập ${segment.input}',
-              DiffKind.missing => 'Thiếu ${segment.expected}',
-              DiffKind.extra => 'Thừa ${segment.input}',
-              DiffKind.transposition =>
+                'Heard ${segment.expected} but entered ${segment.input}',
+              ),
+              DiffKind.missing => context.tr(
+                'Thiếu ${segment.expected}',
+                'Missing ${segment.expected}',
+              ),
+              DiffKind.extra => context.tr(
+                'Thừa ${segment.input}',
+                'Extra ${segment.input}',
+              ),
+              DiffKind.transposition => context.tr(
                 'Đảo thứ tự ${segment.expected} → ${segment.input}',
+                'Swapped ${segment.expected} → ${segment.input}',
+              ),
             },
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
@@ -2026,26 +2252,34 @@ class _AuditRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final (icon, label, color) = switch (event.action) {
-      'exam.join' => (Icons.login, 'Vào thi', AppColors.purple),
-      'exam.submit' => (Icons.upload_file, 'Nộp bài', AppColors.green),
+      'exam.join' => (
+        Icons.login,
+        context.tr('Vào thi', 'Joined'),
+        AppColors.purple,
+      ),
+      'exam.submit' => (
+        Icons.upload_file,
+        context.tr('Nộp bài', 'Submitted'),
+        AppColors.green,
+      ),
       'exam.review' => (
         Icons.fact_check_outlined,
-        'Phúc khảo',
+        context.tr('Phúc khảo', 'Review'),
         AppColors.amber,
       ),
       'client.exam.focus_lost' => (
         Icons.visibility_off,
-        'Mất focus',
+        context.tr('Mất focus', 'Focus lost'),
         AppColors.red,
       ),
       'client.exam.focus_resumed' => (
         Icons.visibility,
-        'Quay lại',
+        context.tr('Quay lại', 'Returned'),
         AppColors.purple,
       ),
       'exam.command_ack' => (
         Icons.check_circle_outline,
-        'Xác nhận lệnh',
+        context.tr('Xác nhận lệnh', 'Command ack'),
         AppColors.purple,
       ),
       _ => (
@@ -2084,7 +2318,9 @@ class _PdfDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return AlertDialog(
-      title: Text('Báo cáo PDF ca thi $joinCode'),
+      title: Text(
+        context.tr('Báo cáo PDF ca thi $joinCode', 'Exam PDF report $joinCode'),
+      ),
       content: SizedBox(
         width: 560,
         child: Column(
@@ -2092,7 +2328,10 @@ class _PdfDialog extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Đã lưu báo cáo kết quả kèm chữ ký và số lần mất focus:',
+              context.tr(
+                'Đã lưu báo cáo kết quả kèm chữ ký và số lần mất focus:',
+                'Saved the result report with signatures and focus losses:',
+              ),
               style: theme.textTheme.bodyMedium,
             ),
             const SizedBox(height: 10),
@@ -2120,15 +2359,19 @@ class _PdfDialog extends StatelessWidget {
             await Clipboard.setData(ClipboardData(text: path));
             if (!context.mounted) return;
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Đã sao chép đường dẫn PDF.')),
+              SnackBar(
+                content: Text(
+                  context.tr('Đã sao chép đường dẫn PDF.', 'PDF path copied.'),
+                ),
+              ),
             );
           },
           icon: const Icon(Icons.copy),
-          label: const Text('Sao chép đường dẫn'),
+          label: Text(context.tr('Sao chép đường dẫn', 'Copy path')),
         ),
         FilledButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Đóng'),
+          child: Text(context.tr('Đóng', 'Close')),
         ),
       ],
     );
@@ -2144,7 +2387,9 @@ class _CsvDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text('Kết quả ca thi $joinCode'),
+      title: Text(
+        context.tr('Kết quả ca thi $joinCode', 'Exam results $joinCode'),
+      ),
       content: SizedBox(
         width: 640,
         height: 420,
@@ -2158,18 +2403,25 @@ class _CsvDialog extends StatelessWidget {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Đóng'),
+          child: Text(context.tr('Đóng', 'Close')),
         ),
         FilledButton.icon(
           onPressed: () async {
             await Clipboard.setData(ClipboardData(text: csv));
             if (!context.mounted) return;
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Đã sao chép CSV vào bộ nhớ tạm.')),
+              SnackBar(
+                content: Text(
+                  context.tr(
+                    'Đã sao chép CSV vào bộ nhớ tạm.',
+                    'CSV copied to the clipboard.',
+                  ),
+                ),
+              ),
             );
           },
           icon: const Icon(Icons.copy),
-          label: const Text('Sao chép CSV'),
+          label: Text(context.tr('Sao chép CSV', 'Copy CSV')),
         ),
       ],
     );

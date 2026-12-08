@@ -229,9 +229,13 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
       logEvent('self_test.play_failed', error);
       _playback.stop();
       if (!mounted) return;
+      final message = context.tr(
+        'Không phát được đề. Hãy thử lại.',
+        'Unable to play the test. Please try again.',
+      );
       setState(() {
         _playingAudio = false;
-        _error = 'Không phát được đề. Hãy thử lại.';
+        _error = message;
       });
       return;
     }
@@ -265,7 +269,12 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
       _report = report;
       _diff = diff;
       _durationSeconds = durationSeconds;
-      _error = auto ? 'Hết giờ, bài được nộp tự động.' : null;
+      _error = auto
+          ? context.tr(
+              'Hết giờ, bài được nộp tự động.',
+              'Time is up; the test was submitted automatically.',
+            )
+          : null;
     });
 
     final progress = widget.progress;
@@ -313,7 +322,7 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Tự kiểm tra'),
+        title: Text(context.tr('Tự kiểm tra', 'Self-test')),
         actions: [
           const ThemeToggleButton(),
           Padding(
@@ -323,7 +332,10 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
               label: Text(
                 _phase == _Phase.running
                     ? _formatClock(_secondsLeft)
-                    : '$_timeLimitMinutes phút',
+                    : context.tr(
+                        '$_timeLimitMinutes phút',
+                        '$_timeLimitMinutes min',
+                      ),
               ),
             ),
           ),
@@ -341,7 +353,10 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'Nghe một lần. Chấm từng ký tự.',
+                      context.tr(
+                        'Nghe một lần. Chấm từng ký tự.',
+                        'Listen once. Scored per character.',
+                      ),
                       style: theme.textTheme.headlineSmall?.copyWith(
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.4,
@@ -379,7 +394,7 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Cấu hình bài kiểm tra',
+              context.tr('Cấu hình bài kiểm tra', 'Test settings'),
               style: theme.textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.w700,
               ),
@@ -387,10 +402,19 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
             const SizedBox(height: 16),
             SegmentedButton<MessageKind>(
               key: const Key('selfTestKind'),
-              segments: const [
-                ButtonSegment(value: MessageKind.letters, label: Text('Chữ')),
-                ButtonSegment(value: MessageKind.digits, label: Text('Số')),
-                ButtonSegment(value: MessageKind.mixed, label: Text('Hỗn hợp')),
+              segments: [
+                ButtonSegment(
+                  value: MessageKind.letters,
+                  label: Text(context.tr('Chữ', 'Letters')),
+                ),
+                ButtonSegment(
+                  value: MessageKind.digits,
+                  label: Text(context.tr('Số', 'Digits')),
+                ),
+                ButtonSegment(
+                  value: MessageKind.mixed,
+                  label: Text(context.tr('Hỗn hợp', 'Mixed')),
+                ),
               ],
               selected: {_kind},
               onSelectionChanged: (selection) =>
@@ -402,14 +426,14 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
                 alignment: Alignment.centerLeft,
                 child: SegmentedButton<NumeralStyle>(
                   key: const Key('selfTestNumeralStyle'),
-                  segments: const [
+                  segments: [
                     ButtonSegment(
                       value: NumeralStyle.full,
-                      label: Text('Số đầy đủ'),
+                      label: Text(context.tr('Số đầy đủ', 'Full numerals')),
                     ),
                     ButtonSegment(
                       value: NumeralStyle.abbreviated,
-                      label: Text('Số tắt'),
+                      label: Text(context.tr('Số tắt', 'Abbreviated numerals')),
                     ),
                   ],
                   selected: {_numeralStyle},
@@ -420,7 +444,7 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
               const SizedBox(height: 16),
             ],
             _SliderRow(
-              label: 'Số nhóm',
+              label: context.tr('Số nhóm', 'Groups'),
               value: '$_groups',
               child: Slider(
                 key: const Key('selfTestGroups'),
@@ -428,12 +452,12 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
                 min: 5,
                 max: 50,
                 divisions: 45,
-                label: '$_groups nhóm',
+                label: context.tr('$_groups nhóm', '$_groups groups'),
                 onChanged: (value) => setState(() => _groups = value.round()),
               ),
             ),
             _SliderRow(
-              label: 'Tốc độ',
+              label: context.tr('Tốc độ', 'Speed'),
               value: '${_wpm.round()} WPM',
               child: Slider(
                 key: const Key('selfTestWpm'),
@@ -455,7 +479,7 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
               ),
             ),
             _SliderRow(
-              label: 'Âm sắc',
+              label: context.tr('Âm sắc', 'Tone'),
               value: '${_tone.round()} Hz',
               child: Slider(
                 value: _tone,
@@ -467,29 +491,41 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
               ),
             ),
             _SliderRow(
-              label: 'Thời gian',
-              value: '$_timeLimitMinutes phút',
+              label: context.tr('Thời gian', 'Duration'),
+              value: context.tr(
+                '$_timeLimitMinutes phút',
+                '$_timeLimitMinutes min',
+              ),
               child: Slider(
                 key: const Key('selfTestMinutes'),
                 value: _timeLimitMinutes.toDouble(),
                 min: 1,
                 max: 30,
                 divisions: 29,
-                label: '$_timeLimitMinutes phút',
+                label: context.tr(
+                  '$_timeLimitMinutes phút',
+                  '$_timeLimitMinutes min',
+                ),
                 onChanged: (value) =>
                     setState(() => _timeLimitMinutes = value.round()),
               ),
             ),
             _SliderRow(
-              label: 'Nghe lại',
-              value: '$_replaysAllowed lần',
+              label: context.tr('Nghe lại', 'Replays'),
+              value: context.tr(
+                '$_replaysAllowed lần',
+                '$_replaysAllowed times',
+              ),
               child: Slider(
                 key: const Key('selfTestReplays'),
                 value: _replaysAllowed.toDouble(),
                 min: 0,
                 max: 3,
                 divisions: 3,
-                label: '$_replaysAllowed lần',
+                label: context.tr(
+                  '$_replaysAllowed lần',
+                  '$_replaysAllowed times',
+                ),
                 onChanged: (value) =>
                     setState(() => _replaysAllowed = value.round()),
               ),
@@ -499,13 +535,18 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
               key: const Key('selfTestStart'),
               onPressed: _start,
               icon: const Icon(Icons.play_circle_outline),
-              label: const Text('Bắt đầu kiểm tra'),
+              label: Text(context.tr('Bắt đầu kiểm tra', 'Start test')),
             ),
           ],
         ),
       ),
     );
   }
+
+  String _numeralLabel(BuildContext context) =>
+      _numeralStyle == NumeralStyle.full
+      ? context.tr('Số đầy đủ', 'Full numerals')
+      : context.tr('Số tắt', 'Abbreviated numerals');
 
   Widget _buildRunning(BuildContext context) {
     final theme = Theme.of(context);
@@ -527,7 +568,12 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      _playingAudio ? 'Đang phát đề…' : 'Đề đã phát xong',
+                      _playingAudio
+                          ? context.tr('Đang phát đề…', 'Playing the test…')
+                          : context.tr(
+                              'Đề đã phát xong',
+                              'Test finished playing',
+                            ),
                       style: theme.textTheme.titleMedium,
                     ),
                     const Spacer(),
@@ -555,9 +601,14 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  '$_groups nhóm · 5 từ/nhóm · ${formatSpeed(_wpm)} · '
-                  '${_numeralStyle.label} · '
-                  'còn ${_replaysAllowed - _replaysUsed} lần nghe lại',
+                  context.tr(
+                    '$_groups nhóm · 5 từ/nhóm · ${formatSpeed(_wpm)} · '
+                        '${_numeralLabel(context)} · '
+                        'còn ${_replaysAllowed - _replaysUsed} lần nghe lại',
+                    '$_groups groups · 5 characters/group · ${formatSpeed(_wpm)} · '
+                        '${_numeralLabel(context)} · '
+                        '${_replaysAllowed - _replaysUsed} replays left',
+                  ),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -627,10 +678,16 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
                   maxLines: 5,
                   minLines: 2,
                   textCapitalization: TextCapitalization.characters,
-                  decoration: const InputDecoration(
-                    labelText: 'Bản điện thu được',
-                    hintText: 'Nhập những gì bạn nghe được…',
-                    prefixIcon: Icon(Icons.keyboard),
+                  decoration: InputDecoration(
+                    labelText: context.tr(
+                      'Bản điện thu được',
+                      'Received message',
+                    ),
+                    hintText: context.tr(
+                      'Nhập những gì bạn nghe được…',
+                      'Type what you heard…',
+                    ),
+                    prefixIcon: const Icon(Icons.keyboard),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -646,19 +703,22 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
                           : () => _playTarget(),
                       icon: const Icon(Icons.replay),
                       label: Text(
-                        'Nghe lại (${_replaysAllowed - _replaysUsed})',
+                        context.tr(
+                          'Nghe lại (${_replaysAllowed - _replaysUsed})',
+                          'Replay (${_replaysAllowed - _replaysUsed})',
+                        ),
                       ),
                     ),
                     FilledButton.icon(
                       key: const Key('selfTestSubmit'),
                       onPressed: () => _submit(),
                       icon: const Icon(Icons.send),
-                      label: const Text('Nộp bài'),
+                      label: Text(context.tr('Nộp bài', 'Submit')),
                     ),
                     TextButton.icon(
                       onPressed: _reset,
                       icon: const Icon(Icons.close),
-                      label: const Text('Hủy'),
+                      label: Text(context.tr('Hủy', 'Cancel')),
                     ),
                   ],
                 ),
@@ -668,7 +728,11 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
         ),
         const SizedBox(height: 12),
         Text(
-          'Bài tự nộp khi hết giờ. Nghe lại chỉ tính từ lần thứ hai.',
+          context.tr(
+            'Bài tự nộp khi hết giờ. Nghe lại chỉ tính từ lần thứ hai.',
+            'The test submits automatically when time runs out. '
+                'Only replays from the second listen count.',
+          ),
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -709,7 +773,10 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 10, left: 6),
                       child: Text(
-                        '/100 · ${passed ? 'Đạt' : 'Chưa đạt'}',
+                        context.tr(
+                          '/100 · ${passed ? 'Đạt' : 'Chưa đạt'}',
+                          '/100 · ${passed ? 'Passed' : 'Not passed'}',
+                        ),
                         style: theme.textTheme.titleSmall?.copyWith(
                           color: color,
                         ),
@@ -724,20 +791,35 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Đúng ${report.correctCharacters} · '
-                  'Sai ${report.substitutions} · '
-                  'Thiếu ${report.missing} · '
-                  'Thừa ${report.extra}',
+                  context.tr(
+                    'Đúng ${report.correctCharacters} · '
+                        'Sai ${report.substitutions} · '
+                        'Thiếu ${report.missing} · '
+                        'Thừa ${report.extra}',
+                    'Correct ${report.correctCharacters} · '
+                        'Wrong ${report.substitutions} · '
+                        'Missing ${report.missing} · '
+                        'Extra ${report.extra}',
+                  ),
                   style: theme.textTheme.bodyMedium,
                 ),
                 if (delta != null) ...[
                   const SizedBox(height: 4),
                   Text(
                     delta == 0
-                        ? 'Bằng lần kiểm tra trước ($previous điểm).'
+                        ? context.tr(
+                            'Bằng lần kiểm tra trước ($previous điểm).',
+                            'Same as the previous test ($previous points).',
+                          )
                         : delta > 0
-                        ? 'Tăng $delta điểm so với lần trước ($previous).'
-                        : 'Giảm ${-delta} điểm so với lần trước ($previous).',
+                        ? context.tr(
+                            'Tăng $delta điểm so với lần trước ($previous).',
+                            'Up $delta points from last time ($previous).',
+                          )
+                        : context.tr(
+                            'Giảm ${-delta} điểm so với lần trước ($previous).',
+                            'Down ${-delta} points from last time ($previous).',
+                          ),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -746,7 +828,10 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
                 if (_revealAfter && report.confusion.isNotEmpty) ...[
                   const SizedBox(height: 4),
                   Text(
-                    'Nhầm lẫn: ${_topConfusions(report.confusion)}',
+                    context.tr(
+                      'Nhầm lẫn: ${_topConfusions(report.confusion)}',
+                      'Confusions: ${_topConfusions(report.confusion)}',
+                    ),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -755,7 +840,10 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
                 const SizedBox(height: 16),
                 if (_revealAfter) ...[
                   Text(
-                    'Đối chiếu từng ký tự',
+                    context.tr(
+                      'Đối chiếu từng ký tự',
+                      'Character-by-character comparison',
+                    ),
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -764,7 +852,10 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
                   _DiffView(diff: _diff),
                   const SizedBox(height: 16),
                   Text(
-                    'Đáp án (mốc “=” và “+” không tính điểm)',
+                    context.tr(
+                      'Đáp án (mốc “=” và “+” không tính điểm)',
+                      'Answer (“=” and “+” markers are not scored)',
+                    ),
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -825,24 +916,28 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
                         key: const Key('selfTestReplayAnswer'),
                         onPressed: _playingAudio ? null : () => _playTarget(),
                         icon: const Icon(Icons.volume_up),
-                        label: const Text('Nghe lại đáp án'),
+                        label: Text(
+                          context.tr('Nghe lại đáp án', 'Replay answer'),
+                        ),
                       ),
                     FilledButton.icon(
                       key: const Key('selfTestAgain'),
                       onPressed: _start,
                       icon: const Icon(Icons.replay),
-                      label: const Text('Thi lại'),
+                      label: Text(context.tr('Thi lại', 'Retake')),
                     ),
                     TextButton.icon(
                       onPressed: _reset,
                       icon: const Icon(Icons.tune),
-                      label: const Text('Đổi cấu hình'),
+                      label: Text(
+                        context.tr('Đổi cấu hình', 'Change settings'),
+                      ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  _suggestion(report),
+                  _suggestion(context, report),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -855,17 +950,29 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
     );
   }
 
-  String _suggestion(ScoreReport report) {
+  String _suggestion(BuildContext context, ScoreReport report) {
     if (report.score >= 95) {
-      return 'Rất tốt. Thử tăng tốc độ thêm 2 WPM ở lần sau.';
+      return context.tr(
+        'Rất tốt. Thử tăng tốc độ thêm 2 WPM ở lần sau.',
+        'Great job. Try increasing the speed by 2 WPM next time.',
+      );
     }
     if (report.score >= 90) {
-      return 'Đạt. Giữ tốc độ này thêm một phiên rồi tăng 2 WPM.';
+      return context.tr(
+        'Đạt. Giữ tốc độ này thêm một phiên rồi tăng 2 WPM.',
+        'Passed. Keep this speed for one more session, then add 2 WPM.',
+      );
     }
     if (report.score >= 70) {
-      return 'Gần đạt. Ôn các ký tự nhầm ở tốc độ thấp hơn 2–3 WPM.';
+      return context.tr(
+        'Gần đạt. Ôn các ký tự nhầm ở tốc độ thấp hơn 2–3 WPM.',
+        'Almost there. Review the confused characters at 2–3 WPM slower.',
+      );
     }
-    return 'Nên giảm tốc độ 3–5 WPM và luyện lại nhóm ký tự hay nhầm.';
+    return context.tr(
+      'Nên giảm tốc độ 3–5 WPM và luyện lại nhóm ký tự hay nhầm.',
+      'Reduce the speed by 3–5 WPM and practise the characters you confuse.',
+    );
   }
 
   static String _formatClock(int seconds) {
@@ -893,7 +1000,10 @@ class _DiffView extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Semantics(
-      label: 'Đối chiếu từng ký tự giữa đáp án và bài làm',
+      label: context.tr(
+        'Đối chiếu từng ký tự giữa đáp án và bài làm',
+        'Character-by-character comparison between the answer and your input',
+      ),
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
@@ -928,27 +1038,33 @@ class _DiffChip extends StatelessWidget {
       DiffKind.match => (
         segment.expected,
         AppColors.green,
-        'đúng ${segment.expected}',
+        context.tr('đúng ${segment.expected}', 'correct ${segment.expected}'),
       ),
       DiffKind.substitution => (
         '${segment.expected}→${segment.input}',
         AppColors.red,
-        'sai ${segment.expected}, đã nhập ${segment.input}',
+        context.tr(
+          'sai ${segment.expected}, đã nhập ${segment.input}',
+          'wrong ${segment.expected}, entered ${segment.input}',
+        ),
       ),
       DiffKind.missing => (
         '${segment.expected}·',
         AppColors.warning,
-        'thiếu ${segment.expected}',
+        context.tr('thiếu ${segment.expected}', 'missing ${segment.expected}'),
       ),
       DiffKind.extra => (
         '+${segment.input}',
         theme.colorScheme.tertiary,
-        'thừa ${segment.input}',
+        context.tr('thừa ${segment.input}', 'extra ${segment.input}'),
       ),
       DiffKind.transposition => (
         '${segment.expected}↔${segment.input}',
         theme.colorScheme.tertiary,
-        'đảo ${segment.expected} thành ${segment.input}',
+        context.tr(
+          'đảo ${segment.expected} thành ${segment.input}',
+          'swapped ${segment.expected} for ${segment.input}',
+        ),
       ),
     };
 

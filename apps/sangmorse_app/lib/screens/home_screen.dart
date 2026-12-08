@@ -173,8 +173,7 @@ class _HomeScreenState extends State<HomeScreen> {
           language: progress.data.settings.language,
           revealAnswersDuringTest:
               progress.data.settings.revealAnswersDuringTest,
-          revealAnswersAfterTest:
-              progress.data.settings.revealAnswersAfterTest,
+          revealAnswersAfterTest: progress.data.settings.revealAnswersAfterTest,
         ),
       ),
     );
@@ -558,7 +557,10 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               decoration: InputDecoration(
                 labelText: context.tr('Bản điện', 'Transmission'),
-                hintText: context.tr('Ví dụ: PARIS PARIS', 'Example: PARIS PARIS'),
+                hintText: context.tr(
+                  'Ví dụ: PARIS PARIS',
+                  'Example: PARIS PARIS',
+                ),
                 prefixIcon: const Icon(Icons.edit_note),
               ),
             ),
@@ -606,9 +608,14 @@ class _HomeScreenState extends State<HomeScreen> {
                         style: theme.textTheme.labelLarge,
                       ),
                       Text(
-                        '${_effectiveWpm.round()} WPM · ${_tone.round()} Hz'
-                        ' · đơn vị ${unit.toStringAsFixed(0)} ms'
-                        ' · tổng ${formatDuration(schedule.totalDuration)}',
+                        context.tr(
+                          '${_effectiveWpm.round()} WPM · ${_tone.round()} Hz'
+                              ' · đơn vị ${unit.toStringAsFixed(0)} ms'
+                              ' · tổng ${formatDuration(schedule.totalDuration)}',
+                          '${_effectiveWpm.round()} WPM · ${_tone.round()} Hz'
+                              ' · unit ${unit.toStringAsFixed(0)} ms'
+                              ' · total ${formatDuration(schedule.totalDuration)}',
+                        ),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -763,7 +770,10 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 18),
             _StepLabel(
               number: 2,
-              text: context.tr('Nhập bản điện thu được', 'Type what you copied'),
+              text: context.tr(
+                'Nhập bản điện thu được',
+                'Type what you copied',
+              ),
             ),
             const SizedBox(height: 8),
             TextField(
@@ -791,10 +801,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             const SizedBox(height: 18),
-            _StepLabel(
-              number: 3,
-              text: context.tr('Chấm điểm', 'Score'),
-            ),
+            _StepLabel(number: 3, text: context.tr('Chấm điểm', 'Score')),
             const SizedBox(height: 8),
             SizedBox(
               width: double.infinity,

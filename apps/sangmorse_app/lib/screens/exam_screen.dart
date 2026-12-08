@@ -9,6 +9,7 @@ import 'package:morse_core/morse_core.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import '../audio/morse_player.dart';
+import '../l10n/app_language.dart';
 import '../utils/app_log.dart';
 import '../exam/exam_client.dart';
 import '../exam/exam_command_channel.dart';
@@ -150,9 +151,12 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
           _report('exam.focus_resumed', {'focusLosses': _focusLosses});
           if (mounted) {
             setState(
-              () => _notice =
-                  'App đã mất focus $_focusLosses lần. '
-                  'Sự kiện đã được ghi vào nhật ký ca thi.',
+              () => _notice = context.tr(
+                'App đã mất focus $_focusLosses lần. '
+                    'Sự kiện đã được ghi vào nhật ký ca thi.',
+                'The app lost focus $_focusLosses time(s). '
+                    'The event was recorded in the exam session log.',
+              ),
             );
           }
         }
@@ -180,9 +184,12 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
     } on Object catch (error) {
       if (!mounted) return;
       setState(
-        () => _notice =
-            'Không mở được kênh lệnh của giáo viên: $error. '
-            'Vẫn có thể làm bài và nộp.',
+        () => _notice = context.tr(
+          'Không mở được kênh lệnh của giáo viên: $error. '
+              'Vẫn có thể làm bài và nộp.',
+          'Could not open the teacher command channel: $error. '
+              'You can still take the exam and submit.',
+        ),
       );
     }
   }
@@ -191,17 +198,25 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
     if (!mounted) return;
     switch (command.type) {
       case ExamCommand.start:
-        setState(() => _notice = 'Giáo viên đã bắt đầu ca thi.');
+        setState(
+          () => _notice = context.tr(
+            'Giáo viên đã bắt đầu ca thi.',
+            'The teacher started the exam.',
+          ),
+        );
       case ExamCommand.pause:
         setState(() {
           _paused = true;
-          _notice = 'Giáo viên tạm dừng ca thi. Đồng hồ đã dừng.';
+          _notice = context.tr(
+            'Giáo viên tạm dừng ca thi. Đồng hồ đã dừng.',
+            'The teacher paused the exam. The clock has stopped.',
+          );
         });
         await widget.player.stop();
       case ExamCommand.resume:
         setState(() {
           _paused = false;
-          _notice = 'Ca thi tiếp tục.';
+          _notice = context.tr('Ca thi tiếp tục.', 'The exam has resumed.');
         });
       case ExamCommand.extend:
         final join = _join;
@@ -214,7 +229,10 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
                   ));
         setState(() {
           if (deadline != null) _deadline = deadline;
-          _notice = 'Giáo viên gia hạn thêm ${command.minutes} phút.';
+          _notice = context.tr(
+            'Giáo viên gia hạn thêm ${command.minutes} phút.',
+            'The teacher extended the exam by ${command.minutes} minutes.',
+          );
         });
       case ExamCommand.announce:
         setState(() => _announcement = command.message);
@@ -223,7 +241,11 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
         setState(() {
           _finished = true;
           _paused = false;
-          _notice = 'Giáo viên đã kết thúc ca thi. Bài làm được nộp tự động.';
+          _notice = context.tr(
+            'Giáo viên đã kết thúc ca thi. Bài làm được nộp tự động.',
+            'The teacher ended the exam. Your answer was submitted '
+                'automatically.',
+          );
         });
         await widget.player.stop();
         await _submit(force: true);
@@ -244,11 +266,21 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
     final code = _codeController.text.trim();
     final candidateNo = _candidateNoController.text.trim();
     if (baseUri == null) {
-      setState(() => _error = 'Nhập địa chỉ máy chủ và cổng hợp lệ.');
+      setState(
+        () => _error = context.tr(
+          'Nhập địa chỉ máy chủ và cổng hợp lệ.',
+          'Enter a valid server address and port.',
+        ),
+      );
       return;
     }
     if (code.isEmpty || candidateNo.isEmpty) {
-      setState(() => _error = 'Cần nhập mã ca thi và số báo danh.');
+      setState(
+        () => _error = context.tr(
+          'Cần nhập mã ca thi và số báo danh.',
+          'Enter the exam code and candidate number.',
+        ),
+      );
       return;
     }
 
@@ -286,7 +318,10 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
       if (!mounted) return;
       setState(() {
         _joining = false;
-        _error = 'Không vào được ca thi: $error';
+        _error = context.tr(
+          'Không vào được ca thi: $error',
+          'Could not join the exam: $error',
+        );
       });
     }
   }
@@ -295,9 +330,12 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
     final link = JoinLink.parse(_linkController.text);
     if (link == null) {
       setState(
-        () => _error =
-            'Liên kết không hợp lệ. Cần dạng '
-            'sangmorse://join?host=…&port=…&code=…',
+        () => _error = context.tr(
+          'Liên kết không hợp lệ. Cần dạng '
+              'sangmorse://join?host=…&port=…&code=…',
+          'Invalid link. Expected format: '
+              'sangmorse://join?host=…&port=…&code=…',
+        ),
       );
       return;
     }
@@ -313,7 +351,12 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
     final clipboard = await Clipboard.getData('text/plain');
     final text = clipboard?.text;
     if (text == null || text.trim().isEmpty) {
-      setState(() => _error = 'Bộ nhớ tạm không có liên kết ca thi.');
+      setState(
+        () => _error = context.tr(
+          'Bộ nhớ tạm không có liên kết ca thi.',
+          'The clipboard has no exam link.',
+        ),
+      );
       return;
     }
     _linkController.text = text;
@@ -358,8 +401,10 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
       _audio = null;
       setState(() {
         _loadingAudio = false;
-        _error =
-            'Đề không có nội dung âm thanh. Hãy bấm “Tải lại đề” để thử lại.';
+        _error = context.tr(
+          'Đề không có nội dung âm thanh. Hãy bấm “Tải lại đề” để thử lại.',
+          'The prompt has no audio. Tap “Reload prompt” to try again.',
+        );
       });
     } on MorseAudioException catch (error) {
       logEvent('exam.play_failed', error.cause ?? error);
@@ -373,7 +418,10 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
       if (!mounted) return;
       setState(() {
         _loadingAudio = false;
-        _error = 'Không phát được đề. Hãy kiểm tra kết nối rồi thử lại.';
+        _error = context.tr(
+          'Không phát được đề. Hãy kiểm tra kết nối rồi thử lại.',
+          'Could not play the prompt. Check the connection and try again.',
+        );
       });
     }
   }
@@ -382,7 +430,12 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
     final join = _join;
     if (join == null || _submitting || _submission != null) return;
     if (!force && _answerController.text.trim().isEmpty) {
-      setState(() => _error = 'Nhập bài làm trước khi nộp.');
+      setState(
+        () => _error = context.tr(
+          'Nhập bài làm trước khi nộp.',
+          'Enter your answer before submitting.',
+        ),
+      );
       return;
     }
     setState(() {
@@ -408,7 +461,10 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
       if (!mounted) return;
       setState(() {
         _submitting = false;
-        _error = 'Không nộp được bài: $error';
+        _error = context.tr(
+          'Không nộp được bài: $error',
+          'Could not submit your answer: $error',
+        );
       });
     }
   }
@@ -421,14 +477,19 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
       onPopInvokedWithResult: (didPop, result) {
         if (didPop || join == null || _submission != null) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Ca thi đang diễn ra — nộp bài trước khi rời màn.'),
+          SnackBar(
+            content: Text(
+              context.tr(
+                'Ca thi đang diễn ra — nộp bài trước khi rời màn.',
+                'The exam is in progress — submit before leaving this screen.',
+              ),
+            ),
           ),
         );
       },
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Thi trên LAN'),
+          title: Text(context.tr('Thi trên LAN', 'LAN exam')),
           actions: [
             const ThemeToggleButton(),
             TextButton.icon(
@@ -448,7 +509,7 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
                 );
               },
               icon: const Icon(Icons.school_outlined),
-              label: const Text('Giáo viên'),
+              label: Text(context.tr('Giáo viên', 'Teacher')),
             ),
             const SizedBox(width: 8),
           ],
@@ -468,8 +529,15 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
                         children: [
                           Text(
                             join == null
-                                ? 'Vào ca thi do giáo viên mở.'
-                                : 'Đang trong ca thi — nghe đề rồi nhập bài.',
+                                ? context.tr(
+                                    'Vào ca thi do giáo viên mở.',
+                                    'Join an exam opened by your teacher.',
+                                  )
+                                : context.tr(
+                                    'Đang trong ca thi — nghe đề rồi nhập bài.',
+                                    'Exam in progress — listen to the prompt, '
+                                        'then enter your answer.',
+                                  ),
                             style: Theme.of(context).textTheme.headlineSmall
                                 ?.copyWith(fontWeight: FontWeight.w700),
                           ),
@@ -478,7 +546,9 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
                             StatusBanner(
                               message: _error!,
                               tone: StatusTone.error,
-                              actionLabel: join == null ? null : 'Tải lại đề',
+                              actionLabel: join == null
+                                  ? null
+                                  : context.tr('Tải lại đề', 'Reload prompt'),
                               onAction: join == null || _loadingAudio
                                   ? null
                                   : _loadAudio,
@@ -499,11 +569,14 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
                           ],
                           if (_paused) ...[
                             const SizedBox(height: 12),
-                            const _FocusBanner(
-                              key: Key('examPausedBanner'),
-                              message:
-                                  'Ca thi đang tạm dừng theo lệnh giáo viên. '
-                                  'Đồng hồ và âm thanh đã dừng.',
+                            _FocusBanner(
+                              key: const Key('examPausedBanner'),
+                              message: context.tr(
+                                'Ca thi đang tạm dừng theo lệnh giáo viên. '
+                                    'Đồng hồ và âm thanh đã dừng.',
+                                'The exam is paused by the teacher. '
+                                    'The clock and audio have stopped.',
+                              ),
                               icon: Icons.pause_circle_outline,
                             ),
                           ],
@@ -542,7 +615,10 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
-                                'SBD ${join.candidateNo}',
+                                context.tr(
+                                  'SBD ${join.candidateNo}',
+                                  'Candidate ${join.candidateNo}',
+                                ),
                                 style: Theme.of(context).textTheme.labelSmall
                                     ?.copyWith(
                                       color: Theme.of(
@@ -555,7 +631,10 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
                             if (_focusLosses > 0) ...[
                               const SizedBox(height: 4),
                               Text(
-                                'Mất focus: $_focusLosses',
+                                context.tr(
+                                  'Mất focus: $_focusLosses',
+                                  'Focus lost: $_focusLosses',
+                                ),
                                 style: Theme.of(context).textTheme.labelSmall
                                     ?.copyWith(
                                       color: Theme.of(
@@ -589,7 +668,7 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
                 Icon(Icons.lan, color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 8),
                 Text(
-                  'Thông tin vào thi',
+                  context.tr('Thông tin vào thi', 'Exam entry details'),
                   style: Theme.of(
                     context,
                   ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
@@ -604,10 +683,13 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
                     key: const Key('examJoinLink'),
                     controller: _linkController,
                     enabled: !_joining,
-                    decoration: const InputDecoration(
-                      labelText: 'Liên kết / mã QR ca thi',
+                    decoration: InputDecoration(
+                      labelText: context.tr(
+                        'Liên kết / mã QR ca thi',
+                        'Exam link / QR code',
+                      ),
                       hintText: 'sangmorse://join?host=…&port=…&code=…',
-                      prefixIcon: Icon(Icons.qr_code_2),
+                      prefixIcon: const Icon(Icons.qr_code_2),
                     ),
                   ),
                 ),
@@ -615,20 +697,23 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
                 if (_canScanQr) ...[
                   IconButton.filledTonal(
                     key: const Key('examScanQr'),
-                    tooltip: 'Quét mã QR',
+                    tooltip: context.tr('Quét mã QR', 'Scan QR code'),
                     onPressed: _joining ? null : _scanJoinLink,
                     icon: const Icon(Icons.qr_code_scanner),
                   ),
                   const SizedBox(width: 4),
                 ],
                 IconButton.filledTonal(
-                  tooltip: 'Dán từ bộ nhớ tạm',
+                  tooltip: context.tr(
+                    'Dán từ bộ nhớ tạm',
+                    'Paste from clipboard',
+                  ),
                   onPressed: _joining ? null : _pasteJoinLink,
                   icon: const Icon(Icons.content_paste),
                 ),
                 const SizedBox(width: 4),
                 IconButton.filled(
-                  tooltip: 'Điền thông tin',
+                  tooltip: context.tr('Điền thông tin', 'Fill in details'),
                   onPressed: _joining ? null : _applyJoinLink,
                   icon: const Icon(Icons.arrow_forward),
                 ),
@@ -642,10 +727,10 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
                   key: const Key('examHost'),
                   controller: _hostController,
                   enabled: !_joining,
-                  decoration: const InputDecoration(
-                    labelText: 'Máy chủ',
+                  decoration: InputDecoration(
+                    labelText: context.tr('Máy chủ', 'Server'),
                     hintText: '192.168.1.10',
-                    prefixIcon: Icon(Icons.dns_outlined),
+                    prefixIcon: const Icon(Icons.dns_outlined),
                   ),
                 );
                 final port = TextField(
@@ -654,9 +739,9 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
                   enabled: !_joining,
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  decoration: const InputDecoration(
-                    labelText: 'Cổng',
-                    prefixIcon: Icon(Icons.settings_ethernet),
+                  decoration: InputDecoration(
+                    labelText: context.tr('Cổng', 'Port'),
+                    prefixIcon: const Icon(Icons.settings_ethernet),
                   ),
                 );
                 if (!wide) {
@@ -680,10 +765,13 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
               controller: _codeController,
               enabled: !_joining,
               textCapitalization: TextCapitalization.characters,
-              decoration: const InputDecoration(
-                labelText: 'Mã ca thi',
-                hintText: '6 ký tự do giáo viên cung cấp',
-                prefixIcon: Icon(Icons.qr_code_2),
+              decoration: InputDecoration(
+                labelText: context.tr('Mã ca thi', 'Exam code'),
+                hintText: context.tr(
+                  '6 ký tự do giáo viên cung cấp',
+                  '6 characters provided by your teacher',
+                ),
+                prefixIcon: const Icon(Icons.qr_code_2),
               ),
             ),
             const SizedBox(height: 12),
@@ -695,9 +783,9 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
                     key: const Key('examCandidateNo'),
                     controller: _candidateNoController,
                     enabled: !_joining,
-                    decoration: const InputDecoration(
-                      labelText: 'Số báo danh',
-                      prefixIcon: Icon(Icons.badge_outlined),
+                    decoration: InputDecoration(
+                      labelText: context.tr('Số báo danh', 'Candidate number'),
+                      prefixIcon: const Icon(Icons.badge_outlined),
                     ),
                   ),
                 ),
@@ -708,9 +796,12 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
                     key: const Key('examName'),
                     controller: _nameController,
                     enabled: !_joining,
-                    decoration: const InputDecoration(
-                      labelText: 'Họ tên (không bắt buộc)',
-                      prefixIcon: Icon(Icons.person_outline),
+                    decoration: InputDecoration(
+                      labelText: context.tr(
+                        'Họ tên (không bắt buộc)',
+                        'Full name (optional)',
+                      ),
+                      prefixIcon: const Icon(Icons.person_outline),
                     ),
                   ),
                 ),
@@ -729,7 +820,11 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.login),
-                label: Text(_joining ? 'Đang vào ca thi…' : 'Vào ca thi'),
+                label: Text(
+                  _joining
+                      ? context.tr('Đang vào ca thi…', 'Joining exam…')
+                      : context.tr('Vào ca thi', 'Join exam'),
+                ),
               ),
             ),
           ],
@@ -773,25 +868,49 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
               spacing: 8,
               runSpacing: 8,
               children: [
-                Chip(label: Text('${join.exam.groups} nhóm')),
-                Chip(label: Text('${join.exam.groupSize} từ/nhóm')),
-                Chip(label: Text(join.exam.numeralStyle.label)),
+                Chip(
+                  label: Text(
+                    context.tr(
+                      '${join.exam.groups} nhóm',
+                      '${join.exam.groups} groups',
+                    ),
+                  ),
+                ),
+                Chip(
+                  label: Text(
+                    context.tr(
+                      '${join.exam.groupSize} từ/nhóm',
+                      '${join.exam.groupSize} words/group',
+                    ),
+                  ),
+                ),
+                Chip(
+                  label: Text(
+                    join.exam.numeralStyle == NumeralStyle.full
+                        ? context.tr('Số đầy đủ', 'Full numerals')
+                        : context.tr('Số tắt', 'Abbreviated numerals'),
+                  ),
+                ),
                 Chip(label: Text('${join.exam.frequencyHz.round()} Hz')),
-                Chip(label: Text('Kết thúc ${_hhmm(end)}')),
+                Chip(
+                  label: Text(
+                    context.tr('Kết thúc ${_hhmm(end)}', 'Ends ${_hhmm(end)}'),
+                  ),
+                ),
                 if (_commandConnected)
-                  const Chip(
-                    avatar: Icon(Icons.wifi_tethering, size: 16),
-                    label: Text('Lệnh trực tiếp'),
+                  Chip(
+                    avatar: const Icon(Icons.wifi_tethering, size: 16),
+                    label: Text(context.tr('Lệnh trực tiếp', 'Live commands')),
                   ),
                 if (_paused)
-                  const Chip(
-                    avatar: Icon(Icons.pause, size: 16),
-                    label: Text('Tạm dừng'),
+                  Chip(
+                    avatar: const Icon(Icons.pause, size: 16),
+                    label: Text(context.tr('Tạm dừng', 'Paused')),
                   ),
                 if (_finished)
-                  const Chip(
-                    avatar: Icon(Icons.flag_outlined, size: 16),
-                    label: Text('Đã kết thúc'),
+                  Chip(
+                    avatar: const Icon(Icons.flag_outlined, size: 16),
+                    label: Text(context.tr('Đã kết thúc', 'Finished')),
                   ),
               ],
             ),
@@ -812,18 +931,24 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
                     : const Icon(Icons.headphones),
                 label: Text(
                   _loadingAudio
-                      ? 'Đang tải đề…'
+                      ? context.tr('Đang tải đề…', 'Loading prompt…')
                       : _audio == null
-                      ? 'Tải và phát đề'
-                      : 'Phát lại đề',
+                      ? context.tr('Tải và phát đề', 'Load and play prompt')
+                      : context.tr('Phát lại đề', 'Replay prompt'),
                 ),
               ),
             ),
             const SizedBox(height: 8),
             Text(
-              'Âm thanh được phát trực tiếp từ máy chủ. Không thoát app khi '
-              'đang nghe đề. Các lệnh tạm dừng, gia hạn và thông báo của '
-              'giáo viên được nhận qua kênh riêng.',
+              context.tr(
+                'Âm thanh được phát trực tiếp từ máy chủ. Không thoát app khi '
+                    'đang nghe đề. Các lệnh tạm dừng, gia hạn và thông báo của '
+                    'giáo viên được nhận qua kênh riêng.',
+                'Audio is streamed live from the server. Do not leave the app '
+                    'while listening to the prompt. Pause, extension and '
+                    'announcement commands from the teacher arrive on a '
+                    'separate channel.',
+              ),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -845,7 +970,7 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Bài làm',
+              context.tr('Bài làm', 'Your answer'),
               style: theme.textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.w700,
               ),
@@ -858,9 +983,15 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
               minLines: 3,
               maxLines: 6,
               textCapitalization: TextCapitalization.characters,
-              decoration: const InputDecoration(
-                labelText: 'Nhập nội dung nghe được',
-                hintText: 'Ví dụ: PARIS PARIS',
+              decoration: InputDecoration(
+                labelText: context.tr(
+                  'Nhập nội dung nghe được',
+                  'Type what you hear',
+                ),
+                hintText: context.tr(
+                  'Ví dụ: PARIS PARIS',
+                  'Example: PARIS PARIS',
+                ),
                 alignLabelWithHint: true,
               ),
             ),
@@ -877,7 +1008,11 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.upload_file),
-                label: Text(_submitting ? 'Đang nộp…' : 'Nộp bài'),
+                label: Text(
+                  _submitting
+                      ? context.tr('Đang nộp…', 'Submitting…')
+                      : context.tr('Nộp bài', 'Submit'),
+                ),
               ),
             ),
             if (submission != null) ...[
@@ -923,24 +1058,42 @@ class _ResultCard extends StatelessWidget {
               Icon(Icons.verified, color: theme.colorScheme.primary),
               const SizedBox(width: 8),
               Text(
-                'Đã nộp — ${result.score} điểm',
+                context.tr(
+                  'Đã nộp — ${result.score} điểm',
+                  'Submitted — ${result.score} points',
+                ),
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
               ),
               const Spacer(),
-              Chip(label: Text('SBD ${join.candidateNo}')),
+              Chip(
+                label: Text(
+                  context.tr(
+                    'SBD ${join.candidateNo}',
+                    'Candidate ${join.candidateNo}',
+                  ),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 8),
           Text(
-            'Đúng ${result.correctCharacters} · Sai ${result.substitutions} · '
-            'Thiếu ${result.missing} · Thừa ${result.extra}',
+            context.tr(
+              'Đúng ${result.correctCharacters} · Sai ${result.substitutions} · '
+                  'Thiếu ${result.missing} · Thừa ${result.extra}',
+              'Correct ${result.correctCharacters} · '
+                  'Wrong ${result.substitutions} · '
+                  'Missing ${result.missing} · Extra ${result.extra}',
+            ),
             style: theme.textTheme.bodyMedium,
           ),
           const SizedBox(height: 4),
           Text(
-            'Kết quả đã được ký Ed25519 bởi máy chủ.',
+            context.tr(
+              'Kết quả đã được ký Ed25519 bởi máy chủ.',
+              'The result was signed by the server with Ed25519.',
+            ),
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),

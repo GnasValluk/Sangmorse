@@ -7,6 +7,7 @@ import 'package:ui_kit/ui_kit.dart';
 import '../audio/morse_player.dart';
 import '../data/progress_controller.dart';
 import '../data/progress_models.dart';
+import '../l10n/app_language.dart';
 
 /// Koch progression session: generate groups from unlocked characters, play
 /// them, score the reply and apply the unlock/speed rules.
@@ -90,7 +91,10 @@ class _KochScreenState extends State<KochScreen> {
       if (!mounted) return;
       setState(() {
         _playing = false;
-        _error = 'Không phát được. Hãy kiểm tra âm thanh rồi thử lại.';
+        _error = context.tr(
+          'Không phát được. Hãy kiểm tra âm thanh rồi thử lại.',
+          'Could not play. Check your audio and try again.',
+        );
       });
       return;
     }
@@ -157,7 +161,7 @@ class _KochScreenState extends State<KochScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Luyện Koch'),
+        title: Text(context.tr('Luyện Koch', 'Koch practice')),
         actions: [
           const ThemeToggleButton(),
           Padding(
@@ -181,7 +185,11 @@ class _KochScreenState extends State<KochScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      '10 nhóm × 3 ký tự · đạt 90% để mở ký tự mới.',
+                      context.tr(
+                        '10 nhóm × 3 ký tự · đạt 90% để mở ký tự mới.',
+                        '10 groups × 3 characters · reach 90% to unlock a new '
+                            'character.',
+                      ),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -204,23 +212,36 @@ class _KochScreenState extends State<KochScreen> {
                                 Chip(
                                   avatar: const Icon(Icons.stacked_line_chart),
                                   label: Text(
-                                    'Mới nhất: ${state.newestCharacter}',
+                                    context.tr(
+                                      'Mới nhất: ${state.newestCharacter}',
+                                      'Newest: ${state.newestCharacter}',
+                                    ),
                                   ),
                                 ),
                                 Chip(
                                   avatar: const Icon(Icons.lock_open_outlined),
                                   label: Text(
                                     state.nextCharacter == null
-                                        ? 'Đã mở đủ bộ'
-                                        : 'Sắp mở: ${state.nextCharacter}',
+                                        ? context.tr(
+                                            'Đã mở đủ bộ',
+                                            'Full set unlocked',
+                                          )
+                                        : context.tr(
+                                            'Sắp mở: ${state.nextCharacter}',
+                                            'Next up: ${state.nextCharacter}',
+                                          ),
                                   ),
                                 ),
                                 if (state.highAccuracyStreak > 0)
                                   Chip(
                                     avatar: const Icon(Icons.trending_up),
                                     label: Text(
-                                      'Chuỗi ≥95%: '
-                                      '${state.highAccuracyStreak}/3',
+                                      context.tr(
+                                        'Chuỗi ≥95%: '
+                                            '${state.highAccuracyStreak}/3',
+                                        'Streak ≥95%: '
+                                            '${state.highAccuracyStreak}/3',
+                                      ),
                                     ),
                                   ),
                               ],
@@ -253,10 +274,13 @@ class _KochScreenState extends State<KochScreen> {
                                     ),
                                     label: Text(
                                       _playing
-                                          ? 'Đang phát…'
+                                          ? context.tr('Đang phát…', 'Playing…')
                                           : _target == null
-                                          ? 'Bắt đầu phiên'
-                                          : 'Phát lại',
+                                          ? context.tr(
+                                              'Bắt đầu phiên',
+                                              'Start session',
+                                            )
+                                          : context.tr('Phát lại', 'Replay'),
                                     ),
                                   ),
                                 ),
@@ -270,7 +294,7 @@ class _KochScreenState extends State<KochScreen> {
                                         }
                                       : null,
                                   icon: const Icon(Icons.stop),
-                                  label: const Text('Dừng'),
+                                  label: Text(context.tr('Dừng', 'Stop')),
                                 ),
                               ],
                             ),
@@ -295,14 +319,17 @@ class _KochScreenState extends State<KochScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Bài làm',
+                              context.tr('Bài làm', 'Your answer'),
                               style: theme.textTheme.titleLarge?.copyWith(
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              'Nhập những gì bạn nghe được.',
+                              context.tr(
+                                'Nhập những gì bạn nghe được.',
+                                'Type what you hear.',
+                              ),
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
@@ -314,9 +341,15 @@ class _KochScreenState extends State<KochScreen> {
                               minLines: 3,
                               maxLines: 5,
                               textCapitalization: TextCapitalization.characters,
-                              decoration: const InputDecoration(
-                                labelText: 'Bản điện thu được',
-                                hintText: 'Ví dụ: KMR SUK …',
+                              decoration: InputDecoration(
+                                labelText: context.tr(
+                                  'Bản điện thu được',
+                                  'Received text',
+                                ),
+                                hintText: context.tr(
+                                  'Ví dụ: KMR SUK …',
+                                  'Example: KMR SUK …',
+                                ),
                                 alignLabelWithHint: true,
                               ),
                             ),
@@ -327,7 +360,9 @@ class _KochScreenState extends State<KochScreen> {
                                 key: const Key('kochScore'),
                                 onPressed: _target == null ? null : _score,
                                 icon: const Icon(Icons.fact_check),
-                                label: const Text('Chấm phiên'),
+                                label: Text(
+                                  context.tr('Chấm phiên', 'Score session'),
+                                ),
                               ),
                             ),
                             if (report != null) ...[
@@ -392,7 +427,10 @@ class _KochResult extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(left: 4, bottom: 8),
                 child: Text(
-                  '/100 · ${report.passed ? 'Đạt' : 'Chưa đạt'}',
+                  context.tr(
+                    '/100 · ${report.passed ? 'Đạt' : 'Chưa đạt'}',
+                    '/100 · ${report.passed ? 'Pass' : 'Not yet'}',
+                  ),
                   style: theme.textTheme.titleSmall?.copyWith(color: color),
                 ),
               ),
@@ -400,8 +438,14 @@ class _KochResult extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            'Đúng ${report.correctCharacters} · Sai ${report.substitutions} · '
-            'Thiếu ${report.missing} · Thừa ${report.extra}',
+            context.tr(
+              'Đúng ${report.correctCharacters} · '
+                  'Sai ${report.substitutions} · '
+                  'Thiếu ${report.missing} · Thừa ${report.extra}',
+              'Correct ${report.correctCharacters} · '
+                  'Wrong ${report.substitutions} · '
+                  'Missing ${report.missing} · Extra ${report.extra}',
+            ),
             style: theme.textTheme.bodyMedium,
           ),
           if (step != null) ...[
@@ -416,7 +460,10 @@ class _KochResult extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(
-                  'Đã mở ${step.unlockedCharacter}!',
+                  context.tr(
+                    'Đã mở ${step.unlockedCharacter}!',
+                    'Unlocked ${step.unlockedCharacter}!',
+                  ),
                   style: theme.textTheme.titleMedium?.copyWith(
                     color: theme.colorScheme.tertiary,
                     fontWeight: FontWeight.w800,
@@ -425,7 +472,10 @@ class _KochResult extends StatelessWidget {
               ),
             if (nextCharacter != null)
               Text(
-                'Ký tự tiếp theo: $nextCharacter',
+                context.tr(
+                  'Ký tự tiếp theo: $nextCharacter',
+                  'Next character: $nextCharacter',
+                ),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -433,7 +483,7 @@ class _KochResult extends StatelessWidget {
           ],
           const SizedBox(height: 10),
           Text(
-            'Đáp án',
+            context.tr('Đáp án', 'Answer'),
             style: theme.textTheme.labelMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
