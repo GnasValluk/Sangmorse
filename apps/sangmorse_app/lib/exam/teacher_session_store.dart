@@ -30,8 +30,7 @@ final class FileTeacherSessionStore implements TeacherSessionStore {
   FileTeacherSessionStore({
     this.fileName = 'teacher_session.json',
     Future<Directory> Function()? directoryProvider,
-  }) : _directoryProvider =
-           directoryProvider ?? getApplicationSupportDirectory;
+  }) : _directoryProvider = directoryProvider ?? getApplicationSupportDirectory;
 
   /// Name of the JSON file.
   final String fileName;

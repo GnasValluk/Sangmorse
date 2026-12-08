@@ -47,124 +47,128 @@ class ProgressScreen extends StatelessWidget {
               ),
             ],
           ),
-          body: SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1180),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        data.settings.displayName.trim().isEmpty
-                            ? 'Hồ sơ luyện tập'
-                            : 'Chào ${data.settings.displayName.trim()}',
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
+          body: AmbientBackdrop(
+            intensity: 0.7,
+            child: SafeArea(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1180),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          data.settings.displayName.trim().isEmpty
+                              ? 'Hồ sơ luyện tập'
+                              : 'Chào ${data.settings.displayName.trim()}',
+                          style: theme.textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.4,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'Dữ liệu lưu trên thiết bị. Không cần Internet.',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                        const SizedBox(height: 3),
+                        Text(
+                          'Lưu trên thiết bị.',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                         ),
-                      ),
-                      if (controller.lastError != null) ...[
-                        const SizedBox(height: 12),
-                        _Warning(
-                          text: 'Không lưu được hồ sơ: ${controller.lastError}',
+                        if (controller.lastError != null) ...[
+                          const SizedBox(height: 12),
+                          _Warning(
+                            text:
+                                'Không lưu được hồ sơ: ${controller.lastError}',
+                          ),
+                        ],
+                        const SizedBox(height: 20),
+                        _StatsGrid(
+                          streak: data.streakDays(now),
+                          attempts: data.attempts.length,
+                          average: average,
+                          due: due,
                         ),
+                        const SizedBox(height: 20),
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            final wide = constraints.maxWidth >= 900;
+                            final cards = [
+                              _PracticeCard(
+                                icon: Icons.style,
+                                color: AppColors.amber,
+                                title: 'Ôn tập ngắt quãng',
+                                description: due == 0
+                                    ? 'Hôm nay đã hết thẻ.'
+                                    : '$due ký tự đến hạn ôn.',
+                                action: due == 0 ? 'Xem lịch' : 'Ôn $due thẻ',
+                                onPressed: () => _openSrs(context, data),
+                              ),
+                              _PracticeCard(
+                                icon: Icons.account_tree_outlined,
+                                color: AppColors.purple,
+                                title: 'Lộ trình Koch',
+                                description:
+                                    '${data.koch.unlockedCount}/'
+                                    '${kochOrder.length} ký tự · '
+                                    '${data.koch.wpm.round()} WPM · '
+                                    'sắp mở: ${data.koch.nextCharacter ?? 'đủ bộ'}',
+                                action: 'Luyện Koch',
+                                onPressed: () => _openKoch(context),
+                              ),
+                            ];
+                            if (wide) {
+                              return Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(child: cards[0]),
+                                  const SizedBox(width: 20),
+                                  Expanded(child: cards[1]),
+                                ],
+                              );
+                            }
+                            return Column(
+                              children: [
+                                cards[0],
+                                const SizedBox(height: 16),
+                                cards[1],
+                              ],
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 20),
+                        _CharacterDeck(data: data, now: now),
+                        const SizedBox(height: 20),
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            final wide = constraints.maxWidth >= 900;
+                            final weak = _WeakCharacters(data: data);
+                            final history = _History(
+                              attempts: data.attempts,
+                              onClear: controller.clearHistory,
+                            );
+                            if (wide) {
+                              return Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(child: weak),
+                                  const SizedBox(width: 20),
+                                  Expanded(flex: 2, child: history),
+                                ],
+                              );
+                            }
+                            return Column(
+                              children: [
+                                weak,
+                                const SizedBox(height: 16),
+                                history,
+                              ],
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 20),
+                        _SettingsCard(controller: controller),
                       ],
-                      const SizedBox(height: 20),
-                      _StatsGrid(
-                        streak: data.streakDays(now),
-                        attempts: data.attempts.length,
-                        average: average,
-                        due: due,
-                      ),
-                      const SizedBox(height: 20),
-                      LayoutBuilder(
-                        builder: (context, constraints) {
-                          final wide = constraints.maxWidth >= 900;
-                          final cards = [
-                            _PracticeCard(
-                              icon: Icons.style,
-                              color: AppColors.amber,
-                              title: 'Ôn tập ngắt quãng',
-                              description: due == 0
-                                  ? 'Hôm nay đã hết thẻ. Quay lại khi có thẻ đến hạn.'
-                                  : '$due ký tự đến hạn ôn. Thẻ mới xuất hiện '
-                                        'trước, thẻ khó lặp lại sớm.',
-                              action: due == 0 ? 'Xem lịch' : 'Ôn $due thẻ',
-                              onPressed: () => _openSrs(context, data),
-                            ),
-                            _PracticeCard(
-                              icon: Icons.account_tree_outlined,
-                              color: AppColors.teal,
-                              title: 'Lộ trình Koch',
-                              description:
-                                  '${data.koch.unlockedCount}/'
-                                  '${kochOrder.length} ký tự · '
-                                  '${data.koch.wpm.round()} WPM · '
-                                  'sắp mở: ${data.koch.nextCharacter ?? 'đủ bộ'}',
-                              action: 'Luyện Koch',
-                              onPressed: () => _openKoch(context),
-                            ),
-                          ];
-                          if (wide) {
-                            return Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(child: cards[0]),
-                                const SizedBox(width: 20),
-                                Expanded(child: cards[1]),
-                              ],
-                            );
-                          }
-                          return Column(
-                            children: [
-                              cards[0],
-                              const SizedBox(height: 16),
-                              cards[1],
-                            ],
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 20),
-                      _CharacterDeck(data: data, now: now),
-                      const SizedBox(height: 20),
-                      LayoutBuilder(
-                        builder: (context, constraints) {
-                          final wide = constraints.maxWidth >= 900;
-                          final weak = _WeakCharacters(data: data);
-                          final history = _History(
-                            attempts: data.attempts,
-                            onClear: controller.clearHistory,
-                          );
-                          if (wide) {
-                            return Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(child: weak),
-                                const SizedBox(width: 20),
-                                Expanded(flex: 2, child: history),
-                              ],
-                            );
-                          }
-                          return Column(
-                            children: [
-                              weak,
-                              const SizedBox(height: 16),
-                              history,
-                            ],
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 20),
-                      _SettingsCard(controller: controller),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -241,7 +245,7 @@ class _StatsGrid extends StatelessWidget {
                     padding: const EdgeInsets.all(16),
                     child: Row(
                       children: [
-                        Icon(stat.icon, color: AppColors.teal),
+                        Icon(stat.icon, color: AppColors.purple),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(
@@ -373,7 +377,7 @@ class _CharacterDeck extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              'Xanh: đã thuộc · Vàng: đến hạn · Xám: đang chờ.',
+              'Xanh thuộc · Vàng đến hạn · Xám chờ',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),

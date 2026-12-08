@@ -111,6 +111,9 @@ final class ManagedMorsePlayer implements MorsePlayer {
     return _run(wavDuration(wav), () => _inner.playWav(wav: wav));
   }
 
+  @override
+  void setRadioConfig(RadioConfig config) => _inner.setRadioConfig(config);
+
   Future<void> _run(Duration duration, Future<void> Function() action) async {
     final generation = ++_generation;
     _releaseTimer?.cancel();

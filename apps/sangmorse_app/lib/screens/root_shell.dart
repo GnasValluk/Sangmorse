@@ -46,11 +46,18 @@ class _RootShellState extends State<RootShell> {
   @override
   void initState() {
     super.initState();
+    _progress.addListener(_syncRadio);
     unawaited(_progress.load());
+  }
+
+  void _syncRadio() {
+    if (!_progress.isLoaded) return;
+    _player.setRadioConfig(_progress.data.settings.radioConfig);
   }
 
   @override
   void dispose() {
+    _progress.removeListener(_syncRadio);
     unawaited(_player.dispose());
     if (widget.progress == null) _progress.dispose();
     super.dispose();
@@ -75,6 +82,13 @@ class _RootShellState extends State<RootShell> {
       ExamScreen(player: _player, onSessionChanged: _onExamSessionChanged),
       ProgressScreen(player: _player, controller: _progress),
     ];
+    final pageStack = IndexedStack(
+      index: _index,
+      children: [
+        for (var i = 0; i < pages.length; i++)
+          TickerMode(enabled: i == _index, child: pages[i]),
+      ],
+    );
     final wide = MediaQuery.sizeOf(context).width >= 900;
 
     if (wide) {
@@ -93,43 +107,41 @@ class _RootShellState extends State<RootShell> {
                 destinations: const [
                   NavigationRailDestination(
                     icon: Icon(Icons.headphones),
-                    selectedIcon: Icon(Icons.headphones, color: Colors.black),
+                    selectedIcon: Icon(Icons.headphones),
                     label: Text('Luyện tập'),
                   ),
                   NavigationRailDestination(
                     icon: Icon(Icons.grid_view),
-                    selectedIcon: Icon(Icons.grid_view, color: Colors.black),
+                    selectedIcon: Icon(Icons.grid_view),
                     label: Text('Bảng mã'),
                   ),
                   NavigationRailDestination(
                     icon: Icon(Icons.tune),
-                    selectedIcon: Icon(Icons.tune, color: Colors.black),
+                    selectedIcon: Icon(Icons.tune),
                     label: Text('Hiệu chỉnh'),
                   ),
                   NavigationRailDestination(
                     icon: Icon(Icons.lan),
-                    selectedIcon: Icon(Icons.lan, color: Colors.black),
+                    selectedIcon: Icon(Icons.lan),
                     label: Text('Thi LAN'),
                   ),
                   NavigationRailDestination(
                     icon: Icon(Icons.insights),
-                    selectedIcon: Icon(Icons.insights, color: Colors.black),
+                    selectedIcon: Icon(Icons.insights),
                     label: Text('Tiến độ'),
                   ),
                 ],
               ),
               const VerticalDivider(width: 1),
             ],
-            Expanded(
-              child: IndexedStack(index: _index, children: pages),
-            ),
+            Expanded(child: pageStack),
           ],
         ),
       );
     }
 
     return Scaffold(
-      body: IndexedStack(index: _index, children: pages),
+      body: pageStack,
       bottomNavigationBar: _examLocked
           ? null
           : NavigationBar(

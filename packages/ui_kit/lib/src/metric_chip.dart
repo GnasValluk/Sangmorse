@@ -22,7 +22,7 @@ class MetricChip extends StatelessWidget {
   /// Optional leading icon.
   final IconData? icon;
 
-  /// Highlights the value in amber.
+  /// Highlights the value with the theme accent colour.
   final bool accent;
 
   @override
@@ -55,7 +55,9 @@ class MetricChip extends StatelessWidget {
           Text(
             value,
             style: theme.textTheme.labelLarge?.copyWith(
-              color: accent ? AppColors.amber : theme.colorScheme.onSurface,
+              color: accent
+                  ? theme.colorScheme.tertiary
+                  : theme.colorScheme.onSurface,
               fontWeight: FontWeight.w700,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),

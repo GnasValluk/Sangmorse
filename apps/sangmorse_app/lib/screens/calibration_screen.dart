@@ -168,44 +168,47 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Hiệu chỉnh âm thanh')),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 900),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'Kiểm tra tai nghe và độ trễ trước khi luyện.',
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
+      body: AmbientBackdrop(
+        intensity: 0.7,
+        child: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 900),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Tai nghe & độ trễ',
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.4,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Máy phát âm thanh khác nhau có thể lệch vài chục đến vài '
-                    'trăm mili giây. Hiệu chỉnh giúp bạn không học sai nhịp.',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+                    const SizedBox(height: 4),
+                    Text(
+                      'Đo nhanh trước khi luyện.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  const _SafetyCard(),
-                  if (_error != null) ...[
                     const SizedBox(height: 16),
-                    _ErrorBanner(message: _error!),
+                    const _SafetyCard(),
+                    if (_error != null) ...[
+                      const SizedBox(height: 16),
+                      _ErrorBanner(message: _error!),
+                    ],
+                    const SizedBox(height: 16),
+                    _buildToneCard(context),
+                    const SizedBox(height: 16),
+                    _buildLatencyCard(
+                      context,
+                      median: median,
+                      complete: complete,
+                    ),
                   ],
-                  const SizedBox(height: 16),
-                  _buildToneCard(context),
-                  const SizedBox(height: 16),
-                  _buildLatencyCard(
-                    context,
-                    median: median,
-                    complete: complete,
-                  ),
-                ],
+                ),
               ),
             ),
           ),
@@ -234,21 +237,15 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
                   ),
                 ),
                 const Spacer(),
+                SignalBars(active: _tonePlaying, height: 18, bars: 5),
+                const SizedBox(width: 10),
                 Chip(
                   avatar: const Icon(Icons.timer_outlined, size: 18),
-                  label: Text('Tự dừng sau ${_toneDuration.inSeconds} giây'),
+                  label: Text('${_toneDuration.inSeconds}s'),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
-            Text(
-              'Bắt đầu ở mức nhỏ, đeo tai nghe rồi tăng dần đến mức nghe rõ '
-              'nhưng không chói.',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             _CalibrationSlider(
               label: 'Tần số',
               value: '${_frequency.round()} Hz',
@@ -292,9 +289,9 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
             if (_tonePlaying) ...[
               const SizedBox(height: 8),
               Text(
-                'Đang phát âm thử. Nếu thấy chói hoặc ù tai, bấm dừng ngay.',
+                'Dừng ngay nếu thấy chói hoặc ù tai.',
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: AppColors.amber,
+                  color: theme.colorScheme.tertiary,
                 ),
               ),
             ],
@@ -334,10 +331,8 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              'Bấm “Phát tiếng bíp”, rồi bấm lại ngay khi nghe thấy. Lặp lại '
-              '$_maxTrials lần. Số đo gồm cả phản xạ tay (khoảng 200 ms), nên '
-              'dùng để so sánh giữa các thiết bị và tai nghe.',
-              style: theme.textTheme.bodyMedium?.copyWith(
+              'Bấm khi nghe tiếng bíp. Lặp lại $_maxTrials lần.',
+              style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
@@ -379,20 +374,24 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      complete
-                          ? 'Trung vị: $median ms'
-                          : 'Tạm tính: $median ms · cần thêm '
-                                '${_maxTrials - count} lần',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 240),
+                      child: Text(
+                        complete
+                            ? 'Trung vị: $median ms'
+                            : 'Tạm tính: $median ms · còn '
+                                  '${_maxTrials - count} lần',
+                        key: ValueKey('$median-$complete'),
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       complete
                           ? _latencyAdvice(median)
-                          : 'Càng nhiều lần đo, trung vị càng ổn định.',
+                          : 'Đo thêm để ổn định kết quả.',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -408,15 +407,9 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
   }
 
   String _latencyAdvice(int median) {
-    if (median <= 300) {
-      return 'Trong khoảng thường gặp. Tiếp tục luyện với cấu hình này.';
-    }
-    if (median <= 450) {
-      return 'Hơi cao. Thử tai nghe có dây hoặc kiểm tra chế độ âm thanh '
-          'của hệ điều hành.';
-    }
-    return 'Khá cao. Kiểm tra tai nghe không dây, chế độ giảm trễ và tắt '
-        'hiệu ứng âm thanh trước khi luyện.';
+    if (median <= 300) return 'Trong khoảng tốt. Giữ cấu hình này.';
+    if (median <= 450) return 'Hơi cao. Thử tai nghe có dây.';
+    return 'Cao. Kiểm tra tai nghe không dây và chế độ giảm trễ.';
   }
 }
 
@@ -437,7 +430,7 @@ class _SafetyCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.warning_amber_rounded, color: AppColors.amber),
+          Icon(Icons.warning_amber_rounded, color: theme.colorScheme.tertiary),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -446,16 +439,15 @@ class _SafetyCard extends StatelessWidget {
                 Text(
                   'An toàn tai nghe',
                   style: theme.textTheme.titleSmall?.copyWith(
-                    color: AppColors.amber,
+                    color: theme.colorScheme.tertiary,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Âm thử là tín hiệu sine liên tục. Bắt đầu ở mức nhỏ, không '
-                  'tăng quá mức thoải mái và không nghe liên tục lâu. Nếu ù '
-                  'tai, dừng ngay và nghỉ.',
-                  style: theme.textTheme.bodyMedium,
+                  'Bắt đầu ở mức nhỏ, không nghe liên tục lâu. Nếu ù tai, '
+                  'dừng ngay.',
+                  style: theme.textTheme.bodySmall,
                 ),
               ],
             ),

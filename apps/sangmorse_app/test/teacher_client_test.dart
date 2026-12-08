@@ -97,47 +97,52 @@ void main() {
     },
   );
 
-  test('teacher reviews a submitted paper with diff, signature and audit', () async {
-    final exam = await teacher.createExam(
-      baseUri: server.url,
-      spec: const ExamSpec(title: 'Ca thi phúc khảo'),
-      rosterCsv: '01,Nguyễn An',
-    );
-    final candidate = ExamClient();
-    final join = await candidate.join(
-      baseUri: server.url,
-      joinCode: exam.joinCode,
-      candidateNo: '01',
-    );
-    final answer = server.serverSideAnswerFor(join.token)!;
-    final typed = 'X${answer.substring(1)}';
-    await candidate.submit(join: join, input: typed);
+  test(
+    'teacher reviews a submitted paper with diff, signature and audit',
+    () async {
+      final exam = await teacher.createExam(
+        baseUri: server.url,
+        spec: const ExamSpec(title: 'Ca thi phúc khảo'),
+        rosterCsv: '01,Nguyễn An',
+      );
+      final candidate = ExamClient();
+      final join = await candidate.join(
+        baseUri: server.url,
+        joinCode: exam.joinCode,
+        candidateNo: '01',
+      );
+      final answer = server.serverSideAnswerFor(join.token)!;
+      final typed = 'X${answer.substring(1)}';
+      await candidate.submit(join: join, input: typed);
 
-    final detail = await teacher.fetchCandidateDetail(exam, join.candidateId);
-    expect(detail.candidateNo, '01');
-    expect(detail.name, 'Nguyễn An');
-    expect(detail.answer, answer);
-    expect(detail.input, typed);
-    expect(detail.score, lessThan(100));
-    expect(
-      detail.diff.where((segment) => segment.kind == DiffKind.substitution),
-      hasLength(1),
-    );
-    expect(detail.diff.where((segment) => segment.kind == DiffKind.match),
-        hasLength(answer.length - 1));
-    expect(detail.result, isNotNull);
-    expect(detail.result!.verified, isTrue);
-    expect(
-      detail.audit.map((event) => event.action),
-      containsAll(<String>['exam.join', 'exam.submit', 'exam.review']),
-    );
+      final detail = await teacher.fetchCandidateDetail(exam, join.candidateId);
+      expect(detail.candidateNo, '01');
+      expect(detail.name, 'Nguyễn An');
+      expect(detail.answer, answer);
+      expect(detail.input, typed);
+      expect(detail.score, lessThan(100));
+      expect(
+        detail.diff.where((segment) => segment.kind == DiffKind.substitution),
+        hasLength(1),
+      );
+      expect(
+        detail.diff.where((segment) => segment.kind == DiffKind.match),
+        hasLength(answer.length - 1),
+      );
+      expect(detail.result, isNotNull);
+      expect(detail.result!.verified, isTrue);
+      expect(
+        detail.audit.map((event) => event.action),
+        containsAll(<String>['exam.join', 'exam.submit', 'exam.review']),
+      );
 
-    final restored = TeacherExam.fromJson(exam.baseUri, exam.toJson());
-    expect(restored.joinCode, exam.joinCode);
-    expect(restored.teacherToken, exam.teacherToken);
-    expect(restored.rosterSize, exam.rosterSize);
-    expect(restored.createdAt, exam.createdAt);
-  });
+      final restored = TeacherExam.fromJson(exam.baseUri, exam.toJson());
+      expect(restored.joinCode, exam.joinCode);
+      expect(restored.teacherToken, exam.teacherToken);
+      expect(restored.rosterSize, exam.rosterSize);
+      expect(restored.createdAt, exam.createdAt);
+    },
+  );
 
   test('rejects unknown teacher tokens with a 401', () async {
     final exam = await teacher.createExam(

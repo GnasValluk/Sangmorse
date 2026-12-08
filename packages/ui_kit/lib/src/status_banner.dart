@@ -47,10 +47,17 @@ class StatusBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final light = theme.brightness == Brightness.light;
     final (color, icon) = switch (tone) {
       StatusTone.info => (theme.colorScheme.primary, Icons.info_outline),
-      StatusTone.success => (AppColors.greenBright, Icons.check_circle_outline),
-      StatusTone.warning => (AppColors.warning, Icons.warning_amber_rounded),
+      StatusTone.success => (
+        light ? AppColors.green : AppColors.greenBright,
+        Icons.check_circle_outline,
+      ),
+      StatusTone.warning => (
+        light ? const Color(0xFFB45309) : AppColors.warning,
+        Icons.warning_amber_rounded,
+      ),
       StatusTone.error => (theme.colorScheme.error, Icons.error_outline),
     };
 

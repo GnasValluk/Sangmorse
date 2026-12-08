@@ -452,130 +452,124 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
             const SizedBox(width: 8),
           ],
         ),
-        body: SafeArea(
-          child: Stack(
-            children: [
-              SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 900),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          join == null
-                              ? 'Vào ca thi do giáo viên mở.'
-                              : 'Đang trong ca thi — nghe đề rồi nhập bài.',
-                          style: Theme.of(context).textTheme.headlineSmall
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Đáp án chỉ nằm ở máy chủ. App nhận file âm thanh và '
-                          'gửi bài làm để chấm, ký kết quả.',
-                          style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSurfaceVariant,
-                              ),
-                        ),
-                        if (_error != null) ...[
-                          const SizedBox(height: 16),
-                          StatusBanner(
-                            message: _error!,
-                            tone: StatusTone.error,
-                            actionLabel: join == null ? null : 'Tải lại đề',
-                            onAction: join == null || _loadingAudio
-                                ? null
-                                : _loadAudio,
-                            onClose: () => setState(() => _error = null),
-                          ),
-                        ],
-                        if (_notice != null) ...[
-                          const SizedBox(height: 16),
-                          _FocusBanner(message: _notice!),
-                        ],
-                        if (_announcement != null) ...[
-                          const SizedBox(height: 12),
-                          _FocusBanner(
-                            key: const Key('examAnnouncement'),
-                            message: _announcement!,
-                            icon: Icons.campaign_outlined,
-                          ),
-                        ],
-                        if (_paused) ...[
-                          const SizedBox(height: 12),
-                          const _FocusBanner(
-                            key: Key('examPausedBanner'),
-                            message:
-                                'Ca thi đang tạm dừng theo lệnh giáo viên. '
-                                'Đồng hồ và âm thanh đã dừng.',
-                            icon: Icons.pause_circle_outline,
-                          ),
-                        ],
-                        const SizedBox(height: 16),
-                        if (join == null)
-                          _buildJoinCard(context)
-                        else ...[
-                          _buildExamCard(context, join),
-                          const SizedBox(height: 16),
-                          _buildAnswerCard(context, join),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              if (join != null)
-                Positioned(
-                  top: 0,
-                  right: 0,
-                  child: IgnorePointer(
-                    child: Padding(
-                      padding: const EdgeInsets.all(8),
+        body: AmbientBackdrop(
+          intensity: 0.6,
+          child: SafeArea(
+            child: Stack(
+              children: [
+                SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 900),
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.primary.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              'SBD ${join.candidateNo}',
-                              style: Theme.of(context).textTheme.labelSmall
-                                  ?.copyWith(
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.primary,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                            ),
+                          Text(
+                            join == null
+                                ? 'Vào ca thi do giáo viên mở.'
+                                : 'Đang trong ca thi — nghe đề rồi nhập bài.',
+                            style: Theme.of(context).textTheme.headlineSmall
+                                ?.copyWith(fontWeight: FontWeight.w700),
                           ),
-                          if (_focusLosses > 0) ...[
-                            const SizedBox(height: 4),
-                            Text(
-                              'Mất focus: $_focusLosses',
-                              style: Theme.of(context).textTheme.labelSmall
-                                  ?.copyWith(
-                                    color: Theme.of(context).colorScheme.error,
-                                  ),
+                          if (_error != null) ...[
+                            const SizedBox(height: 16),
+                            StatusBanner(
+                              message: _error!,
+                              tone: StatusTone.error,
+                              actionLabel: join == null ? null : 'Tải lại đề',
+                              onAction: join == null || _loadingAudio
+                                  ? null
+                                  : _loadAudio,
+                              onClose: () => setState(() => _error = null),
                             ),
+                          ],
+                          if (_notice != null) ...[
+                            const SizedBox(height: 16),
+                            _FocusBanner(message: _notice!),
+                          ],
+                          if (_announcement != null) ...[
+                            const SizedBox(height: 12),
+                            _FocusBanner(
+                              key: const Key('examAnnouncement'),
+                              message: _announcement!,
+                              icon: Icons.campaign_outlined,
+                            ),
+                          ],
+                          if (_paused) ...[
+                            const SizedBox(height: 12),
+                            const _FocusBanner(
+                              key: Key('examPausedBanner'),
+                              message:
+                                  'Ca thi đang tạm dừng theo lệnh giáo viên. '
+                                  'Đồng hồ và âm thanh đã dừng.',
+                              icon: Icons.pause_circle_outline,
+                            ),
+                          ],
+                          const SizedBox(height: 16),
+                          if (join == null)
+                            _buildJoinCard(context)
+                          else ...[
+                            _buildExamCard(context, join),
+                            const SizedBox(height: 16),
+                            _buildAnswerCard(context, join),
                           ],
                         ],
                       ),
                     ),
                   ),
                 ),
-            ],
+                if (join != null)
+                  Positioned(
+                    top: 0,
+                    right: 0,
+                    child: IgnorePointer(
+                      child: Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.primary.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                'SBD ${join.candidateNo}',
+                                style: Theme.of(context).textTheme.labelSmall
+                                    ?.copyWith(
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.primary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                              ),
+                            ),
+                            if (_focusLosses > 0) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                'Mất focus: $_focusLosses',
+                                style: Theme.of(context).textTheme.labelSmall
+                                    ?.copyWith(
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.error,
+                                    ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),

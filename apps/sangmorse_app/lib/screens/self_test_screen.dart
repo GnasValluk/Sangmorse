@@ -302,43 +302,39 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
           ),
         ],
       ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 900),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'Nghe một lần, nhập lại, xem lỗi từng ký tự.',
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
+      body: AmbientBackdrop(
+        intensity: 0.65,
+        child: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 900),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Nghe một lần. Chấm từng ký tự.',
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.4,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Bài kiểm tra chuẩn 50 nhóm, hết giờ tự nộp. '
-                    'Đáp án chỉ hiện sau khi nộp.',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  if (_error != null) ...[
-                    const SizedBox(height: 12),
-                    _Notice(
-                      message: _error!,
-                      isError: _phase != _Phase.finished,
-                    ),
+                    if (_error != null) ...[
+                      const SizedBox(height: 12),
+                      _Notice(
+                        message: _error!,
+                        isError: _phase != _Phase.finished,
+                      ),
+                    ],
+                    const SizedBox(height: 20),
+                    switch (_phase) {
+                      _Phase.setup => _buildSetup(context),
+                      _Phase.running => _buildRunning(context),
+                      _Phase.finished => _buildResult(context),
+                    },
                   ],
-                  const SizedBox(height: 20),
-                  switch (_phase) {
-                    _Phase.setup => _buildSetup(context),
-                    _Phase.running => _buildRunning(context),
-                    _Phase.finished => _buildResult(context),
-                  },
-                ],
+                ),
               ),
             ),
           ),
@@ -422,11 +418,13 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
                 onChanged: (value) => setState(() => _wpm = value),
               ),
             ),
-            Text(
-              'Tương đương ${formatCharactersPerMinute(_wpm)} '
-              '(1 WPM = 5 chữ/phút).',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                formatCharactersPerMinute(_wpm),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
             _SliderRow(
@@ -513,14 +511,14 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
                         vertical: 8,
                       ),
                       decoration: BoxDecoration(
-                        color: (lowTime ? AppColors.red : AppColors.teal)
+                        color: (lowTime ? AppColors.red : AppColors.purple)
                             .withValues(alpha: 0.16),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
                         _formatClock(_secondsLeft),
                         style: theme.textTheme.titleMedium?.copyWith(
-                          color: lowTime ? AppColors.red : AppColors.teal,
+                          color: lowTime ? AppColors.red : AppColors.purple,
                           fontWeight: FontWeight.w700,
                           fontFeatures: const [FontFeature.tabularFigures()],
                         ),
@@ -823,12 +821,12 @@ class _DiffChip extends StatelessWidget {
       ),
       DiffKind.extra => (
         '+${segment.input}',
-        AppColors.amber,
+        theme.colorScheme.tertiary,
         'thừa ${segment.input}',
       ),
       DiffKind.transposition => (
         '${segment.expected}↔${segment.input}',
-        AppColors.amber,
+        theme.colorScheme.tertiary,
         'đảo ${segment.expected} thành ${segment.input}',
       ),
     };

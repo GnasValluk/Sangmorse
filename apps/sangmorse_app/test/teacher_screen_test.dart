@@ -283,7 +283,9 @@ void main() {
     expect(gateway.creates, 1);
   });
 
-  testWidgets('restores a saved session after the app restarts', (tester) async {
+  testWidgets('restores a saved session after the app restarts', (
+    tester,
+  ) async {
     final gateway = FakeTeacherGateway()..statusResult = _status();
     await _pump(
       tester,
@@ -323,7 +325,9 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('exports a PDF report through the injected writer', (tester) async {
+  testWidgets('exports a PDF report through the injected writer', (
+    tester,
+  ) async {
     final gateway = FakeTeacherGateway()
       ..createResult = _exam()
       ..statusResult = _status();

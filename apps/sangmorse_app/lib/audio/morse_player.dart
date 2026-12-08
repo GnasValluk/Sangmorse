@@ -66,6 +66,10 @@ abstract interface class MorsePlayer {
   /// not be able to synthesize because it does not hold the answer.
   Future<void> playWav({required Uint8List wav});
 
+  /// Selects the shortwave receiver character used for locally synthesized
+  /// messages. Remote exam audio is never processed locally.
+  void setRadioConfig(RadioConfig config);
+
   /// Stops any current playback.
   Future<void> stop();
 
@@ -77,6 +81,10 @@ abstract interface class MorsePlayer {
 final class SoLoudMorsePlayer implements MorsePlayer {
   SoundHandle? _handle;
   bool _initialized = false;
+  RadioConfig _radio = const RadioConfig();
+
+  @override
+  void setRadioConfig(RadioConfig config) => _radio = config;
 
   @override
   Future<void> play({
@@ -144,10 +152,18 @@ final class SoLoudMorsePlayer implements MorsePlayer {
     required double frequencyHz,
     double amplitude = 0.8,
   }) {
+    // Fresh static on every transmission: a real receiver never repeats its
+    // noise floor exactly, and the learner should not memorise the QRN.
+    final radio = _radio.enabled
+        ? _radio.copyWith(
+            seed: DateTime.now().microsecondsSinceEpoch & 0x7fffffff,
+          )
+        : _radio;
     return _playAudio(
       synthesizeMorse(
         schedule,
         config: ToneConfig(frequencyHz: frequencyHz, amplitude: amplitude),
+        radio: radio,
       ),
     );
   }

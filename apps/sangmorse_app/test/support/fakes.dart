@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:audio_engine/audio_engine.dart';
 import 'package:sangmorse_app/audio/audio_session_manager.dart';
 import 'package:sangmorse_app/audio/morse_player.dart';
 import 'package:sangmorse_app/exam/exam_client.dart';
@@ -17,6 +18,7 @@ final class FakeMorsePlayer implements MorsePlayer {
   final List<({double frequencyHz, double amplitude, Duration duration})>
   tones = [];
   final List<Uint8List> wavs = [];
+  RadioConfig radio = const RadioConfig();
   int stopCount = 0;
   bool get stopped => stopCount > 0;
   bool disposed = false;
@@ -62,6 +64,9 @@ final class FakeMorsePlayer implements MorsePlayer {
   Future<void> playWav({required Uint8List wav}) async {
     wavs.add(wav);
   }
+
+  @override
+  void setRadioConfig(RadioConfig config) => radio = config;
 
   @override
   Future<void> stop() async {

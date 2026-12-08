@@ -78,164 +78,176 @@ class _MorseTableScreenState extends State<MorseTableScreen> {
           ),
         ],
       ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1180),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'ITU-R M.1677',
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: theme.colorScheme.primary,
-                      letterSpacing: 1.4,
+      body: AmbientBackdrop(
+        intensity: 0.6,
+        child: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1180),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'ITU-R M.1677',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: theme.colorScheme.primary,
+                        letterSpacing: 1.4,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Chạm một ký tự để nghe. Chấm là ngắn, gạch là dài.',
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
+                    const SizedBox(height: 3),
+                    Text(
+                      'Bảng mã Morse',
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.4,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.tune,
-                                color: theme.colorScheme.secondary,
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                'Thử nhanh',
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w700,
+                    const SizedBox(height: 2),
+                    Text(
+                      'Chạm để nghe.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.tune,
+                                  color: theme.colorScheme.secondary,
                                 ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  'Thử nhanh',
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const Spacer(),
+                                SignalBars(
+                                  active: _active != null,
+                                  height: 18,
+                                  bars: 5,
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  _active == null
+                                      ? 'Chạm một ký tự'
+                                      : 'Đang phát: $_active',
+                                  style: theme.textTheme.labelLarge?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            _SliderRow(
+                              label: 'Tốc độ',
+                              value: '${_wpm.round()} WPM',
+                              child: Slider(
+                                value: _wpm,
+                                min: 5,
+                                max: 30,
+                                divisions: 25,
+                                label: '${_wpm.round()} WPM',
+                                onChanged: (value) =>
+                                    setState(() => _wpm = value),
                               ),
-                              const Spacer(),
-                              Text(
-                                _active == null
-                                    ? 'Chưa chọn ký tự'
-                                    : 'Đang phát: $_active',
-                                style: theme.textTheme.labelLarge?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                            _SliderRow(
+                              label: 'Âm sắc',
+                              value: '${_tone.round()} Hz',
+                              child: Slider(
+                                value: _tone,
+                                min: 400,
+                                max: 1000,
+                                divisions: 12,
+                                label: '${_tone.round()} Hz',
+                                onChanged: (value) =>
+                                    setState(() => _tone = value),
+                              ),
+                            ),
+                            if (_error != null) ...[
+                              const SizedBox(height: 12),
+                              Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: theme.colorScheme.errorContainer,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.error_outline,
+                                      color: theme.colorScheme.onErrorContainer,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        _error!,
+                                        style: TextStyle(
+                                          color: theme
+                                              .colorScheme
+                                              .onErrorContainer,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ],
-                          ),
-                          const SizedBox(height: 12),
-                          _SliderRow(
-                            label: 'Tốc độ',
-                            value: '${_wpm.round()} WPM',
-                            child: Slider(
-                              value: _wpm,
-                              min: 5,
-                              max: 30,
-                              divisions: 25,
-                              label: '${_wpm.round()} WPM',
-                              onChanged: (value) =>
-                                  setState(() => _wpm = value),
-                            ),
-                          ),
-                          _SliderRow(
-                            label: 'Âm sắc',
-                            value: '${_tone.round()} Hz',
-                            child: Slider(
-                              value: _tone,
-                              min: 400,
-                              max: 1000,
-                              divisions: 12,
-                              label: '${_tone.round()} Hz',
-                              onChanged: (value) =>
-                                  setState(() => _tone = value),
-                            ),
-                          ),
-                          if (_error != null) ...[
-                            const SizedBox(height: 12),
-                            Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: theme.colorScheme.errorContainer,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    Icons.error_outline,
-                                    color: theme.colorScheme.onErrorContainer,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      _error!,
-                                      style: TextStyle(
-                                        color:
-                                            theme.colorScheme.onErrorContainer,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
                           ],
-                        ],
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  _Section(
-                    title: 'Chữ cái',
-                    entries: [
-                      for (final char in MorseAlphabet.itu.letters)
-                        _Entry(char, MorseAlphabet.itu.codeFor(char)!),
-                    ],
-                    active: _active,
-                    onTap: _play,
-                  ),
-                  _Section(
-                    title: 'Chữ số',
-                    entries: [
-                      for (final char in MorseAlphabet.itu.digits)
-                        _Entry(char, MorseAlphabet.itu.codeFor(char)!),
-                    ],
-                    active: _active,
-                    onTap: _play,
-                  ),
-                  _Section(
-                    title: 'Dấu câu',
-                    entries: [
-                      for (final char in MorseAlphabet.itu.punctuation)
-                        _Entry(char, MorseAlphabet.itu.codeFor(char)!),
-                    ],
-                    active: _active,
-                    onTap: _play,
-                  ),
-                  _Section(
-                    title: 'Prosign',
-                    entries: [
-                      for (final entry in ituProsigns.entries)
-                        _Entry(entry.key, entry.value),
-                    ],
-                    active: _active,
-                    onTap: _play,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Prosign được phát nguyên mẫu, không tách thành từng chữ.',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+                    const SizedBox(height: 8),
+                    _Section(
+                      title: 'Chữ cái',
+                      entries: [
+                        for (final char in MorseAlphabet.itu.letters)
+                          _Entry(char, MorseAlphabet.itu.codeFor(char)!),
+                      ],
+                      active: _active,
+                      onTap: _play,
                     ),
-                  ),
-                ],
+                    _Section(
+                      title: 'Chữ số',
+                      entries: [
+                        for (final char in MorseAlphabet.itu.digits)
+                          _Entry(char, MorseAlphabet.itu.codeFor(char)!),
+                      ],
+                      active: _active,
+                      onTap: _play,
+                    ),
+                    _Section(
+                      title: 'Dấu câu',
+                      entries: [
+                        for (final char in MorseAlphabet.itu.punctuation)
+                          _Entry(char, MorseAlphabet.itu.codeFor(char)!),
+                      ],
+                      active: _active,
+                      onTap: _play,
+                    ),
+                    _Section(
+                      title: 'Prosign',
+                      entries: [
+                        for (final entry in ituProsigns.entries)
+                          _Entry(entry.key, entry.value),
+                      ],
+                      active: _active,
+                      onTap: _play,
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                ),
               ),
             ),
           ),
@@ -322,46 +334,51 @@ class _MorseKey extends StatelessWidget {
           key: Key('morseKey_${entry.label}'),
           borderRadius: BorderRadius.circular(12),
           onTap: onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
-            width: 78,
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            decoration: BoxDecoration(
-              color:
-                  highlight ??
-                  theme.colorScheme.surfaceContainerHighest.withValues(
-                    alpha: 0.45,
-                  ),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
+          child: AnimatedScale(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            scale: active ? 1.05 : 1,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              width: 78,
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              decoration: BoxDecoration(
                 color:
                     highlight ??
-                    theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
+                    theme.colorScheme.surfaceContainerHighest.withValues(
+                      alpha: 0.45,
+                    ),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color:
+                      highlight ??
+                      theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
+                ),
               ),
-            ),
-            child: Column(
-              children: [
-                Text(
-                  entry.label,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: active
-                        ? theme.colorScheme.onPrimary
-                        : theme.colorScheme.onSurface,
+              child: Column(
+                children: [
+                  Text(
+                    entry.label,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: active
+                          ? theme.colorScheme.onPrimary
+                          : theme.colorScheme.onSurface,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  entry.pattern.replaceAll('.', '·').replaceAll('-', '−'),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontFamily: 'monospace',
-                    letterSpacing: 1,
-                    color: active
-                        ? theme.colorScheme.onPrimary
-                        : AppColors.teal,
+                  const SizedBox(height: 2),
+                  Text(
+                    entry.pattern.replaceAll('.', '·').replaceAll('-', '−'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontFamily: 'monospace',
+                      letterSpacing: 1,
+                      color: active
+                          ? theme.colorScheme.onPrimary
+                          : AppColors.purple,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

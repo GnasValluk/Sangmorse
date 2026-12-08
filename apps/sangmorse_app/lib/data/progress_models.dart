@@ -1,3 +1,4 @@
+import 'package:audio_engine/audio_engine.dart';
 import 'package:morse_core/morse_core.dart';
 
 /// One completed training attempt, stored locally on the device.
@@ -101,6 +102,12 @@ final class LearnerSettings {
     this.farnsworth = false,
     this.farnsworthWpm = 12,
     this.numeralStyle = NumeralStyle.full,
+    this.radioEnabled = false,
+    this.radioNoise = 0.35,
+    this.radioFading = 0.28,
+    this.radioCrackle = 0.22,
+    this.radioBandwidth = 2600,
+    this.radioDrive = 0.18,
   });
 
   /// Creates settings from persisted JSON.
@@ -120,6 +127,27 @@ final class LearnerSettings {
       farnsworth: json['farnsworth'] == true,
       farnsworthWpm: farnsworthWpm,
       numeralStyle: NumeralStyle.fromName(json['numeralStyle'] as String?),
+      radioEnabled: json['radioEnabled'] == true,
+      radioNoise: _double(
+        json['radioNoise'],
+        fallback: 0.35,
+      ).clamp(0.0, 1.0).toDouble(),
+      radioFading: _double(
+        json['radioFading'],
+        fallback: 0.28,
+      ).clamp(0.0, 1.0).toDouble(),
+      radioCrackle: _double(
+        json['radioCrackle'],
+        fallback: 0.22,
+      ).clamp(0.0, 1.0).toDouble(),
+      radioBandwidth: _double(
+        json['radioBandwidth'],
+        fallback: 2600,
+      ).clamp(800.0, 6000.0).toDouble(),
+      radioDrive: _double(
+        json['radioDrive'],
+        fallback: 0.18,
+      ).clamp(0.0, 1.0).toDouble(),
     );
   }
 
@@ -141,6 +169,34 @@ final class LearnerSettings {
   /// Digit style used for bản điện previews and generated exercises.
   final NumeralStyle numeralStyle;
 
+  /// Whether the shortwave receiver simulation is active.
+  final bool radioEnabled;
+
+  /// Background static level.
+  final double radioNoise;
+
+  /// QSB fading depth.
+  final double radioFading;
+
+  /// Atmospheric crackle level.
+  final double radioCrackle;
+
+  /// Receiver bandwidth in Hz.
+  final double radioBandwidth;
+
+  /// Receiver saturation amount.
+  final double radioDrive;
+
+  /// Receiver settings in the form used by the audio engine.
+  RadioConfig get radioConfig => RadioConfig(
+    enabled: radioEnabled,
+    noise: radioNoise,
+    fading: radioFading,
+    crackle: radioCrackle,
+    bandwidthHz: radioBandwidth,
+    drive: radioDrive,
+  );
+
   /// Persisted JSON representation.
   Map<String, Object?> toJson() => {
     'displayName': displayName,
@@ -149,6 +205,12 @@ final class LearnerSettings {
     'farnsworth': farnsworth,
     'farnsworthWpm': farnsworthWpm,
     'numeralStyle': numeralStyle.name,
+    'radioEnabled': radioEnabled,
+    'radioNoise': radioNoise,
+    'radioFading': radioFading,
+    'radioCrackle': radioCrackle,
+    'radioBandwidth': radioBandwidth,
+    'radioDrive': radioDrive,
   };
 
   /// Returns a copy with the given changes.
@@ -159,6 +221,12 @@ final class LearnerSettings {
     bool? farnsworth,
     double? farnsworthWpm,
     NumeralStyle? numeralStyle,
+    bool? radioEnabled,
+    double? radioNoise,
+    double? radioFading,
+    double? radioCrackle,
+    double? radioBandwidth,
+    double? radioDrive,
   }) {
     return LearnerSettings(
       displayName: displayName ?? this.displayName,
@@ -167,6 +235,12 @@ final class LearnerSettings {
       farnsworth: farnsworth ?? this.farnsworth,
       farnsworthWpm: farnsworthWpm ?? this.farnsworthWpm,
       numeralStyle: numeralStyle ?? this.numeralStyle,
+      radioEnabled: radioEnabled ?? this.radioEnabled,
+      radioNoise: radioNoise ?? this.radioNoise,
+      radioFading: radioFading ?? this.radioFading,
+      radioCrackle: radioCrackle ?? this.radioCrackle,
+      radioBandwidth: radioBandwidth ?? this.radioBandwidth,
+      radioDrive: radioDrive ?? this.radioDrive,
     );
   }
 }

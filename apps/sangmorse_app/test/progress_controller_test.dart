@@ -48,6 +48,12 @@ void main() {
             toneHz: 700,
             farnsworth: true,
             farnsworthWpm: 14,
+            radioEnabled: true,
+            radioNoise: 0.55,
+            radioFading: 0.4,
+            radioCrackle: 0.3,
+            radioBandwidth: 2100,
+            radioDrive: 0.25,
           ),
           attempts: [attempt()],
           koch: KochState(unlockedCount: 5, wpm: 26, highAccuracyStreak: 2),
@@ -63,6 +69,10 @@ void main() {
         expect(restored.settings.displayName, 'An');
         expect(restored.settings.wpm, 24);
         expect(restored.settings.farnsworth, isTrue);
+        expect(restored.settings.radioEnabled, isTrue);
+        expect(restored.settings.radioNoise, 0.55);
+        expect(restored.settings.radioConfig.enabled, isTrue);
+        expect(restored.settings.radioConfig.bandwidthHz, 2100);
         expect(restored.attempts, hasLength(1));
         expect(restored.attempts.single.target, 'PARIS');
         expect(restored.deck.cardFor('K')!.isDue(now), isFalse);

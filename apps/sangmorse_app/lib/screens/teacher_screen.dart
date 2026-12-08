@@ -498,60 +498,54 @@ class _TeacherScreenState extends State<TeacherScreen> {
           ),
         ],
       ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1180),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    exam == null
-                        ? 'Mở ca thi trên mạng LAN.'
-                        : 'Ca thi ${exam.joinCode} đang mở.',
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
+      body: AmbientBackdrop(
+        intensity: 0.6,
+        child: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1180),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      exam == null
+                          ? 'Mở ca thi trên mạng LAN.'
+                          : 'Ca thi ${exam.joinCode} đang mở.',
+                      style: Theme.of(context).textTheme.headlineSmall
+                          ?.copyWith(fontWeight: FontWeight.w700),
                     ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Tạo ca, in mã QR cho thí sinh, theo dõi vào thi và nộp bài, '
-                    'gửi lệnh tạm dừng/gia hạn và xuất kết quả đã ký.',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  if (_error != null) ...[
-                    const SizedBox(height: 16),
-                    _Banner(
-                      message: _error!,
-                      color: Theme.of(context).colorScheme.error,
-                      icon: Icons.error_outline,
-                      key: const Key('teacherError'),
-                    ),
-                  ],
-                  if (_notice != null) ...[
-                    const SizedBox(height: 16),
-                    _Banner(
-                      key: const Key('teacherNotice'),
-                      message: _notice!,
-                      color: AppColors.teal,
-                      icon: Icons.info_outline,
-                    ),
-                  ],
-                  const SizedBox(height: 20),
-                  if (exam == null)
-                    _buildCreateCard(context)
-                  else ...[
-                    _buildSessionCard(context, exam),
+                    if (_error != null) ...[
+                      const SizedBox(height: 16),
+                      _Banner(
+                        message: _error!,
+                        color: Theme.of(context).colorScheme.error,
+                        icon: Icons.error_outline,
+                        key: const Key('teacherError'),
+                      ),
+                    ],
+                    if (_notice != null) ...[
+                      const SizedBox(height: 16),
+                      _Banner(
+                        key: const Key('teacherNotice'),
+                        message: _notice!,
+                        color: AppColors.purple,
+                        icon: Icons.info_outline,
+                      ),
+                    ],
                     const SizedBox(height: 20),
-                    _buildStats(context),
-                    const SizedBox(height: 20),
-                    _buildCandidates(context),
+                    if (exam == null)
+                      _buildCreateCard(context)
+                    else ...[
+                      _buildSessionCard(context, exam),
+                      const SizedBox(height: 20),
+                      _buildStats(context),
+                      const SizedBox(height: 20),
+                      _buildCandidates(context),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),
@@ -1147,7 +1141,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
           label: 'Đã vào',
           value: '${status?.joinedCount ?? 0}',
           icon: Icons.login,
-          color: AppColors.teal,
+          color: AppColors.purple,
         ),
         _StatTile(
           label: 'Đã nộp',
@@ -1987,7 +1981,7 @@ class _DiffView extends StatelessWidget {
   static Color _diffColor(DiffKind kind) => switch (kind) {
     DiffKind.match => AppColors.green,
     DiffKind.substitution || DiffKind.extra => AppColors.red,
-    DiffKind.missing || DiffKind.transposition => AppColors.amber,
+    DiffKind.missing || DiffKind.transposition => AppColors.warning,
   };
 
   static String _diffLabel(DiffSegment segment) => switch (segment.kind) {
@@ -2031,7 +2025,7 @@ class _AuditRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final (icon, label, color) = switch (event.action) {
-      'exam.join' => (Icons.login, 'Vào thi', AppColors.teal),
+      'exam.join' => (Icons.login, 'Vào thi', AppColors.purple),
       'exam.submit' => (Icons.upload_file, 'Nộp bài', AppColors.green),
       'exam.review' => (
         Icons.fact_check_outlined,
@@ -2046,12 +2040,12 @@ class _AuditRow extends StatelessWidget {
       'client.exam.focus_resumed' => (
         Icons.visibility,
         'Quay lại',
-        AppColors.teal,
+        AppColors.purple,
       ),
       'exam.command_ack' => (
         Icons.check_circle_outline,
         'Xác nhận lệnh',
-        AppColors.teal,
+        AppColors.purple,
       ),
       _ => (
         Icons.circle_outlined,

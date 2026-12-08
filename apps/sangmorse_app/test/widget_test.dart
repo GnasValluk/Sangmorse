@@ -172,4 +172,26 @@ void main() {
     expect(find.text('Vào ca thi do giáo viên mở.'), findsOneWidget);
     expect(find.byKey(const Key('examJoinButton')), findsOneWidget);
   });
+
+  testWidgets('shortwave receiver settings reach the player', (tester) async {
+    final player = FakeMorsePlayer();
+    await _pumpApp(tester, player);
+
+    await tester.tap(find.byTooltip('Máy thu sóng ngắn').first);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('radioEnabledSwitch')), findsOneWidget);
+    expect(player.radio.enabled, isFalse);
+
+    await tester.tap(find.byKey(const Key('radioEnabledSwitch')));
+    await tester.pump();
+
+    expect(player.radio.enabled, isTrue);
+
+    await tester.tap(find.byKey(const Key('radioPresetNoisy')));
+    await tester.pump();
+
+    expect(player.radio.noise, greaterThan(0.5));
+    expect(player.radio.bandwidthHz, lessThan(2600));
+  });
 }

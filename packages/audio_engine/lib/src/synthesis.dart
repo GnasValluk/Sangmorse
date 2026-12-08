@@ -6,6 +6,8 @@ import 'dart:typed_data';
 
 import 'package:morse_core/morse_core.dart';
 
+import 'radio.dart';
+
 /// Sine tone settings.
 final class ToneConfig {
   /// Creates a tone configuration.
@@ -94,6 +96,7 @@ final class SynthesizedAudio {
 SynthesizedAudio synthesizeMorse(
   ScheduleResult schedule, {
   ToneConfig config = const ToneConfig(),
+  RadioConfig radio = const RadioConfig(),
 }) {
   final totalSamples = _samplesForDuration(
     schedule.totalDuration,
@@ -111,7 +114,9 @@ SynthesizedAudio synthesizeMorse(
   }
 
   return SynthesizedAudio(
-    samples: output,
+    samples: radio.enabled
+        ? applyRadio(output, sampleRate: config.sampleRate, config: radio)
+        : output,
     sampleRate: config.sampleRate,
     tone: config,
   );

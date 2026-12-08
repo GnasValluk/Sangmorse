@@ -94,21 +94,24 @@ class _SrsScreenState extends State<SrsScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Ôn tập ngắt quãng')),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: _session.isEmpty
-                  ? _EmptyState(controller: widget.controller, now: _now)
-                  : finished
-                  ? _FinishedState(
-                      reviewed: _reviewed,
-                      controller: widget.controller,
-                      now: _now,
-                    )
-                  : _buildCard(context, theme),
+      body: AmbientBackdrop(
+        intensity: 0.6,
+        child: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(20),
+                child: _session.isEmpty
+                    ? _EmptyState(controller: widget.controller, now: _now)
+                    : finished
+                    ? _FinishedState(
+                        reviewed: _reviewed,
+                        controller: widget.controller,
+                        now: _now,
+                      )
+                    : _buildCard(context, theme),
+              ),
             ),
           ),
         ),
@@ -227,7 +230,7 @@ class _SrsScreenState extends State<SrsScreen> {
                       key: const Key('srsHard'),
                       label: 'Khó',
                       hint: '1 ngày',
-                      color: AppColors.amber,
+                      color: theme.colorScheme.tertiary,
                       onPressed: () => _grade(3),
                     ),
                   ),
@@ -237,7 +240,7 @@ class _SrsScreenState extends State<SrsScreen> {
                       key: const Key('srsGood'),
                       label: 'Được',
                       hint: '6 ngày',
-                      color: AppColors.teal,
+                      color: AppColors.purple,
                       onPressed: () => _grade(4),
                     ),
                   ),

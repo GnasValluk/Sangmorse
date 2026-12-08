@@ -168,178 +168,181 @@ class _KochScreenState extends State<KochScreen> {
           ),
         ],
       ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 900),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'Mỗi phiên 10 nhóm × 3 ký tự. Đạt 90% và ký tự mới nhất '
-                    'đạt 80% để mở ký tự tiếp theo.',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+      body: AmbientBackdrop(
+        intensity: 0.6,
+        child: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 900),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      '10 nhóm × 3 ký tự · đạt 90% để mở ký tự mới.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              Chip(
-                                avatar: const Icon(Icons.speed, size: 18),
-                                label: Text('${state.wpm.round()} WPM'),
-                              ),
-                              Chip(
-                                avatar: const Icon(Icons.stacked_line_chart),
-                                label: Text(
-                                  'Mới nhất: ${state.newestCharacter}',
-                                ),
-                              ),
-                              Chip(
-                                avatar: const Icon(Icons.lock_open_outlined),
-                                label: Text(
-                                  state.nextCharacter == null
-                                      ? 'Đã mở đủ bộ'
-                                      : 'Sắp mở: ${state.nextCharacter}',
-                                ),
-                              ),
-                              if (state.highAccuracyStreak > 0)
+                    const SizedBox(height: 16),
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
                                 Chip(
-                                  avatar: const Icon(Icons.trending_up),
-                                  label: Text(
-                                    'Chuỗi ≥95%: '
-                                    '${state.highAccuracyStreak}/3',
-                                  ),
+                                  avatar: const Icon(Icons.speed, size: 18),
+                                  label: Text('${state.wpm.round()} WPM'),
                                 ),
-                            ],
-                          ),
-                          const SizedBox(height: 16),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              for (final character in state.characters)
                                 Chip(
-                                  label: Text(character),
-                                  backgroundColor: Theme.of(
-                                    context,
-                                  ).colorScheme.primaryContainer,
-                                ),
-                            ],
-                          ),
-                          const SizedBox(height: 20),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: FilledButton.icon(
-                                  key: const Key('kochStart'),
-                                  onPressed: _playing ? null : _start,
-                                  icon: Icon(
-                                    _playing
-                                        ? Icons.graphic_eq
-                                        : Icons.play_arrow,
-                                  ),
+                                  avatar: const Icon(Icons.stacked_line_chart),
                                   label: Text(
-                                    _playing
-                                        ? 'Đang phát…'
-                                        : _target == null
-                                        ? 'Bắt đầu phiên'
-                                        : 'Phát lại',
+                                    'Mới nhất: ${state.newestCharacter}',
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 12),
-                              OutlinedButton.icon(
-                                onPressed: _playing
-                                    ? () {
-                                        _timer?.cancel();
-                                        widget.player.stop();
-                                        setState(() => _playing = false);
-                                      }
-                                    : null,
-                                icon: const Icon(Icons.stop),
-                                label: const Text('Dừng'),
+                                Chip(
+                                  avatar: const Icon(Icons.lock_open_outlined),
+                                  label: Text(
+                                    state.nextCharacter == null
+                                        ? 'Đã mở đủ bộ'
+                                        : 'Sắp mở: ${state.nextCharacter}',
+                                  ),
+                                ),
+                                if (state.highAccuracyStreak > 0)
+                                  Chip(
+                                    avatar: const Icon(Icons.trending_up),
+                                    label: Text(
+                                      'Chuỗi ≥95%: '
+                                      '${state.highAccuracyStreak}/3',
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 16),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                for (final character in state.characters)
+                                  Chip(
+                                    label: Text(character),
+                                    backgroundColor: Theme.of(
+                                      context,
+                                    ).colorScheme.primaryContainer,
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 20),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: FilledButton.icon(
+                                    key: const Key('kochStart'),
+                                    onPressed: _playing ? null : _start,
+                                    icon: Icon(
+                                      _playing
+                                          ? Icons.graphic_eq
+                                          : Icons.play_arrow,
+                                    ),
+                                    label: Text(
+                                      _playing
+                                          ? 'Đang phát…'
+                                          : _target == null
+                                          ? 'Bắt đầu phiên'
+                                          : 'Phát lại',
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                OutlinedButton.icon(
+                                  onPressed: _playing
+                                      ? () {
+                                          _timer?.cancel();
+                                          widget.player.stop();
+                                          setState(() => _playing = false);
+                                        }
+                                      : null,
+                                  icon: const Icon(Icons.stop),
+                                  label: const Text('Dừng'),
+                                ),
+                              ],
+                            ),
+                            if (_error != null) ...[
+                              const SizedBox(height: 12),
+                              Text(
+                                _error!,
+                                style: TextStyle(
+                                  color: theme.colorScheme.error,
+                                ),
                               ),
                             ],
-                          ),
-                          if (_error != null) ...[
-                            const SizedBox(height: 12),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
                             Text(
-                              _error!,
-                              style: TextStyle(color: theme.colorScheme.error),
+                              'Bài làm',
+                              style: theme.textTheme.titleLarge?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Nhập những gì bạn nghe được.',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            TextField(
+                              key: const Key('kochAnswer'),
+                              controller: _answer,
+                              minLines: 3,
+                              maxLines: 5,
+                              textCapitalization: TextCapitalization.characters,
+                              decoration: const InputDecoration(
+                                labelText: 'Bản điện thu được',
+                                hintText: 'Ví dụ: KMR SUK …',
+                                alignLabelWithHint: true,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton.icon(
+                                key: const Key('kochScore'),
+                                onPressed: _target == null ? null : _score,
+                                icon: const Icon(Icons.fact_check),
+                                label: const Text('Chấm phiên'),
+                              ),
+                            ),
+                            if (report != null) ...[
+                              const SizedBox(height: 18),
+                              _KochResult(
+                                report: report,
+                                advance: advance,
+                                nextCharacter: state.nextCharacter,
+                              ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Bài làm',
-                            style: theme.textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Nhập các nhóm bạn nghe được. Không phân biệt '
-                            'khoảng trắng thừa.',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          TextField(
-                            key: const Key('kochAnswer'),
-                            controller: _answer,
-                            minLines: 3,
-                            maxLines: 5,
-                            textCapitalization: TextCapitalization.characters,
-                            decoration: const InputDecoration(
-                              labelText: 'Bản điện thu được',
-                              hintText: 'Ví dụ: KMR SUK …',
-                              alignLabelWithHint: true,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          SizedBox(
-                            width: double.infinity,
-                            child: OutlinedButton.icon(
-                              key: const Key('kochScore'),
-                              onPressed: _target == null ? null : _score,
-                              icon: const Icon(Icons.fact_check),
-                              label: const Text('Chấm phiên'),
-                            ),
-                          ),
-                          if (report != null) ...[
-                            const SizedBox(height: 18),
-                            _KochResult(
-                              report: report,
-                              advance: advance,
-                              nextCharacter: state.nextCharacter,
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -414,7 +417,7 @@ class _KochResult extends StatelessWidget {
                 child: Text(
                   'Đã mở ${step.unlockedCharacter}!',
                   style: theme.textTheme.titleMedium?.copyWith(
-                    color: AppColors.amber,
+                    color: theme.colorScheme.tertiary,
                     fontWeight: FontWeight.w800,
                   ),
                 ),

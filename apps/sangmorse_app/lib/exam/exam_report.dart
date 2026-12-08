@@ -6,7 +6,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'teacher_client.dart';
 
 const PdfColor _navy = PdfColor.fromInt(0xFF0B1F33);
-const PdfColor _teal = PdfColor.fromInt(0xFF00A896);
+const PdfColor _purple = PdfColor.fromInt(0xFF6D28D9);
 const PdfColor _green = PdfColor.fromInt(0xFF2E7D32);
 const PdfColor _amber = PdfColor.fromInt(0xFFF9A825);
 const PdfColor _red = PdfColor.fromInt(0xFFC62828);
@@ -44,7 +44,10 @@ Future<Uint8List> buildExamReportPdf({
               margin: const pw.EdgeInsets.only(bottom: 8),
               child: pw.Text(
                 'Sangmorse · Ca thi ${status.joinCode}',
-                style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey600),
+                style: const pw.TextStyle(
+                  fontSize: 8,
+                  color: PdfColors.grey600,
+                ),
               ),
             ),
       footer: (context) => pw.Container(
@@ -102,7 +105,9 @@ pw.Widget _titleBlock(TeacherStatus status) {
         ),
         pw.SizedBox(height: 6),
         pw.Text(
-          status.spec.title.isEmpty ? 'Ca thi ${status.joinCode}' : status.spec.title,
+          status.spec.title.isEmpty
+              ? 'Ca thi ${status.joinCode}'
+              : status.spec.title,
           style: pw.TextStyle(
             fontSize: 20,
             color: PdfColors.white,
@@ -136,7 +141,9 @@ pw.Widget _titleBlock(TeacherStatus status) {
             ),
             _titleFact(
               'Kết thúc',
-              status.finishedAt == null ? 'Đang mở' : _dateTime(status.finishedAt!),
+              status.finishedAt == null
+                  ? 'Đang mở'
+                  : _dateTime(status.finishedAt!),
             ),
           ],
         ),
@@ -166,9 +173,9 @@ pw.Widget _statsRow(TeacherStatus status) {
   final average = status.averageScore;
   return pw.Row(
     children: [
-      _statBox('Thí sinh', '${status.candidates.length}', _teal),
+      _statBox('Thí sinh', '${status.candidates.length}', _purple),
       pw.SizedBox(width: 8),
-      _statBox('Đã vào', '${status.joinedCount}', _teal),
+      _statBox('Đã vào', '${status.joinedCount}', _purple),
       pw.SizedBox(width: 8),
       _statBox('Đã nộp', '${status.submittedCount}', _green),
       pw.SizedBox(width: 8),
@@ -190,7 +197,9 @@ pw.Widget _statBox(String label, String value, PdfColor color) {
       decoration: pw.BoxDecoration(
         color: PdfColor(color.red, color.green, color.blue, 0.08),
         borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
-        border: pw.Border.all(color: PdfColor(color.red, color.green, color.blue, 0.4)),
+        border: pw.Border.all(
+          color: PdfColor(color.red, color.green, color.blue, 0.4),
+        ),
       ),
       child: pw.Column(
         crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -203,7 +212,10 @@ pw.Widget _statBox(String label, String value, PdfColor color) {
               color: color,
             ),
           ),
-          pw.Text(label, style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
+          pw.Text(
+            label,
+            style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700),
+          ),
         ],
       ),
     ),

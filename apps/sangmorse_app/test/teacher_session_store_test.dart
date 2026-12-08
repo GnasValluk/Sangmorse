@@ -47,8 +47,9 @@ void main() {
       '${directory.path}${Platform.pathSeparator}sangmorse',
     );
     expect(
-      File('${folder.path}${Platform.pathSeparator}teacher_session.json.tmp')
-          .existsSync(),
+      File(
+        '${folder.path}${Platform.pathSeparator}teacher_session.json.tmp',
+      ).existsSync(),
       isFalse,
     );
 
