@@ -19,7 +19,8 @@ void main() {
   testWidgets('renders the main training sections', (tester) async {
     await _pumpApp(tester, FakeMorsePlayer());
 
-    expect(find.text('Sangmorse'), findsOneWidget);
+    expect(find.text('sang'), findsOneWidget);
+    expect(find.text('morse'), findsOneWidget);
     expect(find.text('Nghe thử'), findsOneWidget);
     expect(find.text('Tự kiểm tra'), findsOneWidget);
     expect(find.text('Phát'), findsOneWidget);

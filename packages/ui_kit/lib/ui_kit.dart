@@ -5,3 +5,7 @@
 library;
 
 export 'src/app_theme.dart';
+export 'src/brand_logo.dart';
+export 'src/metric_chip.dart';
+export 'src/speed_format.dart';
+export 'src/status_banner.dart';

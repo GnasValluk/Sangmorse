@@ -1,0 +1,129 @@
+import 'package:morse_core/morse_core.dart';
+import 'package:test/test.dart';
+
+void main() {
+  group('BanDien', () {
+    test('frames the body with the opening and closing markers', () {
+      final dien = BanDien.fromInput('PARIS PARIS');
+
+      expect(dien.body, 'PARIS PARIS');
+      expect(dien.playable, '= PARIS PARIS +');
+      expect(dien.framed, dien.playable);
+    });
+
+    test('markers are not part of the scoring target', () {
+      final dien = BanDien.fromInput('= PARIS +');
+
+      expect(dien.scoringTarget, 'PARIS');
+    });
+
+    test('strips typed markers, diacritics and unsupported characters', () {
+      final dien = BanDien.fromInput('= Tín hiệu € +');
+
+      expect(dien.body, 'TIN HIEU');
+      expect(dien.hasContent, isTrue);
+    });
+
+    test('empty input has no playable content', () {
+      final dien = BanDien.fromInput('   = +  ');
+
+      expect(dien.body, isEmpty);
+      expect(dien.hasContent, isFalse);
+      expect(dien.playable, isEmpty);
+      expect(dien.groups, isEmpty);
+      expect(dien.allGroupsValid, isFalse);
+    });
+
+    test('normalize regroups characters into blocks of five', () {
+      final dien = BanDien.normalize('PARISPARISPARIS');
+
+      expect(dien.body, 'PARIS PARIS PARIS');
+      expect(dien.groups, ['PARIS', 'PARIS', 'PARIS']);
+      expect(dien.allGroupsValid, isTrue);
+      expect(dien.wordCount, 15);
+    });
+
+    test('normalize is idempotent', () {
+      final once = BanDien.normalize('ABCDEFGHIJK');
+      final twice = BanDien.normalize(once.body);
+
+      expect(twice, once);
+    });
+
+    test('normalize can preserve the learner grouping', () {
+      final dien = BanDien.normalize('AB CDE', regroup: false);
+
+      expect(dien.groups, ['AB', 'CDE']);
+      expect(dien.allGroupsValid, isFalse);
+    });
+
+    test('summary reports characters, groups and group size', () {
+      final dien = BanDien.fromInput('PARIS PARIS');
+
+      expect(dien.summary, '10 từ · 2 nhóm · 5 từ/nhóm');
+    });
+  });
+
+  group('stripBanDienFraming', () {
+    test('removes the markers a learner may type by habit', () {
+      expect(stripBanDienFraming('= PARIS PARIS +'), 'PARIS PARIS');
+      expect(stripBanDienFraming('  =ABC+  '), 'ABC');
+    });
+
+    test('leaves a body without markers untouched', () {
+      expect(stripBanDienFraming('PARIS'), 'PARIS');
+    });
+
+    test('keeps a plus that belongs to the body', () {
+      expect(stripBanDienFraming('= A+B +'), 'A+B');
+    });
+  });
+
+  group('abbreviated numerals', () {
+    test('each run of the ITU digit collapses to one element', () {
+      const expected = {
+        '0': '-',
+        '1': '.-',
+        '2': '..-',
+        '3': '...-',
+        '4': '....-',
+        '5': '.....',
+        '6': '-....',
+        '7': '-...',
+        '8': '-..',
+        '9': '-.',
+      };
+
+      for (final entry in expected.entries) {
+        expect(
+          MorseAlphabet.abbreviatedNumerals.codeFor(entry.key),
+          entry.value,
+        );
+      }
+    });
+
+    test('letters keep their ITU codes', () {
+      expect(MorseAlphabet.abbreviatedNumerals.codeFor('A'), '.-');
+      expect(MorseAlphabet.abbreviatedNumerals.codeFor('Z'), '--..');
+    });
+
+    test('BanDien exposes the matching alphabet', () {
+      final full = BanDien.fromInput('123', numeralStyle: NumeralStyle.full);
+      final short = BanDien.fromInput(
+        '123',
+        numeralStyle: NumeralStyle.abbreviated,
+      );
+
+      expect(full.alphabet.codeFor('1'), '.----');
+      expect(short.alphabet.codeFor('1'), '.-');
+      expect(short.alphabet, same(MorseAlphabet.abbreviatedNumerals));
+    });
+
+    test('NumeralStyle.fromName falls back to full', () {
+      expect(NumeralStyle.fromName('abbreviated'), NumeralStyle.abbreviated);
+      expect(NumeralStyle.fromName('full'), NumeralStyle.full);
+      expect(NumeralStyle.fromName('unknown'), NumeralStyle.full);
+      expect(NumeralStyle.fromName(null), NumeralStyle.full);
+    });
+  });
+}

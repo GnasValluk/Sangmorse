@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:audio_engine/audio_engine.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:morse_core/morse_core.dart';
 import 'package:sangmorse_app/audio/audio_session_manager.dart';
 import 'package:sangmorse_app/audio/managed_morse_player.dart';
 
@@ -23,11 +24,37 @@ void main() {
       expect(session.activations, 1);
       expect(session.deactivations, 0);
 
-      // PARIS at 20 WPM lasts 3 s; focus is held through the 200 ms tail.
-      async.elapse(const Duration(milliseconds: 3100));
+      // The bản điện is framed with '=' and '+' markers, so focus is held for
+      // the framed duration plus the 200 ms tail.
+      final framed = scheduleText(
+        BanDien.fromInput('PARIS').playable,
+        TimingConfig(wpm: 20),
+      ).totalDuration;
+      async.elapse(framed);
       expect(session.deactivations, 0);
-      async.elapse(const Duration(milliseconds: 150));
+      async.elapse(const Duration(milliseconds: 250));
       expect(session.deactivations, 1);
+    });
+  });
+
+  test('forwards the numeral style to the inner player', () {
+    fakeAsync((async) {
+      final inner = FakeMorsePlayer();
+      final session = FakeAudioSessionManager();
+      final player = ManagedMorsePlayer(inner: inner, session: session);
+
+      unawaited(
+        player.play(
+          text: '123',
+          wpm: 20,
+          frequencyHz: 650,
+          numeralStyle: NumeralStyle.abbreviated,
+        ),
+      );
+      async.flushMicrotasks();
+
+      expect(inner.playedStyles.single, NumeralStyle.abbreviated);
+      async.elapse(const Duration(seconds: 10));
     });
   });
 

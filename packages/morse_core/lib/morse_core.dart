@@ -5,6 +5,7 @@
 library;
 
 export 'src/alphabet.dart';
+export 'src/ban_dien.dart';
 export 'src/encoding.dart';
 export 'src/generator.dart';
 export 'src/koch.dart';

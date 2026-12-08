@@ -92,6 +92,31 @@ void main() {
       expect(copy.messageConfig.groups, 8);
     });
 
+    test('round-trips abbreviated numeral style', () {
+      const spec = ExamSpec(
+        title: 'Thi số tắt',
+        numeralStyle: NumeralStyle.abbreviated,
+      );
+      final copy = ExamSpec.fromJson(spec.toJson());
+
+      expect(copy.numeralStyle, NumeralStyle.abbreviated);
+      expect(copy.toJson()['numeralStyle'], 'abbreviated');
+      expect(copy.alphabet.codeFor('0'), '-');
+      expect(copy.alphabet.codeFor('9'), '-.');
+      expect(
+        () => ExamSpec.fromJson({'title': 'x', 'numeralStyle': 'weird'}),
+        throwsFormatException,
+      );
+    });
+
+    test('defaults to the full numeral style', () {
+      const spec = ExamSpec(title: 'Thi đầy đủ');
+      final copy = ExamSpec.fromJson(spec.toJson());
+
+      expect(copy.numeralStyle, NumeralStyle.full);
+      expect(copy.alphabet.codeFor('0'), '-----');
+    });
+
     test('rejects out-of-range values', () {
       expect(
         () => ExamSpec.fromJson({'title': '', 'groups': 10}),

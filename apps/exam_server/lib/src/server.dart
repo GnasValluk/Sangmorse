@@ -165,6 +165,7 @@ final class ExamServer {
           masterSeed: exam.masterSeed,
           candidateId: id,
           config: spec.messageConfig,
+          alphabet: spec.alphabet,
         ),
         joinedAt: null,
       );
@@ -302,6 +303,7 @@ final class ExamServer {
             masterSeed: exam.masterSeed,
             candidateId: id,
             config: exam.spec.messageConfig,
+            alphabet: exam.spec.alphabet,
           ),
           joinedAt: _parseTime(candidateRow['joined_at']),
         );
@@ -509,6 +511,7 @@ final class ExamServer {
           masterSeed: exam.masterSeed,
           candidateId: id,
           config: exam.spec.messageConfig,
+          alphabet: exam.spec.alphabet,
         ),
         joinedAt: null,
       );
@@ -765,7 +768,7 @@ final class ExamServer {
     final existing = candidate.signedResult;
     if (existing != null) return existing;
 
-    final report = score(candidate.message, input);
+    final report = score(candidate.message, stripBanDienFraming(input));
     final result = ExamResult(
       examId: candidate.exam.id,
       candidateId: candidate.id,
@@ -880,11 +883,7 @@ final class ExamServer {
   /// The answer is read from the in-memory candidate, never from the client.
   /// Every review is appended to the audit chain so the school can prove who
   /// opened which paper and when.
-  Response _candidateDetail(
-    Request request,
-    _Exam exam,
-    String candidateId,
-  ) {
+  Response _candidateDetail(Request request, _Exam exam, String candidateId) {
     if (!_isTeacher(request, exam)) {
       return _json(401, {'error': 'unauthorized'});
     }
@@ -964,26 +963,50 @@ final class ExamServer {
     final token = fileName.substring(0, fileName.length - '.wav'.length);
     final candidate = _candidatesByToken[token];
     if (candidate == null) return _json(404, {'error': 'not_found'});
-    final wav = candidate.wav ??= _renderWav(candidate);
-    return Response.ok(
-      wav,
-      headers: {
-        'content-type': 'audio/wav',
-        'content-length': '${wav.length}',
-        'cache-control': 'no-store',
-      },
-    );
+    try {
+      final wav = candidate.wav ??= _renderWav(candidate);
+      return Response.ok(
+        wav,
+        headers: {
+          'content-type': 'audio/wav',
+          'content-length': '${wav.length}',
+          'cache-control': 'no-store',
+        },
+      );
+    } on StateError catch (error) {
+      _audit(
+        candidate.exam,
+        actor: 'system',
+        action: 'exam.audio_error',
+        target: candidate.id,
+        meta: {'error': error.message},
+      );
+      return _json(409, {
+        'error': 'empty_audio',
+        'message': 'Đề không có nội dung âm thanh.',
+      });
+    }
   }
 
   Uint8List _renderWav(_Candidate candidate) {
-    final schedule = scheduleText(
+    final dien = BanDien.fromGenerated(
       candidate.message,
+      numeralStyle: candidate.exam.spec.numeralStyle,
+    );
+    if (!dien.hasContent) {
+      throw StateError('empty_exam_message');
+    }
+    final timeline = schedule(
+      encode(dien.playable, alphabet: candidate.exam.spec.alphabet),
       candidate.exam.spec.timing,
     );
     final audio = synthesizeMorse(
-      schedule,
+      timeline,
       config: ToneConfig(frequencyHz: candidate.exam.spec.frequencyHz),
     );
+    if (audio.samples.isEmpty) {
+      throw StateError('empty_exam_audio');
+    }
     return encodeWav16(audio.samples, sampleRate: audio.sampleRate);
   }
 

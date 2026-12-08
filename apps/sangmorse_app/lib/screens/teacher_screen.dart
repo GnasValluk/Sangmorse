@@ -88,6 +88,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
   TeacherExam? _exam;
   TeacherStatus? _status;
   Timer? _pollTimer;
+  NumeralStyle _numeralStyle = NumeralStyle.full;
   bool _farnsworth = false;
   bool _autoRefresh = true;
   bool _creating = false;
@@ -199,6 +200,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
           : null,
       durationMinutes: int.parse(_durationController.text),
       frequencyHz: double.parse(_frequencyController.text),
+      numeralStyle: _numeralStyle,
     );
 
     setState(() {
@@ -385,15 +387,15 @@ class _TeacherScreenState extends State<TeacherScreen> {
     });
     try {
       final bytes = await buildExamReportPdfFromAssets(status);
-      final fileName = 'exam-${exam.joinCode}-${_fileStamp(DateTime.now())}.pdf';
+      final fileName =
+          'exam-${exam.joinCode}-${_fileStamp(DateTime.now())}.pdf';
       final save = widget.saveReport ?? saveReportToDocuments;
       final path = await save(bytes, fileName);
       if (!mounted) return;
       setState(() => _exportingPdf = false);
       await showDialog<void>(
         context: context,
-        builder: (context) =>
-            _PdfDialog(path: path, joinCode: exam.joinCode),
+        builder: (context) => _PdfDialog(path: path, joinCode: exam.joinCode),
       );
     } on Object catch (error) {
       if (!mounted) return;
@@ -412,10 +414,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
       _error = null;
     });
     try {
-      final detail = await _gateway.fetchCandidateDetail(
-        exam,
-        row.candidateId,
-      );
+      final detail = await _gateway.fetchCandidateDetail(exam, row.candidateId);
       if (!mounted) return;
       setState(() => _loadingReview = false);
       await showDialog<void>(
@@ -651,7 +650,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
                     _NumberField(
                       key: const Key('teacherGroupSize'),
                       controller: _groupSizeController,
-                      label: 'Ký tự/nhóm',
+                      label: 'Từ/nhóm',
                       icon: Icons.short_text,
                       enabled: !_creating,
                       min: 1,
@@ -665,6 +664,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
                       enabled: !_creating,
                       min: 5,
                       max: 40,
+                      helperText: '1 WPM ≈ 5 chữ/phút',
                     ),
                     _NumberField(
                       key: const Key('teacherDuration'),
@@ -706,6 +706,31 @@ class _TeacherScreenState extends State<TeacherScreen> {
                 },
               ),
               const SizedBox(height: 4),
+              Text(
+                'Kiểu chữ số',
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 8),
+              SegmentedButton<NumeralStyle>(
+                key: const Key('teacherNumeralStyle'),
+                segments: const [
+                  ButtonSegment(
+                    value: NumeralStyle.full,
+                    label: Text('Số đầy đủ'),
+                  ),
+                  ButtonSegment(
+                    value: NumeralStyle.abbreviated,
+                    label: Text('Số tắt'),
+                  ),
+                ],
+                selected: {_numeralStyle},
+                onSelectionChanged: _creating
+                    ? null
+                    : (selection) =>
+                          setState(() => _numeralStyle = selection.first),
+              ),
               SwitchListTile.adaptive(
                 key: const Key('teacherFarnsworth'),
                 contentPadding: EdgeInsets.zero,
@@ -995,12 +1020,12 @@ class _TeacherScreenState extends State<TeacherScreen> {
             Chip(
               label: Text(
                 '${status?.spec.groups ?? 0} nhóm × '
-                '${status?.spec.groupSize ?? 0} ký tự',
+                '${status?.spec.groupSize ?? 0} từ',
               ),
             ),
             Chip(
               label: Text(
-                '${(status?.spec.wpm ?? 0).round()} WPM · '
+                '${formatSpeed(status?.spec.wpm ?? 0)} · '
                 '${(status?.spec.frequencyHz ?? 0).round()} Hz',
               ),
             ),
@@ -1413,6 +1438,7 @@ class _NumberField extends StatelessWidget {
     required this.enabled,
     required this.min,
     required this.max,
+    this.helperText,
   });
 
   final TextEditingController controller;
@@ -1421,6 +1447,7 @@ class _NumberField extends StatelessWidget {
   final bool enabled;
   final int min;
   final int max;
+  final String? helperText;
 
   @override
   Widget build(BuildContext context) {
@@ -1429,7 +1456,11 @@ class _NumberField extends StatelessWidget {
       enabled: enabled,
       keyboardType: TextInputType.number,
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-      decoration: InputDecoration(labelText: label, prefixIcon: Icon(icon)),
+      decoration: InputDecoration(
+        labelText: label,
+        prefixIcon: Icon(icon),
+        helperText: helperText,
+      ),
       validator: (value) {
         final parsed = int.tryParse(value ?? '');
         if (parsed == null || parsed < min || parsed > max) {
@@ -1764,7 +1795,9 @@ class _CandidateReviewDialog extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              detail.name.isEmpty ? 'Thí sinh ${detail.candidateNo}' : detail.name,
+              detail.name.isEmpty
+                  ? 'Thí sinh ${detail.candidateNo}'
+                  : detail.name,
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -1799,9 +1832,7 @@ class _CandidateReviewDialog extends StatelessWidget {
                   ),
                   Chip(
                     avatar: Icon(
-                      result?.verified == true
-                          ? Icons.verified
-                          : Icons.gpp_bad,
+                      result?.verified == true ? Icons.verified : Icons.gpp_bad,
                       size: 16,
                     ),
                     label: Text(
@@ -2002,7 +2033,11 @@ class _AuditRow extends StatelessWidget {
     final (icon, label, color) = switch (event.action) {
       'exam.join' => (Icons.login, 'Vào thi', AppColors.teal),
       'exam.submit' => (Icons.upload_file, 'Nộp bài', AppColors.green),
-      'exam.review' => (Icons.fact_check_outlined, 'Phúc khảo', AppColors.amber),
+      'exam.review' => (
+        Icons.fact_check_outlined,
+        'Phúc khảo',
+        AppColors.amber,
+      ),
       'client.exam.focus_lost' => (
         Icons.visibility_off,
         'Mất focus',
@@ -2018,7 +2053,11 @@ class _AuditRow extends StatelessWidget {
         'Xác nhận lệnh',
         AppColors.teal,
       ),
-      _ => (Icons.circle_outlined, event.action, theme.colorScheme.onSurfaceVariant),
+      _ => (
+        Icons.circle_outlined,
+        event.action,
+        theme.colorScheme.onSurfaceVariant,
+      ),
     };
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),

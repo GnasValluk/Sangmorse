@@ -100,6 +100,7 @@ final class LearnerSettings {
     this.toneHz = 650,
     this.farnsworth = false,
     this.farnsworthWpm = 12,
+    this.numeralStyle = NumeralStyle.full,
   });
 
   /// Creates settings from persisted JSON.
@@ -118,6 +119,7 @@ final class LearnerSettings {
       ).clamp(400.0, 1000.0).toDouble(),
       farnsworth: json['farnsworth'] == true,
       farnsworthWpm: farnsworthWpm,
+      numeralStyle: NumeralStyle.fromName(json['numeralStyle'] as String?),
     );
   }
 
@@ -136,6 +138,9 @@ final class LearnerSettings {
   /// Effective Farnsworth speed.
   final double farnsworthWpm;
 
+  /// Digit style used for bản điện previews and generated exercises.
+  final NumeralStyle numeralStyle;
+
   /// Persisted JSON representation.
   Map<String, Object?> toJson() => {
     'displayName': displayName,
@@ -143,6 +148,7 @@ final class LearnerSettings {
     'toneHz': toneHz,
     'farnsworth': farnsworth,
     'farnsworthWpm': farnsworthWpm,
+    'numeralStyle': numeralStyle.name,
   };
 
   /// Returns a copy with the given changes.
@@ -152,6 +158,7 @@ final class LearnerSettings {
     double? toneHz,
     bool? farnsworth,
     double? farnsworthWpm,
+    NumeralStyle? numeralStyle,
   }) {
     return LearnerSettings(
       displayName: displayName ?? this.displayName,
@@ -159,6 +166,7 @@ final class LearnerSettings {
       toneHz: toneHz ?? this.toneHz,
       farnsworth: farnsworth ?? this.farnsworth,
       farnsworthWpm: farnsworthWpm ?? this.farnsworthWpm,
+      numeralStyle: numeralStyle ?? this.numeralStyle,
     );
   }
 }

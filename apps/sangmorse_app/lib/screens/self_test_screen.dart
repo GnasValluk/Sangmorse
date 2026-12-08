@@ -7,6 +7,7 @@ import 'package:ui_kit/ui_kit.dart';
 import '../audio/morse_player.dart';
 import '../data/progress_controller.dart';
 import '../data/progress_models.dart';
+import '../utils/app_log.dart';
 
 /// Timed self-test with 1–50 groups of letters, digits or both.
 ///
@@ -58,6 +59,7 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
   late int _groups;
   late int _timeLimitMinutes;
   MessageKind _kind = MessageKind.letters;
+  NumeralStyle _numeralStyle = NumeralStyle.full;
   int _replaysAllowed = 1;
   int _replaysUsed = 0;
 
@@ -84,6 +86,7 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
         .clamp(15.0, 50.0)
         .toDouble();
     _tone = settings?.toneHz ?? 650;
+    _numeralStyle = settings?.numeralStyle ?? NumeralStyle.full;
     final progress = widget.progress;
     if (progress != null) {
       _settingsSynced = progress.isLoaded;
@@ -103,6 +106,7 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
     setState(() {
       _wpm = progress.data.settings.wpm.clamp(15.0, 50.0).toDouble();
       _tone = progress.data.settings.toneHz;
+      _numeralStyle = progress.data.settings.numeralStyle;
     });
   }
 
@@ -118,11 +122,16 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
 
   int get _secondsLeft => _remainingSeconds.clamp(0, 1 << 30);
 
+  MorseAlphabet get _alphabet => _numeralStyle == NumeralStyle.abbreviated
+      ? MorseAlphabet.abbreviatedNumerals
+      : MorseAlphabet.itu;
+
   void _start() {
     _ticker?.cancel();
     _playTimer?.cancel();
     final generated = generateMessage(
       MessageConfig(groups: _groups, groupSize: _groupSize, kind: _kind),
+      alphabet: _alphabet,
       seed: widget.seed,
     );
     PracticeAttempt? previous;
@@ -177,19 +186,35 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
       _error = null;
     });
     try {
-      await widget.player.play(text: target, wpm: _wpm, frequencyHz: _tone);
-    } on Object catch (error) {
+      await widget.player.play(
+        text: target,
+        wpm: _wpm,
+        frequencyHz: _tone,
+        numeralStyle: _numeralStyle,
+      );
+    } on MorseAudioException catch (error) {
+      logEvent('self_test.play_failed', error.cause ?? error);
       if (!mounted) return;
       setState(() {
         _playingAudio = false;
-        _error = 'Không phát được: $error';
+        _error = error.userMessage;
+      });
+      return;
+    } on Object catch (error) {
+      logEvent('self_test.play_failed', error);
+      if (!mounted) return;
+      setState(() {
+        _playingAudio = false;
+        _error = 'Không phát được đề. Hãy thử lại.';
       });
       return;
     }
     if (!mounted) return;
+    final dien = BanDien.fromGenerated(target, numeralStyle: _numeralStyle);
     final duration = scheduleText(
-      target,
+      dien.playable,
       TimingConfig(wpm: _wpm),
+      alphabet: dien.alphabet,
     ).totalDuration;
     _playTimer = Timer(duration + const Duration(milliseconds: 200), () {
       if (mounted) setState(() => _playingAudio = false);
@@ -202,8 +227,12 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
     if (target == null) return;
 
     _ticker?.cancel();
-    final report = score(target, _answer.text);
-    final diff = diffCharacters(target, _answer.text);
+    final input = BanDien.fromInput(
+      _answer.text,
+      numeralStyle: _numeralStyle,
+    ).scoringTarget;
+    final report = score(target, input);
+    final diff = diffCharacters(target, input);
     final durationSeconds = _timeLimitMinutes * 60 - _remainingSeconds;
 
     setState(() {
@@ -344,7 +373,29 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
               onSelectionChanged: (selection) =>
                   setState(() => _kind = selection.first),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
+            if (_kind != MessageKind.letters) ...[
+              Align(
+                alignment: Alignment.centerLeft,
+                child: SegmentedButton<NumeralStyle>(
+                  key: const Key('selfTestNumeralStyle'),
+                  segments: const [
+                    ButtonSegment(
+                      value: NumeralStyle.full,
+                      label: Text('Số đầy đủ'),
+                    ),
+                    ButtonSegment(
+                      value: NumeralStyle.abbreviated,
+                      label: Text('Số tắt'),
+                    ),
+                  ],
+                  selected: {_numeralStyle},
+                  onSelectionChanged: (selection) =>
+                      setState(() => _numeralStyle = selection.first),
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
             _SliderRow(
               label: 'Số nhóm',
               value: '$_groups',
@@ -369,6 +420,13 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
                 divisions: 35,
                 label: '${_wpm.round()} WPM',
                 onChanged: (value) => setState(() => _wpm = value),
+              ),
+            ),
+            Text(
+              'Tương đương ${formatCharactersPerMinute(_wpm)} '
+              '(1 WPM = 5 chữ/phút).',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
             _SliderRow(
@@ -472,7 +530,8 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  '$_groups nhóm · ${_wpm.round()} WPM · '
+                  '$_groups nhóm · 5 từ/nhóm · ${formatSpeed(_wpm)} · '
+                  '${_numeralStyle.label} · '
                   'còn ${_replaysAllowed - _replaysUsed} lần nghe lại',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
@@ -621,17 +680,21 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
                 _DiffView(diff: _diff),
                 const SizedBox(height: 16),
                 Text(
-                  'Đáp án',
+                  'Đáp án (mốc “=” và “+” không tính điểm)',
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
                 const SizedBox(height: 2),
                 SelectableText(
-                  _target ?? '',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontFamily: 'monospace',
-                    letterSpacing: 1,
+                  BanDien.fromGenerated(
+                    _target ?? '',
+                    numeralStyle: _numeralStyle,
+                  ).playable,
+                  style: TextStyle(
+                    fontFamily: AppTheme.monoFamily,
+                    fontSize: 15,
+                    letterSpacing: 1.2,
                   ),
                 ),
                 const SizedBox(height: 16),

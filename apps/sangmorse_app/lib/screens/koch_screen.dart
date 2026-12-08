@@ -79,18 +79,27 @@ class _KochScreenState extends State<KochScreen> {
         wpm: _state.wpm,
         frequencyHz: widget.controller.data.settings.toneHz,
       );
-    } on Object catch (error) {
+    } on MorseAudioException catch (error) {
       if (!mounted) return;
       setState(() {
         _playing = false;
-        _error = 'Không phát được: $error';
+        _error = error.userMessage;
+      });
+      return;
+    } on Object {
+      if (!mounted) return;
+      setState(() {
+        _playing = false;
+        _error = 'Không phát được. Hãy kiểm tra âm thanh rồi thử lại.';
       });
       return;
     }
     if (!mounted) return;
+    final dien = BanDien.fromGenerated(generated.text);
     final duration = scheduleText(
-      generated.text,
+      dien.playable,
       TimingConfig(wpm: _state.wpm),
+      alphabet: dien.alphabet,
     ).totalDuration;
     _timer = Timer(duration + const Duration(milliseconds: 200), () {
       if (mounted) setState(() => _playing = false);

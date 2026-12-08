@@ -45,10 +45,13 @@ final class ManagedMorsePlayer implements MorsePlayer {
     required double frequencyHz,
     double? farnsworthWpm,
     double amplitude = 0.8,
+    NumeralStyle numeralStyle = NumeralStyle.full,
   }) {
+    final dien = BanDien.fromInput(text, numeralStyle: numeralStyle);
     final duration = scheduleText(
-      text,
+      dien.playable,
       TimingConfig(wpm: wpm, farnsworthWpm: farnsworthWpm),
+      alphabet: dien.alphabet,
     ).totalDuration;
     return _run(
       duration,
@@ -58,6 +61,7 @@ final class ManagedMorsePlayer implements MorsePlayer {
         frequencyHz: frequencyHz,
         farnsworthWpm: farnsworthWpm,
         amplitude: amplitude,
+        numeralStyle: numeralStyle,
       ),
     );
   }

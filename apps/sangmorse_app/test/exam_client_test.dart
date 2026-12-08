@@ -48,7 +48,7 @@ void main() {
     expect(wavDuration(wav), greaterThan(const Duration(seconds: 1)));
 
     final answer = server.serverSideAnswerFor(join.token)!;
-    final submission = await client.submit(join: join, input: answer);
+    final submission = await client.submit(join: join, input: '= $answer +');
 
     expect(submission.result.score, 100);
     expect(submission.result.candidateNo, '01');

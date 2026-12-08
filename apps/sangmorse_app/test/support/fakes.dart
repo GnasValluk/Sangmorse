@@ -7,10 +7,12 @@ import 'package:sangmorse_app/exam/exam_client.dart';
 import 'package:sangmorse_app/exam/exam_command_channel.dart';
 import 'package:sangmorse_app/exam/teacher_client.dart';
 import 'package:exam_protocol/exam_protocol.dart';
+import 'package:morse_core/morse_core.dart';
 
 /// In-memory [MorsePlayer] for tests that must not load native audio.
 final class FakeMorsePlayer implements MorsePlayer {
   final List<String> played = [];
+  final List<NumeralStyle> playedStyles = [];
   final List<({String label, String pattern})> patterns = [];
   final List<({double frequencyHz, double amplitude, Duration duration})>
   tones = [];
@@ -26,8 +28,10 @@ final class FakeMorsePlayer implements MorsePlayer {
     required double frequencyHz,
     double? farnsworthWpm,
     double amplitude = 0.8,
+    NumeralStyle numeralStyle = NumeralStyle.full,
   }) async {
     played.add(text);
+    playedStyles.add(numeralStyle);
   }
 
   @override

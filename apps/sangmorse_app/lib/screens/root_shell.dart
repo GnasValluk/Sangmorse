@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:ui_kit/ui_kit.dart';
 
 import '../audio/audio_session_manager.dart';
 import '../audio/managed_morse_player.dart';
@@ -85,9 +86,9 @@ class _RootShellState extends State<RootShell> {
                 selectedIndex: _index,
                 onDestinationSelected: _select,
                 labelType: NavigationRailLabelType.all,
-                leading: Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: _BrandMark(compact: true),
+                leading: const Padding(
+                  padding: EdgeInsets.only(bottom: 12),
+                  child: BrandLogo(compact: true),
                 ),
                 destinations: const [
                   NavigationRailDestination(
@@ -154,33 +155,6 @@ class _RootShellState extends State<RootShell> {
                 ),
               ],
             ),
-    );
-  }
-}
-
-class _BrandMark extends StatelessWidget {
-  const _BrandMark({this.compact = false});
-
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: compact ? 40 : 34,
-      height: compact ? 40 : 34,
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.primary,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        '·−',
-        style: TextStyle(
-          color: Theme.of(context).colorScheme.onPrimary,
-          fontWeight: FontWeight.w800,
-          fontSize: compact ? 18 : 16,
-        ),
-      ),
     );
   }
 }

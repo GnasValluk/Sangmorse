@@ -3,10 +3,13 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:audio_engine/audio_engine.dart';
 import 'package:exam_protocol/exam_protocol.dart';
+import 'package:morse_core/morse_core.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import '../audio/morse_player.dart';
+import '../utils/app_log.dart';
 import '../exam/exam_client.dart';
 import '../exam/exam_command_channel.dart';
 import '../exam/join_link.dart';
@@ -342,17 +345,35 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
     });
     try {
       final wav = _audio ?? await _gateway.fetchAudio(join);
+      validateWav16(wav, label: 'exam');
       if (!mounted) return;
       _audio = wav;
       await widget.player.playWav(wav: wav);
       if (!mounted) return;
       _report('audio.loaded', {'bytes': wav.length});
       setState(() => _loadingAudio = false);
-    } on Object catch (error) {
+    } on FormatException catch (error) {
+      logEvent('exam.invalid_wav', error);
+      if (!mounted) return;
+      _audio = null;
+      setState(() {
+        _loadingAudio = false;
+        _error =
+            'Đề không có nội dung âm thanh. Hãy bấm “Tải lại đề” để thử lại.';
+      });
+    } on MorseAudioException catch (error) {
+      logEvent('exam.play_failed', error.cause ?? error);
       if (!mounted) return;
       setState(() {
         _loadingAudio = false;
-        _error = 'Không phát được đề: $error';
+        _error = error.userMessage;
+      });
+    } on Object catch (error) {
+      logEvent('exam.play_failed', error);
+      if (!mounted) return;
+      setState(() {
+        _loadingAudio = false;
+        _error = 'Không phát được đề. Hãy kiểm tra kết nối rồi thử lại.';
       });
     }
   }
@@ -371,7 +392,7 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
     try {
       final submission = await _gateway.submit(
         join: join,
-        input: _answerController.text,
+        input: stripBanDienFraming(_answerController.text),
       );
       if (!mounted) return;
       setState(() {
@@ -462,7 +483,15 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
                         ),
                         if (_error != null) ...[
                           const SizedBox(height: 16),
-                          _ErrorBanner(message: _error!),
+                          StatusBanner(
+                            message: _error!,
+                            tone: StatusTone.error,
+                            actionLabel: join == null ? null : 'Tải lại đề',
+                            onAction: join == null || _loadingAudio
+                                ? null
+                                : _loadAudio,
+                            onClose: () => setState(() => _error = null),
+                          ),
                         ],
                         if (_notice != null) ...[
                           const SizedBox(height: 16),
@@ -740,7 +769,7 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
                 ),
                 Chip(
                   avatar: const Icon(Icons.bolt, size: 18),
-                  label: Text('${join.exam.wpm.round()} WPM'),
+                  label: Text(formatSpeed(join.exam.wpm)),
                 ),
               ],
             ),
@@ -750,7 +779,8 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
               runSpacing: 8,
               children: [
                 Chip(label: Text('${join.exam.groups} nhóm')),
-                Chip(label: Text('${join.exam.groupSize} ký tự/nhóm')),
+                Chip(label: Text('${join.exam.groupSize} từ/nhóm')),
+                Chip(label: Text(join.exam.numeralStyle.label)),
                 Chip(label: Text('${join.exam.frequencyHz.round()} Hz')),
                 Chip(label: Text('Kết thúc ${_hhmm(end)}')),
                 if (_commandConnected)
@@ -918,36 +948,6 @@ class _ResultCard extends StatelessWidget {
             'Kết quả đã được ký Ed25519 bởi máy chủ.',
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ErrorBanner extends StatelessWidget {
-  const _ErrorBanner({required this.message});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.errorContainer,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.error_outline, color: theme.colorScheme.onErrorContainer),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              message,
-              style: TextStyle(color: theme.colorScheme.onErrorContainer),
             ),
           ),
         ],

@@ -14,6 +14,7 @@ final class ExamSpec {
     this.farnsworthWpm,
     this.durationMinutes = 15,
     this.frequencyHz = 650,
+    this.numeralStyle = NumeralStyle.full,
   });
 
   /// Human-readable exam title.
@@ -37,6 +38,14 @@ final class ExamSpec {
   /// Playback tone in Hz.
   final double frequencyHz;
 
+  /// Digit style used when rendering the exam audio.
+  final NumeralStyle numeralStyle;
+
+  /// Alphabet used to encode the exam message.
+  MorseAlphabet get alphabet => numeralStyle == NumeralStyle.abbreviated
+      ? MorseAlphabet.abbreviatedNumerals
+      : MorseAlphabet.itu;
+
   /// Message generator settings (seed is supplied separately).
   MessageConfig get messageConfig =>
       MessageConfig(groups: groups, groupSize: groupSize);
@@ -54,6 +63,7 @@ final class ExamSpec {
     'farnsworthWpm': farnsworthWpm,
     'durationMinutes': durationMinutes,
     'frequencyHz': frequencyHz,
+    'numeralStyle': numeralStyle.name,
   };
 
   /// Parses and validates a spec received from a teacher client.
@@ -76,6 +86,14 @@ final class ExamSpec {
       'frequencyHz',
       fallback: 650,
     );
+    final numeralStyle = switch (json['numeralStyle']) {
+      null => NumeralStyle.full,
+      'full' => NumeralStyle.full,
+      'abbreviated' => NumeralStyle.abbreviated,
+      _ => throw const FormatException(
+        'numeralStyle must be "full" or "abbreviated"',
+      ),
+    };
 
     if (groups < 1 || groups > 100) {
       throw const FormatException('groups must be in 1..100');
@@ -104,11 +122,12 @@ final class ExamSpec {
       farnsworthWpm: farnsworth,
       durationMinutes: duration,
       frequencyHz: frequency,
+      numeralStyle: numeralStyle,
     );
   }
 
   /// A copy with selected fields replaced.
-  ExamSpec copyWith({String? title}) => ExamSpec(
+  ExamSpec copyWith({String? title, NumeralStyle? numeralStyle}) => ExamSpec(
     title: title ?? this.title,
     groups: groups,
     groupSize: groupSize,
@@ -116,6 +135,7 @@ final class ExamSpec {
     farnsworthWpm: farnsworthWpm,
     durationMinutes: durationMinutes,
     frequencyHz: frequencyHz,
+    numeralStyle: numeralStyle ?? this.numeralStyle,
   );
 }
 

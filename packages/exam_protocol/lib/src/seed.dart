@@ -24,9 +24,11 @@ String generateCandidateMessage({
   required String masterSeed,
   required String candidateId,
   required MessageConfig config,
+  MorseAlphabet alphabet = MorseAlphabet.itu,
 }) {
   return generateMessage(
     config,
+    alphabet: alphabet,
     seed: deriveSeed(masterSeed, candidateId),
   ).text;
 }

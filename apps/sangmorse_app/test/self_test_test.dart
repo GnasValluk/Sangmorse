@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:morse_core/morse_core.dart';
 import 'package:sangmorse_app/data/progress_controller.dart';
 import 'package:sangmorse_app/data/progress_models.dart';
 import 'package:sangmorse_app/screens/self_test_screen.dart';
@@ -174,7 +175,29 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('abbreviated numerals are sent to the player', (tester) async {
+    final controller = _controller();
+    await controller.load();
+    final player = FakeMorsePlayer();
+    await _pump(tester, MorsePlayerFixture(player, controller));
+
+    await tester.tap(find.text('Số'));
+    await tester.pump();
+    await tester.tap(find.text('Số tắt'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('selfTestStart')));
+    await tester.pump();
+
+    expect(player.playedStyles.single, NumeralStyle.abbreviated);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('the default exercise has 50 groups', (tester) async {
+    tester.view.physicalSize = const Size(1000, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
     final player = FakeMorsePlayer();
     await tester.pumpWidget(
       MaterialApp(

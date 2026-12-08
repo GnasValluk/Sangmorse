@@ -4,15 +4,38 @@ import 'package:audio_engine/audio_engine.dart';
 import 'package:flutter_soloud/flutter_soloud.dart';
 import 'package:morse_core/morse_core.dart';
 
+import '../utils/app_log.dart';
+
+/// Audio failure with a message that is safe to show to a learner.
+final class MorseAudioException implements Exception {
+  /// Creates an exception.
+  const MorseAudioException(this.userMessage, {this.cause});
+
+  /// Vietnamese message for the UI.
+  final String userMessage;
+
+  /// Original error for logs.
+  final Object? cause;
+
+  @override
+  String toString() => userMessage;
+}
+
 /// Plays Morse messages for the app.
 abstract interface class MorsePlayer {
-  /// Renders and plays [text].
+  /// Renders and plays a bản điện from [text].
+  ///
+  /// [text] is the body only; the player wraps it with the `=` and `+` markers
+  /// required by Vietnamese training conventions. [numeralStyle] selects full
+  /// ITU digits or Vietnamese abbreviated digits. Use [playPattern] for a
+  /// single character or prosign that should not be framed.
   Future<void> play({
     required String text,
     required double wpm,
     required double frequencyHz,
     double? farnsworthWpm,
     double amplitude = 0.8,
+    NumeralStyle numeralStyle = NumeralStyle.full,
   });
 
   /// Renders and plays a raw Morse [pattern] (dots and dashes).
@@ -62,9 +85,20 @@ final class SoLoudMorsePlayer implements MorsePlayer {
     required double frequencyHz,
     double? farnsworthWpm,
     double amplitude = 0.8,
+    NumeralStyle numeralStyle = NumeralStyle.full,
   }) {
+    final dien = BanDien.fromInput(text, numeralStyle: numeralStyle);
+    if (!dien.hasContent) {
+      throw const MorseAudioException(
+        'Bản điện không có nội dung. Hãy nhập ký tự rồi phát lại.',
+      );
+    }
     return _playSchedule(
-      scheduleText(text, TimingConfig(wpm: wpm, farnsworthWpm: farnsworthWpm)),
+      scheduleText(
+        dien.playable,
+        TimingConfig(wpm: wpm, farnsworthWpm: farnsworthWpm),
+        alphabet: dien.alphabet,
+      ),
       frequencyHz: frequencyHz,
       amplitude: amplitude,
     );
@@ -119,18 +153,52 @@ final class SoLoudMorsePlayer implements MorsePlayer {
   }
 
   Future<void> _playAudio(SynthesizedAudio audio) async {
+    if (audio.samples.isEmpty) {
+      throw const MorseAudioException(
+        'Bản điện không có nội dung âm thanh. Hãy nhập ký tự rồi phát lại.',
+      );
+    }
     await _playWavBytes(
       encodeWav16(audio.samples, sampleRate: audio.sampleRate),
     );
   }
 
   Future<void> _playWavBytes(Uint8List wav) async {
+    try {
+      validateWav16(wav, label: 'sangmorse');
+    } on FormatException catch (error) {
+      logEvent('audio.invalid_wav', error);
+      throw MorseAudioException(
+        'Bản điện không có nội dung âm thanh. Hãy nhập ký tự rồi phát lại.',
+        cause: error,
+      );
+    }
+
     await _ensureInitialized();
     await stop();
 
     final name = 'sangmorse_${DateTime.now().microsecondsSinceEpoch}.wav';
-    final source = await SoLoud.instance.loadMem(name, wav, autoDispose: true);
-    _handle = SoLoud.instance.play(source);
+    try {
+      final source = await SoLoud.instance.loadMem(
+        name,
+        wav,
+        autoDispose: true,
+      );
+      _handle = SoLoud.instance.play(source);
+      logEvent('audio.play', '${wav.length} bytes');
+    } on SoLoudFileLoadFailedException catch (error) {
+      logEvent('audio.load_failed', error);
+      throw MorseAudioException(
+        'Không đọc được tệp âm thanh. Hãy thử lại hoặc giảm tốc độ.',
+        cause: error,
+      );
+    } on Object catch (error) {
+      logEvent('audio.error', error);
+      throw MorseAudioException(
+        'Không phát được âm thanh. Hãy thử lại.',
+        cause: error,
+      );
+    }
   }
 
   Future<void> _ensureInitialized() async {
