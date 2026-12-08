@@ -47,3 +47,6 @@ release/
 
 # Reference sample software (large binaries, kept locally only)
 /phamemmau/
+
+# Internal planning and progress notes (kept locally only)
+/docs/
