@@ -11,6 +11,7 @@ import '../data/progress_controller.dart';
 import '../data/progress_models.dart';
 import '../l10n/app_language.dart';
 import '../utils/app_log.dart';
+import '../widgets/adaptive_slider.dart';
 import '../widgets/morse_playback_monitor.dart';
 
 /// Timed self-test with 5–200 groups of letters, digits or both.
@@ -355,7 +356,12 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
         intensity: 0.65,
         child: SafeArea(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+            padding: EdgeInsets.fromLTRB(
+              MediaQuery.sizeOf(context).width < 700 ? 12 : 20,
+              8,
+              MediaQuery.sizeOf(context).width < 700 ? 12 : 20,
+              32,
+            ),
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 900),
@@ -399,7 +405,9 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
     final theme = Theme.of(context);
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: EdgeInsets.all(
+          MediaQuery.sizeOf(context).width < 700 ? 14 : 20,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -453,31 +461,25 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
               ),
               const SizedBox(height: 16),
             ],
-            _SliderRow(
+            AdaptiveSlider(
               label: context.tr('Số nhóm', 'Groups'),
-              value: '$_groups',
-              child: Slider(
-                key: const Key('selfTestGroups'),
-                value: _groups.toDouble(),
-                min: 5,
-                max: 200,
-                divisions: 195,
-                label: context.tr('$_groups nhóm', '$_groups groups'),
-                onChanged: (value) => setState(() => _groups = value.round()),
-              ),
+              value: _groups.toDouble(),
+              min: 5,
+              max: 200,
+              divisions: 195,
+              unit: context.tr(' nhóm', ' groups'),
+              sliderKey: const Key('selfTestGroups'),
+              onChanged: (value) => setState(() => _groups = value.round()),
             ),
-            _SliderRow(
+            AdaptiveSlider(
               label: context.tr('Tốc độ', 'Speed'),
-              value: '${_wpm.round()} WPM',
-              child: Slider(
-                key: const Key('selfTestWpm'),
-                value: _wpm,
-                min: 15,
-                max: 50,
-                divisions: 35,
-                label: '${_wpm.round()} WPM',
-                onChanged: (value) => setState(() => _wpm = value),
-              ),
+              value: _wpm,
+              min: 15,
+              max: 50,
+              divisions: 35,
+              unit: ' WPM',
+              sliderKey: const Key('selfTestWpm'),
+              onChanged: (value) => setState(() => _wpm = value),
             ),
             Align(
               alignment: Alignment.centerLeft,
@@ -488,57 +490,36 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
                 ),
               ),
             ),
-            _SliderRow(
+            AdaptiveSlider(
               label: context.tr('Âm sắc', 'Tone'),
-              value: '${_tone.round()} Hz',
-              child: Slider(
-                value: _tone,
-                min: 400,
-                max: 1500,
-                divisions: 22,
-                label: '${_tone.round()} Hz',
-                onChanged: (value) => setState(() => _tone = value),
-              ),
+              value: _tone,
+              min: 400,
+              max: 1500,
+              divisions: 22,
+              unit: ' Hz',
+              onChanged: (value) => setState(() => _tone = value),
             ),
-            _SliderRow(
+            AdaptiveSlider(
               label: context.tr('Thời gian', 'Duration'),
-              value: context.tr(
-                '$_timeLimitMinutes phút',
-                '$_timeLimitMinutes min',
-              ),
-              child: Slider(
-                key: const Key('selfTestMinutes'),
-                value: _timeLimitMinutes.toDouble(),
-                min: 1,
-                max: 30,
-                divisions: 29,
-                label: context.tr(
-                  '$_timeLimitMinutes phút',
-                  '$_timeLimitMinutes min',
-                ),
-                onChanged: (value) =>
-                    setState(() => _timeLimitMinutes = value.round()),
-              ),
+              value: _timeLimitMinutes.toDouble(),
+              min: 1,
+              max: 30,
+              divisions: 29,
+              unit: context.tr(' phút', ' min'),
+              sliderKey: const Key('selfTestMinutes'),
+              onChanged: (value) =>
+                  setState(() => _timeLimitMinutes = value.round()),
             ),
-            _SliderRow(
+            AdaptiveSlider(
               label: context.tr('Nghe lại', 'Replays'),
-              value: context.tr(
-                '$_replaysAllowed lần',
-                '$_replaysAllowed times',
-              ),
-              child: Slider(
-                key: const Key('selfTestReplays'),
-                value: _replaysAllowed.toDouble(),
-                min: 0,
-                max: 3,
-                divisions: 3,
-                label: context.tr(
-                  '$_replaysAllowed lần',
-                  '$_replaysAllowed times',
-                ),
-                onChanged: (value) =>
-                    setState(() => _replaysAllowed = value.round()),
-              ),
+              value: _replaysAllowed.toDouble(),
+              min: 0,
+              max: 3,
+              divisions: 3,
+              unit: context.tr(' lần', ' times'),
+              sliderKey: const Key('selfTestReplays'),
+              onChanged: (value) =>
+                  setState(() => _replaysAllowed = value.round()),
             ),
             const SizedBox(height: 8),
             FilledButton.icon(
@@ -571,7 +552,9 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
       children: [
         Card(
           child: Padding(
-            padding: const EdgeInsets.all(20),
+            padding: EdgeInsets.all(
+              MediaQuery.sizeOf(context).width < 700 ? 14 : 20,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -582,16 +565,18 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
                       color: theme.colorScheme.primary,
                     ),
                     const SizedBox(width: 8),
-                    Text(
-                      _playingAudio
-                          ? context.tr('Đang phát đề…', 'Playing the test…')
-                          : context.tr(
-                              'Đề đã phát xong',
-                              'Test finished playing',
-                            ),
-                      style: theme.textTheme.titleMedium,
+                    Expanded(
+                      child: Text(
+                        _playingAudio
+                            ? context.tr('Đang phát đề…', 'Playing the test…')
+                            : context.tr(
+                                'Đề đã phát xong',
+                                'Test finished playing',
+                              ),
+                        style: theme.textTheme.titleMedium,
+                      ),
                     ),
-                    const Spacer(),
+                    const SizedBox(width: 8),
                     Container(
                       key: const Key('selfTestClock'),
                       padding: const EdgeInsets.symmetric(
@@ -765,7 +750,9 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
       children: [
         Card(
           child: Padding(
-            padding: const EdgeInsets.all(20),
+            padding: EdgeInsets.all(
+              MediaQuery.sizeOf(context).width < 700 ? 14 : 20,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1140,45 +1127,6 @@ class _Notice extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _SliderRow extends StatelessWidget {
-  const _SliderRow({
-    required this.label,
-    required this.value,
-    required this.child,
-  });
-
-  final String label;
-  final String value;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Row(
-      children: [
-        SizedBox(
-          width: 80,
-          child: Text(
-            label,
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-        Expanded(child: child),
-        SizedBox(
-          width: 76,
-          child: Text(
-            value,
-            textAlign: TextAlign.end,
-            style: theme.textTheme.labelLarge,
-          ),
-        ),
-      ],
     );
   }
 }

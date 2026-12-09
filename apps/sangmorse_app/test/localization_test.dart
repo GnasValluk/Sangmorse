@@ -49,6 +49,9 @@ void main() {
     expect(before, 'PARIS PARIS');
 
     await tester.tap(find.byKey(const Key('randomMessageButton')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('randomMode_letters')));
     await tester.pump();
 
     final after = tester
@@ -58,6 +61,10 @@ void main() {
     expect(after, isNot(before));
     expect(after.split(' '), hasLength(5));
     expect(after.split(' ').every((group) => group.length == 5), isTrue);
+    expect(
+      after.split(' ').every((group) => RegExp(r'^[A-Z]+$').hasMatch(group)),
+      isTrue,
+    );
   });
 
   testWidgets('opens the transmission library and saves the composer text', (

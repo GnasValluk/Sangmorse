@@ -5,6 +5,7 @@ import 'package:ui_kit/ui_kit.dart';
 
 import '../audio/morse_player.dart';
 import '../l10n/app_language.dart';
+import '../widgets/adaptive_slider.dart';
 
 /// Audio calibration: safety warning, continuous test tone and a tap-based
 /// latency estimate.
@@ -193,7 +194,12 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
         intensity: 0.7,
         child: SafeArea(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+            padding: EdgeInsets.fromLTRB(
+              MediaQuery.sizeOf(context).width < 700 ? 12 : 20,
+              8,
+              MediaQuery.sizeOf(context).width < 700 ? 12 : 20,
+              32,
+            ),
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 900),
@@ -246,7 +252,9 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: EdgeInsets.all(
+          MediaQuery.sizeOf(context).width < 700 ? 14 : 20,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -270,35 +278,30 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
               ],
             ),
             const SizedBox(height: 14),
-            _CalibrationSlider(
+            AdaptiveSlider(
               label: context.tr('Tần số', 'Frequency'),
-              value: '${_frequency.round()} Hz',
-              child: Slider(
-                key: const Key('calibrationFrequency'),
-                value: _frequency,
-                min: 300,
-                max: 1500,
-                divisions: 24,
-                label: '${_frequency.round()} Hz',
-                onChanged: _tonePlaying
-                    ? null
-                    : (value) => setState(() => _frequency = value),
-              ),
+              value: _frequency,
+              min: 300,
+              max: 1500,
+              divisions: 24,
+              unit: ' Hz',
+              sliderKey: const Key('calibrationFrequency'),
+              onChanged: _tonePlaying
+                  ? null
+                  : (value) => setState(() => _frequency = value),
             ),
-            _CalibrationSlider(
+            AdaptiveSlider(
               label: context.tr('Âm lượng', 'Volume'),
-              value: '${(_volume * 100).round()}%',
-              child: Slider(
-                key: const Key('calibrationVolume'),
-                value: _volume,
-                min: 0.05,
-                max: 0.8,
-                divisions: 15,
-                label: '${(_volume * 100).round()}%',
-                onChanged: _tonePlaying
-                    ? null
-                    : (value) => setState(() => _volume = value),
-              ),
+              value: _volume,
+              min: 0.05,
+              max: 0.8,
+              divisions: 15,
+              displayScale: 100,
+              unit: '%',
+              sliderKey: const Key('calibrationVolume'),
+              onChanged: _tonePlaying
+                  ? null
+                  : (value) => setState(() => _volume = value),
             ),
             const SizedBox(height: 8),
             SizedBox(
@@ -342,7 +345,9 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: EdgeInsets.all(
+          MediaQuery.sizeOf(context).width < 700 ? 14 : 20,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -555,45 +560,6 @@ class _ErrorBanner extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _CalibrationSlider extends StatelessWidget {
-  const _CalibrationSlider({
-    required this.label,
-    required this.value,
-    required this.child,
-  });
-
-  final String label;
-  final String value;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Row(
-      children: [
-        SizedBox(
-          width: 84,
-          child: Text(
-            label,
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-        Expanded(child: child),
-        SizedBox(
-          width: 64,
-          child: Text(
-            value,
-            textAlign: TextAlign.end,
-            style: theme.textTheme.labelLarge,
-          ),
-        ),
-      ],
     );
   }
 }

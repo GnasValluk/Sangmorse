@@ -6,6 +6,47 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 Mọi thay đổi đáng chú ý được ghi ở đây bằng cả tiếng Anh và tiếng Việt.
 
+## [0.1.9] — 2026-12-09
+
+### Added / Thêm mới
+
+- **Random transmission options** — the random button now offers short numbers
+  (abbreviated digits), long numbers (full ITU digits), letters, and mixed text.
+  Mixed text always uses full digits, because abbreviated digits are ambiguous
+  next to letters.
+  **Tùy chọn bài ngẫu nhiên** — nút ngẫu nhiên nay cho chọn số ngắn (số tắt), số
+  dài (số đầy đủ), chữ, và chữ tạp. Chữ tạp luôn dùng số dài vì số tắt dễ bị nhầm
+  với chữ.
+- **Tap a slider value to type it** — every slider now has a tappable value
+  button. On a phone the label and value move above a full-width track, and
+  tapping the number opens a numeric input for exact values.
+  **Chạm vào số để nhập** — mọi thanh trượt nay có nút số bấm được. Trên điện
+  thoại, nhãn và số nằm phía trên thanh trượt rộng hết cỡ; chạm vào số sẽ mở ô
+  nhập để đặt giá trị chính xác.
+
+### Changed / Thay đổi
+
+- **Mobile layout cleanup** — phones use tighter page and card padding, the
+  group ribbon, Morse preview and duplicate metric chips are hidden on small
+  screens, and the bottom bar only shows the selected tab label. The composer
+  keeps every action that is not duplicated elsewhere.
+  **Gọn giao diện di động** — điện thoại dùng lề trang và lề thẻ nhỏ hơn; dải
+  nhóm, xem trước Morse và các chip thông số trùng lặp được ẩn trên màn hình
+  nhỏ; thanh điều hướng dưới chỉ hiện nhãn của tab đang chọn. Phần soạn bản điện
+  vẫn giữ đủ các thao tác không bị trùng ở nơi khác.
+- Text in headers, step labels and toolbars now wraps or ellipsizes instead of
+  overflowing on narrow screens.
+  Chữ ở tiêu đề, nhãn bước và thanh công cụ nay tự xuống dòng hoặc rút gọn thay
+  vì tràn ra ngoài trên màn hình hẹp.
+- Version bumped to `0.1.9+9`.
+  Nâng phiên bản lên `0.1.9+9`.
+
+### Verification / Kiểm chứng
+
+- `dart analyze`: clean.
+- 264 tests pass: morse_core 96, audio_engine 31, exam_protocol 28, exam_server
+  12, ui_kit 5, sangmorse_app 92.
+
 ## [0.1.8] — 2026-12-09
 
 ### Added / Thêm mới

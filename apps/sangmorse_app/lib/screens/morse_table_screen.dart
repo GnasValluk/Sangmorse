@@ -9,6 +9,7 @@ import '../data/custom_symbols.dart';
 import '../data/progress_controller.dart';
 import '../data/progress_models.dart';
 import '../l10n/app_language.dart';
+import '../widgets/adaptive_slider.dart';
 import '../widgets/custom_symbol_dialog.dart';
 
 /// Reference table for every ITU character and prosign; tap to listen.
@@ -246,7 +247,12 @@ class _MorseTableScreenState extends State<MorseTableScreen> {
         intensity: 0.6,
         child: SafeArea(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+            padding: EdgeInsets.fromLTRB(
+              MediaQuery.sizeOf(context).width < 700 ? 12 : 20,
+              8,
+              MediaQuery.sizeOf(context).width < 700 ? 12 : 20,
+              32,
+            ),
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 1180),
@@ -338,7 +344,9 @@ class _MorseTableScreenState extends State<MorseTableScreen> {
                     const SizedBox(height: 16),
                     Card(
                       child: Padding(
-                        padding: const EdgeInsets.all(20),
+                        padding: EdgeInsets.all(
+                          MediaQuery.sizeOf(context).width < 700 ? 14 : 20,
+                        ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -362,48 +370,46 @@ class _MorseTableScreenState extends State<MorseTableScreen> {
                                   bars: 5,
                                 ),
                                 const SizedBox(width: 8),
-                                Text(
-                                  _active == null
-                                      ? context.tr(
-                                          'Chạm một ký tự',
-                                          'Tap a character',
-                                        )
-                                      : context.tr(
-                                          'Đang phát: $_active',
-                                          'Playing: $_active',
-                                        ),
-                                  style: theme.textTheme.labelLarge?.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
+                                Expanded(
+                                  child: Text(
+                                    _active == null
+                                        ? context.tr(
+                                            'Chạm một ký tự',
+                                            'Tap a character',
+                                          )
+                                        : context.tr(
+                                            'Đang phát: $_active',
+                                            'Playing: $_active',
+                                          ),
+                                    textAlign: TextAlign.end,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.labelLarge?.copyWith(
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
                                   ),
                                 ),
                               ],
                             ),
                             const SizedBox(height: 12),
-                            _SliderRow(
+                            AdaptiveSlider(
                               label: context.tr('Tốc độ', 'Speed'),
-                              value: '${_wpm.round()} WPM',
-                              child: Slider(
-                                value: _wpm,
-                                min: 5,
-                                max: 30,
-                                divisions: 25,
-                                label: '${_wpm.round()} WPM',
-                                onChanged: (value) =>
-                                    setState(() => _wpm = value),
-                              ),
+                              value: _wpm,
+                              min: 5,
+                              max: 30,
+                              divisions: 25,
+                              unit: ' WPM',
+                              onChanged: (value) =>
+                                  setState(() => _wpm = value),
                             ),
-                            _SliderRow(
+                            AdaptiveSlider(
                               label: context.tr('Âm sắc', 'Tone'),
-                              value: '${_tone.round()} Hz',
-                              child: Slider(
-                                value: _tone,
-                                min: 400,
-                                max: 1500,
-                                divisions: 22,
-                                label: '${_tone.round()} Hz',
-                                onChanged: (value) =>
-                                    setState(() => _tone = value),
-                              ),
+                              value: _tone,
+                              min: 400,
+                              max: 1500,
+                              divisions: 22,
+                              unit: ' Hz',
+                              onChanged: (value) =>
+                                  setState(() => _tone = value),
                             ),
                             if (_error != null) ...[
                               const SizedBox(height: 12),
@@ -655,45 +661,6 @@ class _MorseKey extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _SliderRow extends StatelessWidget {
-  const _SliderRow({
-    required this.label,
-    required this.value,
-    required this.child,
-  });
-
-  final String label;
-  final String value;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Row(
-      children: [
-        SizedBox(
-          width: 72,
-          child: Text(
-            label,
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-        Expanded(child: child),
-        SizedBox(
-          width: 72,
-          child: Text(
-            value,
-            textAlign: TextAlign.end,
-            style: theme.textTheme.labelLarge,
-          ),
-        ),
-      ],
     );
   }
 }

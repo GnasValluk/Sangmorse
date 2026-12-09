@@ -11,8 +11,10 @@ import '../audio/playback_tracker.dart';
 import '../data/custom_symbols.dart';
 import '../data/progress_controller.dart';
 import '../data/progress_models.dart';
+import '../data/random_message_mode.dart';
 import '../l10n/app_language.dart';
 import '../utils/app_log.dart';
+import '../widgets/adaptive_slider.dart';
 import '../widgets/morse_playback_monitor.dart';
 import 'message_library_screen.dart';
 import 'self_test_screen.dart';
@@ -72,6 +74,7 @@ class _HomeScreenState extends State<HomeScreen> {
   double _radioBandwidth = 2600;
   double _radioDrive = 0.18;
   double _composerHeight = 88;
+  RandomMessageMode _randomMode = RandomMessageMode.mixed;
 
   @override
   void initState() {
@@ -305,21 +308,41 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() => _error = null);
   }
 
-  /// Creates a fresh five-by-five transmission from the active alphabet.
-  void _randomMessage() {
-    final message = generateMessage(
-      const MessageConfig(groups: 5, groupSize: 5),
-      alphabet: _alphabet,
+  /// Opens the random-message options, then fills the composer from the
+  /// selected mode.
+  Future<void> _randomMessage() async {
+    if (_isPlaying) return;
+    final mode = await showModalBottomSheet<RandomMessageMode>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => _RandomModeSheet(
+        selected: _randomMode,
+        onSelected: (value) => Navigator.of(sheetContext).pop(value),
+      ),
     );
+    if (mode == null || !mounted) return;
+    _applyRandomMode(mode);
+  }
+
+  void _applyRandomMode(RandomMessageMode mode) {
+    final message = mode.generate(customSymbols: _customSymbols);
     _messageController.value = TextEditingValue(
       text: message.text,
       selection: TextSelection.collapsed(offset: message.text.length),
     );
     setState(() {
+      _randomMode = mode;
+      // Play the generated text with the digit style it was generated from.
+      // Mixed text always uses full digits so abbreviations cannot be
+      // mistaken for part of a letter pattern.
+      _numeralStyle = mode.numeralStyle;
       _error = null;
       _practiceTarget = null;
       _report = null;
     });
+    _persistSettings();
   }
 
   Future<void> _openLibrary() async {
@@ -343,11 +366,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _newPractice() async {
     if (_isPlaying) return;
-    final message = generateMessage(
-      const MessageConfig(groups: 5, groupSize: 5),
-      alphabet: _dien.alphabet,
-    );
+    final message = _randomMode.generate(customSymbols: _customSymbols);
     setState(() {
+      _numeralStyle = _randomMode.numeralStyle;
       _practiceTarget = message.text;
       _report = null;
       _answerController.clear();
@@ -389,12 +410,13 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final compact = MediaQuery.sizeOf(context).width < 700;
     return Scaffold(
       appBar: AppBar(
         title: const BrandLogo(dense: true, showMorse: false),
         actions: [
           const ThemeToggleButton(),
-          if (widget.onOpenSettings != null)
+          if (widget.onOpenSettings != null && !compact)
             IconButton(
               key: const Key('openSettingsTab'),
               tooltip: context.tr('Tab cài đặt', 'Settings tab'),
@@ -411,14 +433,19 @@ class _HomeScreenState extends State<HomeScreen> {
             onPressed: _openSettingsSheet,
             icon: const Icon(Icons.tune),
           ),
-          const SizedBox(width: 8),
+          SizedBox(width: compact ? 4 : 8),
         ],
       ),
       body: AmbientBackdrop(
         intensity: 0.6,
         child: SafeArea(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+            padding: EdgeInsets.fromLTRB(
+              compact ? 12 : 20,
+              8,
+              compact ? 12 : 20,
+              32,
+            ),
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 1080),
@@ -523,6 +550,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildComposerCard(BuildContext context) {
     final theme = Theme.of(context);
+    final compact = MediaQuery.sizeOf(context).width < 700;
     final dien = _dien;
     final schedule = scheduleText(
       dien.playable,
@@ -533,7 +561,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: EdgeInsets.all(compact ? 14 : 20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -621,8 +649,10 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
             const SizedBox(height: 6),
-            _GroupRibbon(dien: dien),
-            const SizedBox(height: 14),
+            if (!compact) ...[
+              _GroupRibbon(key: const Key('groupRibbon'), dien: dien),
+              const SizedBox(height: 14),
+            ],
             Row(
               children: [
                 SignalBars(active: _isPlaying, height: 22, bars: 7),
@@ -689,35 +719,42 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
             const SizedBox(height: 8),
-            Row(
-              children: [
-                TextButton.icon(
-                  key: const Key('openSettings'),
-                  onPressed: _openSettingsSheet,
-                  icon: const Icon(Icons.tune, size: 18),
-                  label: Text(context.tr('Tùy chỉnh', 'Customize')),
-                ),
-                const Spacer(),
-                TextButton(
-                  onPressed: _openRadioSheet,
-                  child: Text(
-                    _radioEnabled
-                        ? context.tr('Máy thu: bật', 'Receiver: on')
-                        : context.tr('Máy thu: tắt', 'Receiver: off'),
+            if (!compact) ...[
+              Row(
+                children: [
+                  TextButton.icon(
+                    key: const Key('openSettings'),
+                    onPressed: _openSettingsSheet,
+                    icon: const Icon(Icons.tune, size: 18),
+                    label: Text(context.tr('Tùy chỉnh', 'Customize')),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
+                  const Spacer(),
+                  TextButton(
+                    onPressed: _openRadioSheet,
+                    child: Text(
+                      _radioEnabled
+                          ? context.tr('Máy thu: bật', 'Receiver: on')
+                          : context.tr('Máy thu: tắt', 'Receiver: off'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+            ] else ...[
+              const SizedBox(height: 2),
+            ],
             MorsePlaybackMonitor(tracker: _playback, compact: true),
-            const SizedBox(height: 8),
-            _MorsePreview(
-              text: dien.body,
-              alphabet: dien.alphabet,
-              customSymbols: _customSymbols,
-              tracker: _playback,
-              startIndex: 1,
-            ),
+            if (!compact) ...[
+              const SizedBox(height: 8),
+              _MorsePreview(
+                key: const Key('morsePreview'),
+                text: dien.body,
+                alphabet: dien.alphabet,
+                customSymbols: _customSymbols,
+                tracker: _playback,
+                startIndex: 1,
+              ),
+            ],
           ],
         ),
       ),
@@ -726,12 +763,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildPracticeCard(BuildContext context) {
     final theme = Theme.of(context);
+    final compact = MediaQuery.sizeOf(context).width < 700;
     final report = _report;
     final hasTarget = _practiceTarget != null;
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: EdgeInsets.all(compact ? 14 : 20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -749,29 +787,32 @@ class _HomeScreenState extends State<HomeScreen> {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-            const SizedBox(height: 14),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                MetricChip(
-                  label: context.tr('Cấu hình', 'Format'),
-                  value: '5 × 5',
-                ),
-                MetricChip(
-                  label: context.tr('Tốc độ', 'Speed'),
-                  value: '${_effectiveWpm.round()} WPM',
-                  accent: true,
-                ),
-                MetricChip(
-                  label: context.tr('Kiểu số', 'Digits'),
-                  value: _numeralStyle == NumeralStyle.full
-                      ? context.tr('đầy đủ', 'full')
-                      : context.tr('số tắt', 'abbrev.'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 18),
+            if (!compact) ...[
+              const SizedBox(height: 14),
+              Wrap(
+                key: const Key('practiceMetrics'),
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  MetricChip(
+                    label: context.tr('Cấu hình', 'Format'),
+                    value: '5 × 5',
+                  ),
+                  MetricChip(
+                    label: context.tr('Tốc độ', 'Speed'),
+                    value: '${_effectiveWpm.round()} WPM',
+                    accent: true,
+                  ),
+                  MetricChip(
+                    label: context.tr('Kiểu số', 'Digits'),
+                    value: _numeralStyle == NumeralStyle.full
+                        ? context.tr('đầy đủ', 'full')
+                        : context.tr('số tắt', 'abbrev.'),
+                  ),
+                ],
+              ),
+            ],
+            SizedBox(height: compact ? 12 : 18),
             _StepLabel(
               number: 1,
               text: context.tr('Nghe đề', 'Listen to the prompt'),
@@ -946,7 +987,6 @@ class _HomeScreenState extends State<HomeScreen> {
               tone: _tone,
               farnsworth: _farnsworth,
               farnsworthWpm: _farnsworthWpm,
-              effectiveWpm: _effectiveWpm,
               numeralStyle: _numeralStyle,
               radioEnabled: _radioEnabled,
               radioNoise: _radioNoise,
@@ -1031,6 +1071,147 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
+class _RandomModeSheet extends StatelessWidget {
+  const _RandomModeSheet({required this.selected, required this.onSelected});
+
+  final RandomMessageMode selected;
+  final ValueChanged<RandomMessageMode> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
+            child: Text(
+              context.tr('Tạo bài ngẫu nhiên', 'Random transmission'),
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 10),
+            child: Text(
+              context.tr(
+                'Chọn kiểu nội dung. Số ngắn dùng mã số tắt; số dài dùng mã '
+                    'đầy đủ. Chữ tạp luôn dùng số dài để không nhầm với chữ.',
+                'Pick the content type. Short numbers use abbreviated digits; '
+                    'long numbers use full digits. Mixed text always uses full '
+                    'digits so they cannot be confused with letters.',
+              ),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          _RandomModeTile(
+            mode: RandomMessageMode.shortDigits,
+            title: context.tr('Số ngắn', 'Short numbers'),
+            subtitle: context.tr(
+              'Chỉ chữ số, dùng mã số tắt.',
+              'Digits only, using abbreviated patterns.',
+            ),
+            icon: Icons.looks_3_outlined,
+            selected: selected == RandomMessageMode.shortDigits,
+            onTap: onSelected,
+          ),
+          _RandomModeTile(
+            mode: RandomMessageMode.longDigits,
+            title: context.tr('Số dài', 'Long numbers'),
+            subtitle: context.tr(
+              'Chỉ chữ số, dùng mã số đầy đủ.',
+              'Digits only, using full ITU patterns.',
+            ),
+            icon: Icons.pin_outlined,
+            selected: selected == RandomMessageMode.longDigits,
+            onTap: onSelected,
+          ),
+          _RandomModeTile(
+            mode: RandomMessageMode.letters,
+            title: context.tr('Chữ', 'Letters'),
+            subtitle: context.tr('Chỉ các chữ cái A–Z.', 'Letters A–Z only.'),
+            icon: Icons.abc,
+            selected: selected == RandomMessageMode.letters,
+            onTap: onSelected,
+          ),
+          _RandomModeTile(
+            mode: RandomMessageMode.mixed,
+            title: context.tr('Chữ tạp', 'Mixed'),
+            subtitle: context.tr(
+              'Chữ và số dài. Không dùng số tắt trong chữ tạp.',
+              'Letters and full-length digits. Abbreviated digits are not used.',
+            ),
+            icon: Icons.shuffle,
+            selected: selected == RandomMessageMode.mixed,
+            onTap: onSelected,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RandomModeTile extends StatelessWidget {
+  const _RandomModeTile({
+    required this.mode,
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final RandomMessageMode mode;
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final bool selected;
+  final ValueChanged<RandomMessageMode> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      elevation: 0,
+      color: selected
+          ? theme.colorScheme.primaryContainer.withValues(alpha: 0.55)
+          : theme.colorScheme.surfaceContainerLow,
+      child: ListTile(
+        key: Key('randomMode_${mode.name}'),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadii.control),
+        ),
+        leading: Icon(
+          icon,
+          color: selected
+              ? theme.colorScheme.primary
+              : theme.colorScheme.onSurfaceVariant,
+        ),
+        title: Text(
+          title,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: selected ? FontWeight.w700 : null,
+          ),
+        ),
+        subtitle: Text(subtitle),
+        trailing: Icon(
+          selected ? Icons.check_circle : Icons.chevron_right,
+          color: selected
+              ? theme.colorScheme.primary
+              : theme.colorScheme.onSurfaceVariant,
+        ),
+        onTap: () => onTap(mode),
+      ),
+    );
+  }
+}
+
 class _AudioStatus extends StatelessWidget {
   const _AudioStatus({required this.playing, required this.label});
 
@@ -1110,10 +1291,12 @@ class _StepLabel extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 8),
-        Text(
-          text,
-          style: theme.textTheme.labelLarge?.copyWith(
-            color: theme.colorScheme.onSurface,
+        Expanded(
+          child: Text(
+            text,
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: theme.colorScheme.onSurface,
+            ),
           ),
         ),
       ],
@@ -1227,7 +1410,6 @@ class _SettingsSheet extends StatelessWidget {
     required this.tone,
     required this.farnsworth,
     required this.farnsworthWpm,
-    required this.effectiveWpm,
     required this.numeralStyle,
     required this.radioEnabled,
     required this.radioNoise,
@@ -1251,7 +1433,6 @@ class _SettingsSheet extends StatelessWidget {
   final double tone;
   final bool farnsworth;
   final double farnsworthWpm;
-  final double effectiveWpm;
   final NumeralStyle numeralStyle;
   final bool radioEnabled;
   final double radioNoise;
@@ -1330,17 +1511,15 @@ class _SettingsSheet extends StatelessWidget {
             title: context.tr('Tốc độ & âm sắc', 'Speed & tone'),
             child: Column(
               children: [
-                _SliderRow(
+                AdaptiveSlider(
                   label: context.tr('Tốc độ', 'Speed'),
-                  value: '${wpm.round()} WPM',
-                  child: Slider(
-                    value: wpm,
-                    min: 10,
-                    max: 30,
-                    divisions: 40,
-                    label: '${wpm.round()} WPM',
-                    onChanged: onWpm,
-                  ),
+                  value: wpm,
+                  min: 10,
+                  max: 30,
+                  divisions: 40,
+                  unit: ' WPM',
+                  valueKey: const Key('wpmValueButton'),
+                  onChanged: onWpm,
                 ),
                 Text(
                   formatCharactersPerMinute(wpm),
@@ -1348,17 +1527,15 @@ class _SettingsSheet extends StatelessWidget {
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
-                _SliderRow(
+                AdaptiveSlider(
                   label: context.tr('Âm sắc', 'Tone'),
-                  value: '${tone.round()} Hz',
-                  child: Slider(
-                    value: tone,
-                    min: 400,
-                    max: 1500,
-                    divisions: 22,
-                    label: '${tone.round()} Hz',
-                    onChanged: onTone,
-                  ),
+                  value: tone,
+                  min: 400,
+                  max: 1500,
+                  divisions: 22,
+                  unit: ' Hz',
+                  valueKey: const Key('toneValueButton'),
+                  onChanged: onTone,
                 ),
               ],
             ),
@@ -1383,18 +1560,15 @@ class _SettingsSheet extends StatelessWidget {
                   onChanged: onFarnsworth,
                 ),
                 if (farnsworth)
-                  _SliderRow(
+                  AdaptiveSlider(
                     label: context.tr('Hiệu dụng', 'Effective'),
-                    value: '${effectiveWpm.round()} WPM',
-                    child: Slider(
-                      key: const Key('farnsworthSlider'),
-                      value: farnsworthWpm,
-                      min: 5,
-                      max: wpm,
-                      divisions: 25,
-                      label: '${effectiveWpm.round()} WPM',
-                      onChanged: onFarnsworthWpm,
-                    ),
+                    value: farnsworthWpm,
+                    min: 5,
+                    max: wpm,
+                    divisions: 25,
+                    unit: ' WPM',
+                    sliderKey: const Key('farnsworthSlider'),
+                    onChanged: onFarnsworthWpm,
                   ),
               ],
             ),
@@ -1678,54 +1852,57 @@ class _RadioSheet extends StatelessWidget {
               ignoring: !enabled,
               child: Column(
                 children: [
-                  _RadioSlider(
+                  AdaptiveSlider(
                     label: context.tr('Nhiễu nền', 'Noise'),
-                    value: '${(value.noise * 100).round()}%',
-                    child: Slider(
-                      key: const Key('radioNoiseSlider'),
-                      value: value.noise,
-                      onChanged: (v) => onChanged(value.copyWith(noise: v)),
-                    ),
+                    value: value.noise,
+                    min: 0,
+                    max: 1,
+                    displayScale: 100,
+                    unit: '%',
+                    sliderKey: const Key('radioNoiseSlider'),
+                    onChanged: (v) => onChanged(value.copyWith(noise: v)),
                   ),
-                  _RadioSlider(
+                  AdaptiveSlider(
                     label: context.tr('Pha-đinh', 'Fading'),
-                    value: '${(value.fading * 100).round()}%',
-                    child: Slider(
-                      key: const Key('radioFadingSlider'),
-                      value: value.fading,
-                      onChanged: (v) => onChanged(value.copyWith(fading: v)),
-                    ),
+                    value: value.fading,
+                    min: 0,
+                    max: 1,
+                    displayScale: 100,
+                    unit: '%',
+                    sliderKey: const Key('radioFadingSlider'),
+                    onChanged: (v) => onChanged(value.copyWith(fading: v)),
                   ),
-                  _RadioSlider(
+                  AdaptiveSlider(
                     label: context.tr('Lẹt xẹt', 'Crackle'),
-                    value: '${(value.crackle * 100).round()}%',
-                    child: Slider(
-                      key: const Key('radioCrackleSlider'),
-                      value: value.crackle,
-                      onChanged: (v) => onChanged(value.copyWith(crackle: v)),
-                    ),
+                    value: value.crackle,
+                    min: 0,
+                    max: 1,
+                    displayScale: 100,
+                    unit: '%',
+                    sliderKey: const Key('radioCrackleSlider'),
+                    onChanged: (v) => onChanged(value.copyWith(crackle: v)),
                   ),
-                  _RadioSlider(
+                  AdaptiveSlider(
                     label: context.tr('Băng tần', 'Bandwidth'),
-                    value: '${(value.bandwidthHz / 1000).toStringAsFixed(1)}k',
-                    child: Slider(
-                      key: const Key('radioBandwidthSlider'),
-                      value: value.bandwidthHz,
-                      min: 1200,
-                      max: 4200,
-                      divisions: 15,
-                      onChanged: (v) =>
-                          onChanged(value.copyWith(bandwidthHz: v)),
-                    ),
+                    value: value.bandwidthHz,
+                    min: 1200,
+                    max: 4200,
+                    divisions: 15,
+                    unit: ' Hz',
+                    valueText:
+                        '${(value.bandwidthHz / 1000).toStringAsFixed(1)}k',
+                    sliderKey: const Key('radioBandwidthSlider'),
+                    onChanged: (v) => onChanged(value.copyWith(bandwidthHz: v)),
                   ),
-                  _RadioSlider(
+                  AdaptiveSlider(
                     label: context.tr('Méo tiếng', 'Saturation'),
-                    value: '${(value.drive * 100).round()}%',
-                    child: Slider(
-                      key: const Key('radioDriveSlider'),
-                      value: value.drive,
-                      onChanged: (v) => onChanged(value.copyWith(drive: v)),
-                    ),
+                    value: value.drive,
+                    min: 0,
+                    max: 1,
+                    displayScale: 100,
+                    unit: '%',
+                    sliderKey: const Key('radioDriveSlider'),
+                    onChanged: (v) => onChanged(value.copyWith(drive: v)),
                   ),
                 ],
               ),
@@ -1753,47 +1930,6 @@ class _RadioSheet extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _RadioSlider extends StatelessWidget {
-  const _RadioSlider({
-    required this.label,
-    required this.value,
-    required this.child,
-  });
-
-  final String label;
-  final String value;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Row(
-      children: [
-        SizedBox(
-          width: 82,
-          child: Text(
-            label,
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-        Expanded(child: child),
-        SizedBox(
-          width: 48,
-          child: Text(
-            value,
-            textAlign: TextAlign.end,
-            style: theme.textTheme.labelLarge?.copyWith(
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-        ),
-      ],
     );
   }
 }
@@ -1861,7 +1997,7 @@ class _GroupMeta extends StatelessWidget {
 }
 
 class _GroupRibbon extends StatefulWidget {
-  const _GroupRibbon({required this.dien});
+  const _GroupRibbon({super.key, required this.dien});
 
   final BanDien dien;
 
@@ -2019,47 +2155,6 @@ class _GroupCell extends StatelessWidget {
   }
 }
 
-class _SliderRow extends StatelessWidget {
-  const _SliderRow({
-    required this.label,
-    required this.value,
-    required this.child,
-  });
-
-  final String label;
-  final String value;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Row(
-      children: [
-        SizedBox(
-          width: 84,
-          child: Text(
-            label,
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-        Expanded(child: child),
-        SizedBox(
-          width: 70,
-          child: Text(
-            value,
-            textAlign: TextAlign.end,
-            style: theme.textTheme.labelLarge?.copyWith(
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 class _ComposerResizeHandle extends StatelessWidget {
   const _ComposerResizeHandle({required this.height, required this.onChanged});
 
@@ -2104,6 +2199,7 @@ class _ComposerResizeHandle extends StatelessWidget {
 
 class _MorsePreview extends StatefulWidget {
   const _MorsePreview({
+    super.key,
     required this.text,
     required this.alphabet,
     this.customSymbols = const {},

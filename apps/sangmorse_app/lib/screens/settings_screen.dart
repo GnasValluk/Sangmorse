@@ -9,6 +9,7 @@ import '../data/custom_symbols.dart';
 import '../data/progress_controller.dart';
 import '../data/progress_models.dart';
 import '../l10n/app_language.dart';
+import '../widgets/adaptive_slider.dart';
 import '../widgets/custom_symbol_dialog.dart';
 import 'message_library_screen.dart';
 
@@ -221,8 +222,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             listenable: widget.controller,
             builder: (context, _) {
               final settings = widget.controller.data.settings;
+              final compact = MediaQuery.sizeOf(context).width < 700;
               return SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+                padding: EdgeInsets.fromLTRB(
+                  compact ? 12 : 20,
+                  8,
+                  compact ? 12 : 20,
+                  32,
+                ),
                 child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 900),
@@ -303,35 +310,48 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         _SectionCard(
                           icon: Icons.person_outline,
                           title: context.tr('Hồ sơ', 'Profile'),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: TextField(
-                                  key: const Key('settingsProfileName'),
-                                  controller: _name,
-                                  decoration: InputDecoration(
-                                    labelText: context.tr(
-                                      'Tên hiển thị',
-                                      'Display name',
-                                    ),
-                                    hintText: context.tr(
-                                      'Không bắt buộc',
-                                      'Optional',
-                                    ),
-                                    prefixIcon: const Icon(
-                                      Icons.badge_outlined,
-                                    ),
+                          child: LayoutBuilder(
+                            builder: (context, constraints) {
+                              final field = TextField(
+                                key: const Key('settingsProfileName'),
+                                controller: _name,
+                                decoration: InputDecoration(
+                                  labelText: context.tr(
+                                    'Tên hiển thị',
+                                    'Display name',
                                   ),
-                                  onSubmitted: (_) => _saveName(),
+                                  hintText: context.tr(
+                                    'Không bắt buộc',
+                                    'Optional',
+                                  ),
+                                  prefixIcon: const Icon(Icons.badge_outlined),
                                 ),
-                              ),
-                              const SizedBox(width: 10),
-                              FilledButton.icon(
+                                onSubmitted: (_) => _saveName(),
+                              );
+                              final save = FilledButton.icon(
                                 onPressed: _saveName,
                                 icon: const Icon(Icons.save_outlined),
                                 label: Text(context.tr('Lưu', 'Save')),
-                              ),
-                            ],
+                              );
+                              if (constraints.maxWidth < 420) {
+                                return Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    field,
+                                    const SizedBox(height: 8),
+                                    save,
+                                  ],
+                                );
+                              }
+                              return Row(
+                                children: [
+                                  Expanded(child: field),
+                                  const SizedBox(width: 10),
+                                  save,
+                                ],
+                              );
+                            },
                           ),
                         ),
                         _SectionCard(
@@ -339,23 +359,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           title: context.tr('Tốc độ & âm sắc', 'Speed & tone'),
                           child: Column(
                             children: [
-                              _SliderRow(
+                              AdaptiveSlider(
                                 label: context.tr('Tốc độ', 'Speed'),
-                                value: '${settings.wpm.round()} WPM',
-                                child: Slider(
-                                  key: const Key('settingsWpm'),
-                                  value: settings.wpm,
-                                  min: 10,
-                                  max: 40,
-                                  divisions: 60,
-                                  label: '${settings.wpm.round()} WPM',
-                                  onChanged: (value) => _update(
-                                    settings.copyWith(
-                                      wpm: value,
-                                      farnsworthWpm: settings.farnsworthWpm
-                                          .clamp(5.0, value)
-                                          .toDouble(),
-                                    ),
+                                value: settings.wpm,
+                                min: 10,
+                                max: 40,
+                                divisions: 60,
+                                unit: ' WPM',
+                                sliderKey: const Key('settingsWpm'),
+                                onChanged: (value) => _update(
+                                  settings.copyWith(
+                                    wpm: value,
+                                    farnsworthWpm: settings.farnsworthWpm
+                                        .clamp(5.0, value)
+                                        .toDouble(),
                                   ),
                                 ),
                               ),
@@ -365,19 +382,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),
                               ),
-                              _SliderRow(
+                              AdaptiveSlider(
                                 label: context.tr('Âm sắc', 'Tone'),
-                                value: '${settings.toneHz.round()} Hz',
-                                child: Slider(
-                                  key: const Key('settingsTone'),
-                                  value: settings.toneHz,
-                                  min: 400,
-                                  max: 1500,
-                                  divisions: 22,
-                                  label: '${settings.toneHz.round()} Hz',
-                                  onChanged: (value) =>
-                                      _update(settings.copyWith(toneHz: value)),
-                                ),
+                                value: settings.toneHz,
+                                min: 400,
+                                max: 1500,
+                                divisions: 22,
+                                unit: ' Hz',
+                                sliderKey: const Key('settingsTone'),
+                                onChanged: (value) =>
+                                    _update(settings.copyWith(toneHz: value)),
                               ),
                             ],
                           ),
@@ -411,20 +425,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 ),
                               ),
                               if (settings.farnsworth)
-                                _SliderRow(
+                                AdaptiveSlider(
                                   label: context.tr('Hiệu dụng', 'Effective'),
-                                  value:
-                                      '${settings.farnsworthWpm.round()} WPM',
-                                  child: Slider(
-                                    value: settings.farnsworthWpm,
-                                    min: 5,
-                                    max: settings.wpm,
-                                    divisions: 35,
-                                    label:
-                                        '${settings.farnsworthWpm.round()} WPM',
-                                    onChanged: (value) => _update(
-                                      settings.copyWith(farnsworthWpm: value),
-                                    ),
+                                  value: settings.farnsworthWpm,
+                                  min: 5,
+                                  max: settings.wpm,
+                                  divisions: 35,
+                                  unit: ' WPM',
+                                  onChanged: (value) => _update(
+                                    settings.copyWith(farnsworthWpm: value),
                                   ),
                                 ),
                               const SizedBox(height: 6),
@@ -678,37 +687,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 ),
                               ),
                               if (settings.radioEnabled) ...[
-                                _SliderRow(
+                                AdaptiveSlider(
                                   label: context.tr('Nhiễu nền', 'Noise'),
-                                  value:
-                                      '${(settings.radioNoise * 100).round()}%',
-                                  child: Slider(
-                                    value: settings.radioNoise,
-                                    onChanged: (value) => _update(
-                                      settings.copyWith(radioNoise: value),
-                                    ),
+                                  value: settings.radioNoise,
+                                  min: 0,
+                                  max: 1,
+                                  displayScale: 100,
+                                  unit: '%',
+                                  onChanged: (value) => _update(
+                                    settings.copyWith(radioNoise: value),
                                   ),
                                 ),
-                                _SliderRow(
+                                AdaptiveSlider(
                                   label: context.tr('Pha-đinh', 'Fading'),
-                                  value:
-                                      '${(settings.radioFading * 100).round()}%',
-                                  child: Slider(
-                                    value: settings.radioFading,
-                                    onChanged: (value) => _update(
-                                      settings.copyWith(radioFading: value),
-                                    ),
+                                  value: settings.radioFading,
+                                  min: 0,
+                                  max: 1,
+                                  displayScale: 100,
+                                  unit: '%',
+                                  onChanged: (value) => _update(
+                                    settings.copyWith(radioFading: value),
                                   ),
                                 ),
-                                _SliderRow(
+                                AdaptiveSlider(
                                   label: context.tr('Lẹt xẹt', 'Crackle'),
-                                  value:
-                                      '${(settings.radioCrackle * 100).round()}%',
-                                  child: Slider(
-                                    value: settings.radioCrackle,
-                                    onChanged: (value) => _update(
-                                      settings.copyWith(radioCrackle: value),
-                                    ),
+                                  value: settings.radioCrackle,
+                                  min: 0,
+                                  max: 1,
+                                  displayScale: 100,
+                                  unit: '%',
+                                  onChanged: (value) => _update(
+                                    settings.copyWith(radioCrackle: value),
                                   ),
                                 ),
                               ],
@@ -744,28 +753,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         _SectionCard(
                           icon: Icons.cleaning_services_outlined,
                           title: context.tr('Dữ liệu', 'Data'),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  context.tr(
-                                    '${widget.controller.data.attempts.length} lượt luyện '
-                                        'được lưu cục bộ.',
-                                    '${widget.controller.data.attempts.length} practice '
-                                        'attempts stored locally.',
-                                  ),
-                                  style: theme.textTheme.bodyMedium,
+                          child: LayoutBuilder(
+                            builder: (context, constraints) {
+                              final summary = Text(
+                                context.tr(
+                                  '${widget.controller.data.attempts.length} lượt luyện '
+                                      'được lưu cục bộ.',
+                                  '${widget.controller.data.attempts.length} practice '
+                                      'attempts stored locally.',
                                 ),
-                              ),
-                              OutlinedButton.icon(
+                                style: theme.textTheme.bodyMedium,
+                              );
+                              final clear = OutlinedButton.icon(
                                 key: const Key('settingsClearHistory'),
                                 onPressed: _clearHistory,
                                 icon: const Icon(Icons.delete_outline),
                                 label: Text(
                                   context.tr('Xóa lịch sử', 'Clear history'),
                                 ),
-                              ),
-                            ],
+                              );
+                              if (constraints.maxWidth < 420) {
+                                return Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    summary,
+                                    const SizedBox(height: 8),
+                                    clear,
+                                  ],
+                                );
+                              }
+                              return Row(
+                                children: [
+                                  Expanded(child: summary),
+                                  const SizedBox(width: 10),
+                                  clear,
+                                ],
+                              );
+                            },
                           ),
                         ),
                         _SectionCard(
@@ -775,7 +800,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Sangmorse 0.1.8 · Apache-2.0',
+                                'Sangmorse 0.1.9 · Apache-2.0',
                                 style: theme.textTheme.titleMedium,
                               ),
                               const SizedBox(height: 4),
@@ -858,11 +883,12 @@ class _SectionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final compact = MediaQuery.sizeOf(context).width < 700;
     return Padding(
       padding: const EdgeInsets.only(top: 14),
       child: Card(
         child: Padding(
-          padding: const EdgeInsets.all(20),
+          padding: EdgeInsets.all(compact ? 14 : 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -870,10 +896,12 @@ class _SectionCard extends StatelessWidget {
                 children: [
                   Icon(icon, color: theme.colorScheme.primary, size: 20),
                   const SizedBox(width: 8),
-                  Text(
-                    title,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ],
@@ -884,47 +912,6 @@ class _SectionCard extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _SliderRow extends StatelessWidget {
-  const _SliderRow({
-    required this.label,
-    required this.value,
-    required this.child,
-  });
-
-  final String label;
-  final String value;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Row(
-      children: [
-        SizedBox(
-          width: 92,
-          child: Text(
-            label,
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-        Expanded(child: child),
-        SizedBox(
-          width: 72,
-          child: Text(
-            value,
-            textAlign: TextAlign.end,
-            style: theme.textTheme.labelLarge?.copyWith(
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

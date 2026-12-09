@@ -104,7 +104,9 @@ class _RootShellState extends State<RootShell> {
       SettingsScreen(controller: _progress, onUseMessage: _useMessage),
     ];
     final pageStack = _AnimatedPageStack(index: _index, children: pages);
-    final wide = MediaQuery.sizeOf(context).width >= 900;
+    final width = MediaQuery.sizeOf(context).width;
+    final wide = width >= 900;
+    final compact = width < 700;
     final destinations = [
       (
         icon: Icons.headphones_outlined,
@@ -176,6 +178,10 @@ class _RootShellState extends State<RootShell> {
           : NavigationBar(
               selectedIndex: _index,
               onDestinationSelected: _select,
+              height: compact ? 64 : null,
+              labelBehavior: compact
+                  ? NavigationDestinationLabelBehavior.onlyShowSelected
+                  : NavigationDestinationLabelBehavior.alwaysShow,
               destinations: [
                 for (final destination in destinations)
                   NavigationDestination(

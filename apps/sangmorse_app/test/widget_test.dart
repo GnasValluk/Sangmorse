@@ -247,4 +247,48 @@ void main() {
     expect(player.radio.noise, greaterThan(0.5));
     expect(player.radio.bandwidthHz, lessThan(2600));
   });
+
+  testWidgets('phone layout hides auxiliary ribbons without overflowing', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(SangmorseApp(player: FakeMorsePlayer()));
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const Key('groupRibbon')), findsNothing);
+    expect(find.byKey(const Key('morsePreview')), findsNothing);
+    expect(find.byKey(const Key('practiceMetrics')), findsNothing);
+    expect(find.text('Nghe thử'), findsOneWidget);
+    expect(find.text('Tự kiểm tra'), findsOneWidget);
+  });
+
+  testWidgets('tapping a slider value opens a numeric input field', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(SangmorseApp(player: FakeMorsePlayer()));
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('Cài đặt nhanh'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('wpmValueButton')));
+    await tester.pumpAndSettle();
+
+    final dialogField = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(TextField),
+    );
+    expect(dialogField, findsOneWidget);
+    await tester.enterText(dialogField, '25');
+    await tester.tap(find.text('Áp dụng'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('25 WPM'), findsWidgets);
+  });
 }
