@@ -684,7 +684,7 @@ class _HistoryRow extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodyMedium?.copyWith(
-                    fontFamily: 'monospace',
+                    fontFamily: AppTheme.monoFamily,
                     letterSpacing: 1,
                   ),
                 ),

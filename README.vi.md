@@ -33,6 +33,34 @@ Bản phát hành hiện tại là **0.1.8** cho **Android**, **Windows x64**, *
 và **iOS simulator**. Toàn bộ mã nguồn nằm trong workspace Dart/Flutter để dùng
 chung lõi cho app, server thi LAN và các công cụ dòng lệnh.
 
+## Ảnh giao diện
+
+Chụp ở theme sáng, kích thước 1440 × 1000.
+
+<div align="center">
+
+<img src="screenshots/home.png" width="49%" alt="Màn hình luyện tập với ô bản điện kéo giãn">
+<img src="screenshots/morse-table.png" width="49%" alt="Bảng mã Morse với tín hiệu tự tạo">
+
+<sub><b>Luyện tập</b> với ô bản điện kéo giãn · <b>Bảng mã</b> với tín hiệu tự tạo</sub>
+
+<img src="screenshots/self-test.png" width="49%" alt="Cấu hình bài kiểm tra hẹn giờ">
+<img src="screenshots/progress.png" width="49%" alt="Bảng tiến độ và lịch sử gần đây">
+
+<sub><b>Kiểm tra hẹn giờ</b> · <b>Tiến độ và lịch sử gần đây</b></sub>
+
+<img src="screenshots/calibration.png" width="49%" alt="Màn hình hiệu chỉnh âm thanh">
+<img src="screenshots/lan-exam.png" width="49%" alt="Màn hình vào ca thi LAN">
+
+<sub><b>Hiệu chỉnh âm thanh</b> · <b>Ca thi LAN có ký số</b></sub>
+
+<img src="screenshots/settings.png" width="49%" alt="Màn hình cài đặt">
+<img src="screenshots/settings-about.png" width="49%" alt="Mục giới thiệu với liên kết repository và bản phát hành">
+
+<sub><b>Cài đặt</b> · <b>Giới thiệu và liên kết phát hành</b></sub>
+
+</div>
+
 ## Vì sao chọn Sangmorse?
 
 - **Luyện đúng việc thật** — ưu tiên thu, chấm theo từng ký tự thay vì chỉ một

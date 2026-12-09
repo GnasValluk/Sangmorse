@@ -33,6 +33,34 @@ The current release is **0.1.8** for **Android**, **Windows x64**, **macOS**
 and the **iOS simulator**. The codebase is a Dart/Flutter workspace, so the same
 core powers the app, the LAN exam server and the command-line tools.
 
+## Screenshots
+
+Captured from the light theme at 1440 × 1000.
+
+<div align="center">
+
+<img src="screenshots/home.png" width="49%" alt="Practice screen with the resizable transmission box">
+<img src="screenshots/morse-table.png" width="49%" alt="Morse alphabet with a customised signal">
+
+<sub><b>Practice</b> with the resizable transmission box · <b>Morse alphabet</b> with a custom signal</sub>
+
+<img src="screenshots/self-test.png" width="49%" alt="Timed self-test configuration">
+<img src="screenshots/progress.png" width="49%" alt="Progress dashboard and recent history">
+
+<sub><b>Timed self-test</b> · <b>Progress and recent history</b></sub>
+
+<img src="screenshots/calibration.png" width="49%" alt="Audio calibration screen">
+<img src="screenshots/lan-exam.png" width="49%" alt="LAN exam join screen">
+
+<sub><b>Audio calibration</b> · <b>Signed LAN exam</b></sub>
+
+<img src="screenshots/settings.png" width="49%" alt="Settings screen">
+<img src="screenshots/settings-about.png" width="49%" alt="About section with repository and release links">
+
+<sub><b>Settings</b> · <b>About and release links</b></sub>
+
+</div>
+
 ## Why Sangmorse?
 
 - **Practice what real operators do** — reception first, with per-character
