@@ -95,8 +95,8 @@ final class ExamSpec {
       ),
     };
 
-    if (groups < 1 || groups > 100) {
-      throw const FormatException('groups must be in 1..100');
+    if (groups < 1 || groups > 200) {
+      throw const FormatException('groups must be in 1..200');
     }
     if (groupSize < 1 || groupSize > 20) {
       throw const FormatException('groupSize must be in 1..20');
@@ -110,8 +110,8 @@ final class ExamSpec {
     if (duration < 1 || duration > 180) {
       throw const FormatException('durationMinutes must be in 1..180');
     }
-    if (frequency < 300 || frequency > 1000) {
-      throw const FormatException('frequencyHz must be in 300..1000');
+    if (frequency < 300 || frequency > 1500) {
+      throw const FormatException('frequencyHz must be in 300..1500');
     }
 
     return ExamSpec(

@@ -706,7 +706,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
                       icon: Icons.tag,
                       enabled: !_creating,
                       min: 1,
-                      max: 100,
+                      max: 200,
                     ),
                     _NumberField(
                       key: const Key('teacherGroupSize'),
@@ -749,7 +749,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
                       icon: Icons.graphic_eq,
                       enabled: !_creating,
                       min: 300,
-                      max: 1000,
+                      max: 1500,
                     ),
                   ];
                   if (wide) {

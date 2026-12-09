@@ -277,8 +277,8 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
                 key: const Key('calibrationFrequency'),
                 value: _frequency,
                 min: 300,
-                max: 1000,
-                divisions: 14,
+                max: 1500,
+                divisions: 24,
                 label: '${_frequency.round()} Hz',
                 onChanged: _tonePlaying
                     ? null

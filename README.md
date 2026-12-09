@@ -29,7 +29,7 @@ generates reproducible Morse transmissions, renders them with a precise PARIS
 timing engine, models a shortwave receiver, scores every copied character, and
 can run a complete LAN examination with Ed25519-signed results.
 
-The current release is **0.1.7** for **Android**, **Windows x64**, **macOS**
+The current release is **0.1.8** for **Android**, **Windows x64**, **macOS**
 and the **iOS simulator**. The codebase is a Dart/Flutter workspace, so the same
 core powers the app, the LAN exam server and the command-line tools.
 
@@ -54,14 +54,16 @@ core powers the app, the LAN exam server and the command-line tools.
 - **Deliberate practice** — Vietnamese bản điện framing (`=` … `+`), five-word
   groups, abbreviated numeral table, confusion matrix, per-character diff, Koch
   progression, speed ramp and SM-2 spaced repetition.
-- **Self-tests** — timed 5–50 group tests with replay limits, automatic submit,
+- **Self-tests** — timed 5–200 group tests with replay limits, automatic submit,
   comparison against the previous attempt and optional answer reveal during or
   after the test. Teacher-hosted LAN exams never reveal answers.
 - **Live character tracking** — while a transmission plays, the displayed answer
   highlights the character being keyed in place, alongside its Morse pattern and
   overall playback progress.
-- **Custom symbols** — add new characters or override a built-in signal in
-  Settings, with a warning before saving a duplicate pattern.
+- **Custom symbols** — add new characters or override a built-in signal from
+  Settings or straight from the Morse table, with a warning before saving a
+  duplicate pattern. Overridden keys carry an amber border and the learner's
+  own transmission uses them immediately.
 - **LAN exams** — teacher dashboard, join codes and QR links, roster CSV, live
   commands, Ed25519-signed results, audit chain, review mode and PDF reports.
 - **Bilingual UI** — Vietnamese and English can be switched at runtime and the
@@ -69,17 +71,19 @@ core powers the app, the LAN exam server and the command-line tools.
   and LAN exam flow.
 - **Transmission library** — generate random transmissions, keep them in a local
   library and import/export plain `.txt` files.
-- **Thoughtful UX** — light and dark themes, responsive navigation, safe audio
-  focus handling, wakelock during playback and kiosk mode for exams.
+- **Thoughtful UX** — a resizable transmission box, a drag-scrollable group
+  ribbon, light and dark themes, a branded splash and animated tab changes,
+  responsive navigation, safe audio focus handling, wakelock during playback and
+  kiosk mode for exams.
 
 ## Download
 
 | Platform | File | Notes |
 | --- | --- | --- |
-| Windows 10/11 x64 | `Sangmorse-0.1.7-windows-x64.zip` | Unzip and run `Sangmorse\sangmorse_app.exe` |
-| Android 6.0+ | `Sangmorse-0.1.7-android.apk` | Allow installation from unknown sources |
-| macOS 10.15+ | `Sangmorse-0.1.7-macos.zip` | Unzip and open `Sangmorse.app`; right-click → Open on first launch |
-| iOS simulator | `Sangmorse-0.1.7-ios-simulator.zip` | Zip containing `Runner.app` for Appetize.io or Xcode Simulator |
+| Windows 10/11 x64 | `Sangmorse-0.1.8-windows-x64.zip` | Unzip and run `Sangmorse\sangmorse_app.exe` |
+| Android 6.0+ | `Sangmorse-0.1.8-android.apk` | Allow installation from unknown sources |
+| macOS 10.15+ | `Sangmorse-0.1.8-macos.zip` | Unzip and open `Sangmorse.app`; right-click → Open on first launch |
+| iOS simulator | `Sangmorse-0.1.8-ios-simulator.zip` | Zip containing `Runner.app` for Appetize.io or Xcode Simulator |
 
 Checksums, older versions and detailed notes are on the
 [releases page](https://github.com/GnasValluk/Sangmorse/releases).

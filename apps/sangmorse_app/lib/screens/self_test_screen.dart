@@ -13,7 +13,7 @@ import '../l10n/app_language.dart';
 import '../utils/app_log.dart';
 import '../widgets/morse_playback_monitor.dart';
 
-/// Timed self-test with 1–50 groups of letters, digits or both.
+/// Timed self-test with 5–200 groups of letters, digits or both.
 ///
 /// The learner hears the message once, may replay it a configurable number of
 /// times while the clock runs, and submits before or when the timer expires.
@@ -87,7 +87,7 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
   @override
   void initState() {
     super.initState();
-    _groups = widget.initialGroups.clamp(5, 50).toInt();
+    _groups = widget.initialGroups.clamp(5, 200).toInt();
     _timeLimitMinutes = widget.initialTimeLimitMinutes.clamp(1, 30).toInt();
     final settings = widget.progress?.data.settings;
     _wpm = (widget.initialWpm ?? settings?.wpm ?? 20)
@@ -460,8 +460,8 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
                 key: const Key('selfTestGroups'),
                 value: _groups.toDouble(),
                 min: 5,
-                max: 50,
-                divisions: 45,
+                max: 200,
+                divisions: 195,
                 label: context.tr('$_groups nhóm', '$_groups groups'),
                 onChanged: (value) => setState(() => _groups = value.round()),
               ),
@@ -494,8 +494,8 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
               child: Slider(
                 value: _tone,
                 min: 400,
-                max: 1000,
-                divisions: 12,
+                max: 1500,
+                divisions: 22,
                 label: '${_tone.round()} Hz',
                 onChanged: (value) => setState(() => _tone = value),
               ),

@@ -27,6 +27,41 @@ void main() {
     expect(find.text('PARIS PARIS'), findsOneWidget);
   });
 
+  testWidgets('transmission box can be resized by dragging the handle', (
+    tester,
+  ) async {
+    await _pumpApp(tester, FakeMorsePlayer());
+
+    final field = find.byKey(const Key('messageField'));
+    final before = tester.getSize(field).height;
+
+    await tester.drag(
+      find.byKey(const Key('messageResizeHandle')),
+      const Offset(0, 60),
+    );
+    await tester.pump();
+
+    expect(tester.getSize(field).height, greaterThan(before + 20));
+  });
+
+  testWidgets('logo intro fades into the trainer', (tester) async {
+    tester.view.physicalSize = const Size(1280, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      SangmorseApp(player: FakeMorsePlayer(), showSplash: true),
+    );
+    await tester.pump();
+    expect(find.text('NGHE · CHÉP · THÀNH THẠO'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 2100));
+    await tester.pumpAndSettle();
+
+    expect(find.text('NGHE · CHÉP · THÀNH THẠO'), findsNothing);
+    expect(find.text('Nghe thử'), findsOneWidget);
+  });
+
   testWidgets('play button sends the current message to the player', (
     tester,
   ) async {

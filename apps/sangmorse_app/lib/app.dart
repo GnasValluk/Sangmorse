@@ -8,6 +8,7 @@ import 'audio/morse_player.dart';
 import 'data/progress_controller.dart';
 import 'l10n/app_language.dart';
 import 'screens/root_shell.dart';
+import 'widgets/splash_gate.dart';
 
 /// Root widget for Sangmorse.
 class SangmorseApp extends StatefulWidget {
@@ -15,13 +16,19 @@ class SangmorseApp extends StatefulWidget {
   ///
   /// [player] and [progress] are injectable so widget tests can run without a
   /// native audio plugin or a real profile file.
-  const SangmorseApp({super.key, this.player, this.progress});
+  const SangmorseApp({super.key, this.player, this.progress, this.showSplash});
 
   /// Optional audio player override.
   final MorsePlayer? player;
 
   /// Optional local profile override.
   final ProgressController? progress;
+
+  /// Whether to play the logo intro.
+  ///
+  /// Defaults to `true` in the real app and `false` whenever a [player] is
+  /// injected, so widget tests start on the first screen.
+  final bool? showSplash;
 
   @override
   State<SangmorseApp> createState() => _SangmorseAppState();
@@ -111,7 +118,10 @@ class _SangmorseAppState extends State<SangmorseApp> {
               GlobalWidgetsLocalizations.delegate,
               GlobalCupertinoLocalizations.delegate,
             ],
-            home: RootShell(player: widget.player, progress: _progress),
+            home: SplashGate(
+              enabled: widget.showSplash ?? widget.player == null,
+              child: RootShell(player: widget.player, progress: _progress),
+            ),
           ),
         ),
       ),

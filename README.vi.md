@@ -29,7 +29,7 @@ nghe. Ứng dụng sinh bản điện Morse tái lặp được theo seed, phát
 gian chuẩn PARIS, mô phỏng máy thu sóng ngắn, chấm từng ký tự và có thể tổ chức
 một ca thi LAN hoàn chỉnh với kết quả ký Ed25519.
 
-Bản phát hành hiện tại là **0.1.7** cho **Android**, **Windows x64**, **macOS**
+Bản phát hành hiện tại là **0.1.8** cho **Android**, **Windows x64**, **macOS**
 và **iOS simulator**. Toàn bộ mã nguồn nằm trong workspace Dart/Flutter để dùng
 chung lõi cho app, server thi LAN và các công cụ dòng lệnh.
 
@@ -52,29 +52,32 @@ chung lõi cho app, server thi LAN và các công cụ dòng lệnh.
   và hum, tất định theo seed.
 - **Luyện có chủ đích** — khung bản điện Việt `=` … `+`, nhóm 5 từ, bảng số tắt,
   ma trận nhầm lẫn, diff từng ký tự, lộ trình Koch, speed ramp và lịch ôn SM-2.
-- **Tự kiểm tra** — đề 5–50 nhóm, giới hạn nghe lại, hết giờ tự nộp, so sánh với
+- **Tự kiểm tra** — đề 5–200 nhóm, giới hạn nghe lại, hết giờ tự nộp, so sánh với
   lần trước và tùy chọn hiện đáp án trong lúc làm hoặc sau khi nộp. Ca thi giáo
   viên trên LAN luôn giữ kín đáp án.
 - **Theo dõi nốt đang phát** — khi phát bản điện, đáp án đang hiển thị được tô
   sáng đúng ký tự đang phát, kèm mẫu Morse và tiến trình phát.
-- **Ký hiệu tự tạo** — thêm ký tự mới hoặc đổi tín hiệu có sẵn trong Cài đặt, có
-  cảnh báo trước khi lưu nếu tín hiệu bị trùng.
+- **Ký hiệu tự tạo** — thêm ký tự mới hoặc đổi tín hiệu có sẵn ngay trong Cài đặt
+  hoặc từ bảng mã Morse, có cảnh báo trước khi lưu nếu tín hiệu bị trùng. Ký hiệu
+  đã đổi có viền vàng và được dùng ngay trong bản điện của bạn.
 - **Thi LAN** — dashboard giáo viên, mã vào thi và QR, roster CSV, lệnh trực tiếp,
   kết quả ký Ed25519, chuỗi audit, phúc khảo và báo cáo PDF.
 - **Giao diện song ngữ** — chuyển Việt/Anh tức thời và lưu lựa chọn. Mọi màn hình
   đều được phủ, kể cả dashboard giáo viên và luồng thi LAN.
 - **Thư viện bản điện** — tạo bản điện ngẫu nhiên, lưu lại và xuất/nhập file `.txt`.
-- **Trải nghiệm chỉn chu** — theme sáng/tối, điều hướng thích ứng, xử lý audio
-  focus an toàn, wakelock khi phát và kiosk mode cho ca thi.
+- **Trải nghiệm chỉn chu** — ô bản điện kéo giãn được, dải nhóm kéo cuộn bằng
+  chuột, theme sáng/tối, màn hình chào có logo và chuyển tab có hiệu ứng, điều
+  hướng thích ứng, xử lý audio focus an toàn, wakelock khi phát và kiosk mode cho
+  ca thi.
 
 ## Tải về
 
 | Nền tảng | Tệp | Ghi chú |
 | --- | --- | --- |
-| Windows 10/11 x64 | `Sangmorse-0.1.7-windows-x64.zip` | Giải nén, chạy `Sangmorse\sangmorse_app.exe` |
-| Android 6.0+ | `Sangmorse-0.1.7-android.apk` | Cần bật "Cài đặt từ nguồn không xác định" |
-| macOS 10.15+ | `Sangmorse-0.1.7-macos.zip` | Giải nén, mở `Sangmorse.app`; lần đầu bấm chuột phải → Open |
-| iOS simulator | `Sangmorse-0.1.7-ios-simulator.zip` | Zip chứa `Runner.app` cho Appetize.io hoặc Xcode Simulator |
+| Windows 10/11 x64 | `Sangmorse-0.1.8-windows-x64.zip` | Giải nén, chạy `Sangmorse\sangmorse_app.exe` |
+| Android 6.0+ | `Sangmorse-0.1.8-android.apk` | Cần bật "Cài đặt từ nguồn không xác định" |
+| macOS 10.15+ | `Sangmorse-0.1.8-macos.zip` | Giải nén, mở `Sangmorse.app`; lần đầu bấm chuột phải → Open |
+| iOS simulator | `Sangmorse-0.1.8-ios-simulator.zip` | Zip chứa `Runner.app` cho Appetize.io hoặc Xcode Simulator |
 
 Checksum, bản cũ và ghi chú chi tiết nằm trên
 [trang phát hành](https://github.com/GnasValluk/Sangmorse/releases).

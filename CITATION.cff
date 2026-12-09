@@ -11,8 +11,8 @@ license: Apache-2.0
 license-url: https://github.com/GnasValluk/Sangmorse/blob/main/LICENSE
 repository-code: https://github.com/GnasValluk/Sangmorse
 url: https://github.com/GnasValluk/Sangmorse
-version: 0.1.7
-date-released: 2026-12-08
+version: 0.1.8
+date-released: 2026-12-09
 keywords:
   - morse code
   - cw

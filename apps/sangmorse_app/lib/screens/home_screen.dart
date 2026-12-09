@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:audio_engine/audio_engine.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:morse_core/morse_core.dart';
 import 'package:ui_kit/ui_kit.dart';
@@ -70,6 +71,7 @@ class _HomeScreenState extends State<HomeScreen> {
   double _radioCrackle = 0.22;
   double _radioBandwidth = 2600;
   double _radioDrive = 0.18;
+  double _composerHeight = 88;
 
   @override
   void initState() {
@@ -563,28 +565,39 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
             const SizedBox(height: 16),
-            TextField(
-              key: const Key('messageField'),
-              controller: _messageController,
-              maxLines: 2,
-              maxLength: 2000,
-              textCapitalization: TextCapitalization.characters,
-              style: TextStyle(
-                fontFamily: AppTheme.monoFamily,
-                fontSize: 17,
-                letterSpacing: 1.4,
-              ),
-              decoration: InputDecoration(
-                labelText: context.tr('Bản điện', 'Transmission'),
-                hintText: context.tr(
-                  'Ví dụ: PARIS PARIS',
-                  'Example: PARIS PARIS',
+            SizedBox(
+              height: _composerHeight,
+              child: TextField(
+                key: const Key('messageField'),
+                controller: _messageController,
+                maxLines: null,
+                minLines: null,
+                expands: true,
+                maxLength: 2000,
+                textAlignVertical: TextAlignVertical.top,
+                textCapitalization: TextCapitalization.characters,
+                style: TextStyle(
+                  fontFamily: AppTheme.monoFamily,
+                  fontSize: 17,
+                  letterSpacing: 1.4,
                 ),
-                counterText: '',
-                prefixIcon: const Icon(Icons.edit_note),
+                decoration: InputDecoration(
+                  labelText: context.tr('Bản điện', 'Transmission'),
+                  hintText: context.tr(
+                    'Ví dụ: PARIS PARIS',
+                    'Example: PARIS PARIS',
+                  ),
+                  counterText: '',
+                  prefixIcon: const Icon(Icons.edit_note),
+                  alignLabelWithHint: true,
+                ),
               ),
             ),
-            const SizedBox(height: 8),
+            _ComposerResizeHandle(
+              height: _composerHeight,
+              onChanged: (value) => setState(() => _composerHeight = value),
+            ),
+            const SizedBox(height: 6),
             _GroupMeta(dien: dien, onNormalize: _normalize),
             const SizedBox(height: 6),
             Wrap(
@@ -701,6 +714,7 @@ class _HomeScreenState extends State<HomeScreen> {
             _MorsePreview(
               text: dien.body,
               alphabet: dien.alphabet,
+              customSymbols: _customSymbols,
               tracker: _playback,
               startIndex: 1,
             ),
@@ -858,7 +872,7 @@ class _HomeScreenState extends State<HomeScreen> {
               visualDensity: VisualDensity.compact,
               leading: const Icon(Icons.assignment_turned_in_outlined),
               title: Text(
-                context.tr('Bài kiểm tra 50 nhóm', 'Timed 50-group test'),
+                context.tr('Bài kiểm tra hẹn giờ', 'Timed self-test'),
               ),
               subtitle: Text(
                 context.tr(
@@ -1340,8 +1354,8 @@ class _SettingsSheet extends StatelessWidget {
                   child: Slider(
                     value: tone,
                     min: 400,
-                    max: 1000,
-                    divisions: 12,
+                    max: 1500,
+                    divisions: 22,
                     label: '${tone.round()} Hz',
                     onChanged: onTone,
                   ),
@@ -1846,14 +1860,28 @@ class _GroupMeta extends StatelessWidget {
   }
 }
 
-class _GroupRibbon extends StatelessWidget {
+class _GroupRibbon extends StatefulWidget {
   const _GroupRibbon({required this.dien});
 
   final BanDien dien;
 
   @override
+  State<_GroupRibbon> createState() => _GroupRibbonState();
+}
+
+class _GroupRibbonState extends State<_GroupRibbon> {
+  final ScrollController _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final dien = widget.dien;
     if (!dien.hasContent) {
       return Container(
         width: double.infinity,
@@ -1876,18 +1904,36 @@ class _GroupRibbon extends StatelessWidget {
     }
 
     return SizedBox(
-      height: 72,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        children: [
-          const _MarkerToken(symbol: banDienStart),
-          for (final group in dien.groups) ...[
-            const SizedBox(width: 6),
-            _GroupCell(group: group, expected: dien.groupSize),
-          ],
-          const SizedBox(width: 6),
-          const _MarkerToken(symbol: banDienEnd),
-        ],
+      height: 86,
+      child: ScrollConfiguration(
+        behavior: ScrollConfiguration.of(context).copyWith(
+          dragDevices: {
+            PointerDeviceKind.touch,
+            PointerDeviceKind.mouse,
+            PointerDeviceKind.stylus,
+            PointerDeviceKind.trackpad,
+            PointerDeviceKind.invertedStylus,
+          },
+        ),
+        child: Scrollbar(
+          controller: _scroll,
+          thumbVisibility: true,
+          scrollbarOrientation: ScrollbarOrientation.bottom,
+          child: ListView(
+            controller: _scroll,
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.only(bottom: 10),
+            children: [
+              const _MarkerToken(symbol: banDienStart),
+              for (final group in dien.groups) ...[
+                const SizedBox(width: 6),
+                _GroupCell(group: group, expected: dien.groupSize),
+              ],
+              const SizedBox(width: 6),
+              const _MarkerToken(symbol: banDienEnd),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -2014,16 +2060,60 @@ class _SliderRow extends StatelessWidget {
   }
 }
 
+class _ComposerResizeHandle extends StatelessWidget {
+  const _ComposerResizeHandle({required this.height, required this.onChanged});
+
+  final double height;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return MouseRegion(
+      cursor: SystemMouseCursors.resizeUpDown,
+      child: GestureDetector(
+        key: const Key('messageResizeHandle'),
+        behavior: HitTestBehavior.opaque,
+        onVerticalDragUpdate: (details) {
+          onChanged((height + details.delta.dy).clamp(72.0, 340.0));
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                Icons.drag_handle,
+                size: 16,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                context.tr('Kéo để mở rộng', 'Drag to resize'),
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _MorsePreview extends StatefulWidget {
   const _MorsePreview({
     required this.text,
     required this.alphabet,
+    this.customSymbols = const {},
     this.tracker,
     this.startIndex = 0,
   });
 
   final String text;
   final MorseAlphabet alphabet;
+  final Map<String, String> customSymbols;
   final PlaybackTracker? tracker;
 
   /// Tracker index of the first visible character.
@@ -2102,6 +2192,7 @@ class _MorsePreviewState extends State<_MorsePreview> {
           _MorseCell(
             character: visible[i],
             pattern: widget.alphabet.codeFor(visible[i]) ?? '?',
+            custom: widget.customSymbols.containsKey(visible[i]),
             current: _currentIndex == widget.startIndex + i,
             keyDown: _keyDown,
           ),
@@ -2124,18 +2215,23 @@ class _MorseCell extends StatelessWidget {
   const _MorseCell({
     required this.character,
     required this.pattern,
+    this.custom = false,
     this.current = false,
     this.keyDown = false,
   });
 
   final String character;
   final String pattern;
+  final bool custom;
   final bool current;
   final bool keyDown;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final customColor = theme.brightness == Brightness.dark
+        ? AppColors.amberBright
+        : AppColors.amber;
     return Container(
       width: 52,
       padding: const EdgeInsets.symmetric(vertical: 6),
@@ -2149,8 +2245,8 @@ class _MorseCell extends StatelessWidget {
         border: Border.all(
           color: current
               ? theme.colorScheme.primary
-              : theme.colorScheme.outlineVariant,
-          width: current ? 1.6 : 1,
+              : (custom ? customColor : theme.colorScheme.outlineVariant),
+          width: current ? 1.6 : (custom ? 1.6 : 1),
         ),
       ),
       child: Column(
@@ -2170,7 +2266,7 @@ class _MorseCell extends StatelessWidget {
               fontSize: 11,
               color: current && keyDown
                   ? theme.colorScheme.onPrimary
-                  : theme.colorScheme.primary,
+                  : (custom ? customColor : theme.colorScheme.primary),
               letterSpacing: 0.8,
             ),
           ),

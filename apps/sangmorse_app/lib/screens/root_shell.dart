@@ -93,7 +93,7 @@ class _RootShellState extends State<RootShell> {
         draft: _draft,
         onOpenSettings: () => _select(settingsIndex),
       ),
-      MorseTableScreen(player: _player),
+      MorseTableScreen(player: _player, progress: _progress),
       CalibrationScreen(player: _player),
       ExamScreen(player: _player, onSessionChanged: _onExamSessionChanged),
       ProgressScreen(
@@ -103,13 +103,7 @@ class _RootShellState extends State<RootShell> {
       ),
       SettingsScreen(controller: _progress, onUseMessage: _useMessage),
     ];
-    final pageStack = IndexedStack(
-      index: _index,
-      children: [
-        for (var i = 0; i < pages.length; i++)
-          TickerMode(enabled: i == _index, child: pages[i]),
-      ],
-    );
+    final pageStack = _AnimatedPageStack(index: _index, children: pages);
     final wide = MediaQuery.sizeOf(context).width >= 900;
     final destinations = [
       (
@@ -191,6 +185,83 @@ class _RootShellState extends State<RootShell> {
                   ),
               ],
             ),
+    );
+  }
+}
+
+/// Keeps every tab alive while cross-fading between them.
+///
+/// `IndexedStack` switches instantly; this variant animates the change without
+/// losing the scroll position or state of the inactive tabs, and keeps inactive
+/// tabs offstage so finders and accessibility only see the current page.
+class _AnimatedPageStack extends StatefulWidget {
+  const _AnimatedPageStack({required this.index, required this.children});
+
+  final int index;
+  final List<Widget> children;
+
+  @override
+  State<_AnimatedPageStack> createState() => _AnimatedPageStackState();
+}
+
+class _AnimatedPageStackState extends State<_AnimatedPageStack> {
+  static const _duration = Duration(milliseconds: 260);
+
+  late int _previous = widget.index;
+  bool _animating = false;
+  Timer? _timer;
+
+  @override
+  void didUpdateWidget(_AnimatedPageStack oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.index != widget.index) {
+      _timer?.cancel();
+      _previous = oldWidget.index;
+      _animating = true;
+      _timer = Timer(_duration + const Duration(milliseconds: 20), () {
+        if (mounted) setState(() => _animating = false);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        for (var i = 0; i < widget.children.length; i++)
+          Offstage(
+            offstage: i != widget.index && !(_animating && i == _previous),
+            child: IgnorePointer(
+              ignoring: i != widget.index,
+              child: ExcludeSemantics(
+                excluding: i != widget.index,
+                child: TickerMode(
+                  enabled: i == widget.index,
+                  child: AnimatedOpacity(
+                    opacity: i == widget.index ? 1 : 0,
+                    duration: _duration,
+                    curve: Curves.easeOut,
+                    child: AnimatedSlide(
+                      offset: i == widget.index
+                          ? Offset.zero
+                          : const Offset(0.012, 0),
+                      duration: _duration,
+                      curve: Curves.easeOutCubic,
+                      child: widget.children[i],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

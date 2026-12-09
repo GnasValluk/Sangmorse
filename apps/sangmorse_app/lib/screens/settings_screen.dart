@@ -3,12 +3,18 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:morse_core/morse_core.dart';
 import 'package:ui_kit/ui_kit.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../data/custom_symbols.dart';
 import '../data/progress_controller.dart';
 import '../data/progress_models.dart';
 import '../l10n/app_language.dart';
+import '../widgets/custom_symbol_dialog.dart';
 import 'message_library_screen.dart';
+
+const String _repositoryUrl = 'https://github.com/GnasValluk/Sangmorse';
+const String _releasesUrl =
+    'https://github.com/GnasValluk/Sangmorse/releases/latest';
 
 /// Full-page settings tab: language, appearance, profile, audio and library.
 class SettingsScreen extends StatefulWidget {
@@ -111,9 +117,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _editCustomSymbol({String? symbol}) async {
     final settings = widget.controller.data.settings;
-    final saved = await showDialog<({String symbol, String pattern})>(
+    final saved = await showDialog<CustomSymbolResult>(
       context: context,
-      builder: (_) => _CustomSymbolDialog(
+      builder: (_) => CustomSymbolDialog(
         symbol: symbol,
         pattern: symbol == null ? null : settings.customSymbols[symbol],
         numeralStyle: settings.numeralStyle,
@@ -171,6 +177,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
     if (confirmed == true && mounted) {
       await _update(settings.copyWith(customSymbols: const {}));
+    }
+  }
+
+  Future<void> _openLink(String url) async {
+    final uri = Uri.parse(url);
+    var opened = false;
+    try {
+      opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } on Object {
+      opened = false;
+    }
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.tr(
+              'Không mở được liên kết. Địa chỉ: $url',
+              'Could not open the link. Address: $url',
+            ),
+          ),
+        ),
+      );
     }
   }
 
@@ -344,8 +372,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   key: const Key('settingsTone'),
                                   value: settings.toneHz,
                                   min: 400,
-                                  max: 1000,
-                                  divisions: 12,
+                                  max: 1500,
+                                  divisions: 22,
                                   label: '${settings.toneHz.round()} Hz',
                                   onChanged: (value) =>
                                       _update(settings.copyWith(toneHz: value)),
@@ -747,7 +775,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Sangmorse 0.1.7 · Apache-2.0',
+                                'Sangmorse 0.1.8 · Apache-2.0',
                                 style: theme.textTheme.titleMedium,
                               ),
                               const SizedBox(height: 4),
@@ -762,7 +790,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),
                               ),
-                              const SizedBox(height: 10),
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: [
+                                  TextButton.icon(
+                                    key: const Key('aboutRepoLink'),
+                                    onPressed: () => _openLink(_repositoryUrl),
+                                    icon: const Icon(Icons.code, size: 18),
+                                    label: const Text(
+                                      'github.com/GnasValluk/Sangmorse',
+                                    ),
+                                  ),
+                                  TextButton.icon(
+                                    key: const Key('aboutReleasesLink'),
+                                    onPressed: () => _openLink(_releasesUrl),
+                                    icon: const Icon(
+                                      Icons.new_releases_outlined,
+                                      size: 18,
+                                    ),
+                                    label: Text(
+                                      context.tr('Bản phát hành', 'Releases'),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
                               Text(
                                 context.tr(
                                   'Báo lỗi bảo mật qua SECURITY.md trên GitHub; '
@@ -786,230 +840,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _CustomSymbolDialog extends StatefulWidget {
-  const _CustomSymbolDialog({
-    required this.symbol,
-    required this.pattern,
-    required this.numeralStyle,
-    required this.customSymbols,
-  });
-
-  /// Symbol being edited, or `null` when adding a new one.
-  final String? symbol;
-
-  /// Current custom pattern for [symbol], if any.
-  final String? pattern;
-
-  /// Digit style that selects the base alphabet.
-  final NumeralStyle numeralStyle;
-
-  /// All persisted custom entries.
-  final Map<String, String> customSymbols;
-
-  @override
-  State<_CustomSymbolDialog> createState() => _CustomSymbolDialogState();
-}
-
-class _CustomSymbolDialogState extends State<_CustomSymbolDialog> {
-  late final TextEditingController _symbolController = TextEditingController(
-    text: widget.symbol ?? '',
-  );
-  late final TextEditingController _patternController = TextEditingController(
-    text: widget.pattern ?? '',
-  );
-
-  @override
-  void dispose() {
-    _symbolController.dispose();
-    _patternController.dispose();
-    super.dispose();
-  }
-
-  String? _conflictFor(String nextSymbol, String nextPattern) {
-    final proposed = <String, String>{
-      for (final entry in widget.customSymbols.entries)
-        if (entry.key != widget.symbol) entry.key: entry.value,
-      nextSymbol: nextPattern,
-    };
-    final alphabet = alphabetFor(widget.numeralStyle, customSymbols: proposed);
-    return conflictingSymbol(alphabet, nextPattern, except: nextSymbol);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final base = baseAlphabetFor(widget.numeralStyle);
-    final symbol = normalizeCustomSymbol(_symbolController.text);
-    final pattern = normalizeMorsePattern(_patternController.text);
-
-    String? error;
-    String info = '';
-    String? warning;
-    if (symbol == null) {
-      error = context.tr(
-        'Ký hiệu phải là đúng một ký tự, ví dụ A, Đ hoặc #.',
-        'The symbol must be exactly one character, for example A, D or #.',
-      );
-    } else if (pattern == null) {
-      error = context.tr(
-        'Tín hiệu chỉ dùng dấu chấm (.) và gạch (-), tối đa 16 phần tử.',
-        'The signal may only use dots (.) and dashes (-), at most 16 elements.',
-      );
-    } else {
-      final basePattern = base.codeFor(symbol);
-      if (basePattern != null) {
-        info = basePattern == pattern
-            ? context.tr(
-                '$symbol vẫn giữ tín hiệu chuẩn $basePattern.',
-                '$symbol keeps the standard $basePattern signal.',
-              )
-            : context.tr(
-                'Ghi đè $symbol · tín hiệu chuẩn là $basePattern.',
-                'Overrides $symbol · standard signal is $basePattern.',
-              );
-      }
-      final other = _conflictFor(symbol, pattern);
-      if (other != null) {
-        warning = context.tr(
-          'Tín hiệu $pattern đã được dùng cho $other.',
-          'The $pattern signal is already used by $other.',
-        );
-      }
-    }
-
-    return AlertDialog(
-      title: Text(
-        widget.symbol == null
-            ? context.tr('Thêm ký hiệu', 'Add a symbol')
-            : context.tr('Sửa ký hiệu', 'Edit symbol'),
-      ),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TextField(
-              key: const Key('customSymbolName'),
-              controller: _symbolController,
-              autofocus: widget.symbol == null,
-              maxLength: 2,
-              textCapitalization: TextCapitalization.characters,
-              decoration: InputDecoration(
-                labelText: context.tr(
-                  'Ký hiệu (một ký tự)',
-                  'Symbol (one character)',
-                ),
-                hintText: context.tr('Ví dụ: A, Đ, #', 'E.g. A, D, #'),
-              ),
-              onChanged: (_) => setState(() {}),
-            ),
-            const SizedBox(height: 4),
-            TextField(
-              key: const Key('customSymbolPattern'),
-              controller: _patternController,
-              autofocus: widget.symbol != null,
-              decoration: InputDecoration(
-                labelText: context.tr('Tín hiệu Morse', 'Morse signal'),
-                hintText: '.- -... ...--',
-                helperText: context.tr(
-                  'Dùng . và - (hoặc · và −).',
-                  'Use . and - (or · and −).',
-                ),
-              ),
-              onChanged: (_) => setState(() {}),
-            ),
-            if (info.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text(
-                info,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-            if (warning != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                warning,
-                key: const Key('customSymbolWarning'),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.error,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-            if (error != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                error,
-                key: const Key('customSymbolError'),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.error,
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(context.tr('Hủy', 'Cancel')),
-        ),
-        FilledButton(
-          key: const Key('customSymbolSave'),
-          onPressed: () async {
-            final nextSymbol = normalizeCustomSymbol(_symbolController.text);
-            final nextPattern = normalizeMorsePattern(_patternController.text);
-            if (nextSymbol == null || nextPattern == null) {
-              setState(() {});
-              return;
-            }
-            final other = _conflictFor(nextSymbol, nextPattern);
-            if (other != null) {
-              final proceed = await showDialog<bool>(
-                context: context,
-                builder: (confirmContext) => AlertDialog(
-                  title: Text(
-                    context.tr('Tín hiệu bị trùng', 'Duplicate signal'),
-                  ),
-                  content: Text(
-                    context.tr(
-                      'Tín hiệu "$nextPattern" đã được dùng cho "$other". Hai '
-                          'ký hiệu cùng tín hiệu sẽ gây nhầm lẫn khi thu. Vẫn '
-                          'lưu?',
-                      'The signal "$nextPattern" is already used by "$other". '
-                          'Two symbols with the same signal are ambiguous when '
-                          'copying. Save anyway?',
-                    ),
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.of(confirmContext).pop(false),
-                      child: Text(context.tr('Quay lại', 'Go back')),
-                    ),
-                    FilledButton(
-                      key: const Key('customSymbolConfirmDuplicate'),
-                      onPressed: () => Navigator.of(confirmContext).pop(true),
-                      child: Text(context.tr('Vẫn lưu', 'Save anyway')),
-                    ),
-                  ],
-                ),
-              );
-              if (proceed != true) return;
-            }
-            if (!context.mounted) return;
-            Navigator.of(
-              context,
-            ).pop((symbol: nextSymbol, pattern: nextPattern));
-          },
-          child: Text(context.tr('Lưu', 'Save')),
-        ),
-      ],
     );
   }
 }

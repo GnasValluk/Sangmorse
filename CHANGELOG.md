@@ -6,6 +6,53 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 Mọi thay đổi đáng chú ý được ghi ở đây bằng cả tiếng Anh và tiếng Việt.
 
+## [0.1.8] — 2026-12-09
+
+### Added / Thêm mới
+
+- **Resizable transmission box** — drag the handle under “Bản điện” to show more
+  lines, up to 340 px, and drag it back when you want a compact trainer.
+  **Ô bản điện kéo giãn** — kéo tay nắm dưới “Bản điện” để hiện thêm dòng, tối đa
+  340 px, và kéo lại khi muốn giao diện gọn.
+- **Drag-scrollable group ribbon** — the row of five-character groups now accepts
+  mouse, trackpad and touch drags and shows a scrollbar, so long transmissions
+  are easy to scan.
+  **Dải nhóm kéo cuộn** — hàng nhóm 5 ký tự giờ kéo được bằng chuột, trackpad và
+  cảm ứng, có thanh cuộn, nên bản điện dài dễ xem hơn.
+- **Signal editor in the Morse table** — long-press a key, or switch on edit mode,
+  to override its signal or add a new symbol. Overridden keys get an amber border
+  in the table and in the live preview.
+  **Sửa tín hiệu ngay trong bảng mã** — giữ một phím hoặc bật chế độ sửa để đổi
+  tín hiệu hay thêm ký hiệu mới. Phím đã đổi có viền vàng trong bảng và ở phần
+  xem trước.
+- **Brand intro and tab transitions** — a short logo animation plays before the
+  app opens, and switching tabs cross-fades with a subtle slide.
+  **Màn hình chào và chuyển tab** — logo có hiệu ứng ngắn trước khi vào app, và
+  chuyển tab mờ dần kèm trượt nhẹ.
+- **About links** — the About card now links to the GitHub repository and the
+  latest release.
+  **Liên kết giới thiệu** — thẻ Giới thiệu có liên kết tới GitHub và bản phát
+  hành mới nhất.
+- **Raised limits** — configure up to 200 groups in self-tests and LAN exams, and
+  raise the tone ceiling from 1000 Hz to 1500 Hz across the app and protocol.
+  **Nâng giới hạn** — cấu hình tới 200 nhóm cho tự kiểm tra và thi LAN, nâng trần
+  âm sắc từ 1000 Hz lên 1500 Hz trên toàn app và giao thức.
+
+### Changed / Thay đổi
+
+- Custom-signal editing now shares one dialog between Settings and the Morse
+  table, including duplicate-signal warnings.
+  Việc sửa tín hiệu riêng dùng chung một hộp thoại giữa Cài đặt và bảng mã, kèm
+  cảnh báo khi tín hiệu bị trùng.
+- Version bumped to `0.1.8+8`.
+  Nâng phiên bản lên `0.1.8+8`.
+
+### Verification / Kiểm chứng
+
+- `dart analyze`: clean.
+- 258 tests pass: morse_core 96, audio_engine 31, exam_protocol 28, exam_server
+  12, ui_kit 5, sangmorse_app 86.
+
 ## [0.1.7] — 2026-12-08
 
 ### Added / Thêm mới

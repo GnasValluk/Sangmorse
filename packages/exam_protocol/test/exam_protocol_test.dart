@@ -117,6 +117,18 @@ void main() {
       expect(copy.alphabet.codeFor('0'), '-----');
     });
 
+    test('accepts the raised group and tone limits', () {
+      final spec = ExamSpec.fromJson({
+        'title': 'x',
+        'groups': 200,
+        'frequencyHz': 1500,
+      });
+
+      expect(spec.groups, 200);
+      expect(spec.frequencyHz, 1500);
+      expect(spec.messageConfig.groups, 200);
+    });
+
     test('rejects out-of-range values', () {
       expect(
         () => ExamSpec.fromJson({'title': '', 'groups': 10}),
@@ -132,6 +144,14 @@ void main() {
       );
       expect(
         () => ExamSpec.fromJson({'title': 'x', 'groups': 0}),
+        throwsFormatException,
+      );
+      expect(
+        () => ExamSpec.fromJson({'title': 'x', 'groups': 201}),
+        throwsFormatException,
+      );
+      expect(
+        () => ExamSpec.fromJson({'title': 'x', 'frequencyHz': 1501}),
         throwsFormatException,
       );
     });

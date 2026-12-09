@@ -181,7 +181,7 @@ final class LearnerSettings {
       toneHz: _double(
         json['toneHz'],
         fallback: 650,
-      ).clamp(400.0, 1000.0).toDouble(),
+      ).clamp(400.0, 1500.0).toDouble(),
       farnsworth: json['farnsworth'] == true,
       farnsworthWpm: farnsworthWpm,
       numeralStyle: NumeralStyle.fromName(json['numeralStyle'] as String?),
