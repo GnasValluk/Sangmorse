@@ -77,6 +77,61 @@ void main() {
     });
   });
 
+  group('signal slowdown', () {
+    test('stretches only the selected symbols', () {
+      final result = scheduleText(
+        '=E+',
+        TimingConfig(
+          wpm: 20,
+          slowSignals: const {'=', '+'},
+          slowSignalPercent: 50,
+        ),
+      );
+
+      final equalsMarks = result.marks
+          .where((mark) => mark.character == '=')
+          .toList();
+      // '=' is dash-dot-dot-dot-dash: 180·1.5 = 270 ms, dots 60·1.5 = 90 ms.
+      expect(equalsMarks.first.duration, const Duration(microseconds: 270000));
+      expect(equalsMarks[1].duration, const Duration(microseconds: 90000));
+
+      // The plain letter keeps the normal 20 WPM keying.
+      final eMark = result.marks.firstWhere((mark) => mark.character == 'E');
+      expect(eMark.duration, const Duration(microseconds: 60000));
+
+      // Character gaps between symbols are not stretched.
+      final charGap = result.gaps.firstWhere(
+        (gap) => gap.kind == MorseElementKind.characterGap,
+      );
+      expect(charGap.duration, const Duration(microseconds: 180000));
+    });
+
+    test('zero percent leaves timing untouched', () {
+      final normal = scheduleText('= E +', TimingConfig(wpm: 20));
+      final slow = scheduleText(
+        '= E +',
+        TimingConfig(
+          wpm: 20,
+          slowSignals: const {'=', '+'},
+          slowSignalPercent: 0,
+        ),
+      );
+
+      expect(slow.totalDuration, normal.totalDuration);
+    });
+
+    test('rejects a slowdown above 80 percent', () {
+      expect(
+        () => TimingConfig(
+          wpm: 20,
+          slowSignals: const {'='},
+          slowSignalPercent: 81,
+        ),
+        throwsArgumentError,
+      );
+    });
+  });
+
   group('Farnsworth', () {
     test('keeps character speed while stretching gaps', () {
       final result = scheduleText(

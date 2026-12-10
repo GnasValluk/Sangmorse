@@ -47,15 +47,24 @@ final class ManagedMorsePlayer implements MorsePlayer {
     double amplitude = 0.8,
     NumeralStyle numeralStyle = NumeralStyle.full,
     MorseAlphabet? alphabet,
+    bool preserveFraming = false,
+    Set<String> slowSignals = const {},
+    double slowSignalPercent = 0,
   }) {
     final dien = BanDien.fromInput(
       text,
       numeralStyle: numeralStyle,
       alphabet: alphabet,
+      preserveFraming: preserveFraming,
     );
     final duration = scheduleText(
       dien.playable,
-      TimingConfig(wpm: wpm, farnsworthWpm: farnsworthWpm),
+      TimingConfig(
+        wpm: wpm,
+        farnsworthWpm: farnsworthWpm,
+        slowSignals: slowSignals,
+        slowSignalPercent: slowSignalPercent,
+      ),
       alphabet: dien.alphabet,
     ).totalDuration;
     return _run(
@@ -68,6 +77,9 @@ final class ManagedMorsePlayer implements MorsePlayer {
         amplitude: amplitude,
         numeralStyle: numeralStyle,
         alphabet: alphabet,
+        preserveFraming: preserveFraming,
+        slowSignals: slowSignals,
+        slowSignalPercent: slowSignalPercent,
       ),
     );
   }

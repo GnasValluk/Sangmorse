@@ -147,6 +147,66 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await _update(settings.copyWith(customSymbols: Map.unmodifiable(next)));
   }
 
+  Future<void> _updateSlowSignals({
+    bool? enabled,
+    Set<String>? symbols,
+    double? percent,
+  }) {
+    final settings = widget.controller.data.settings;
+    return _update(
+      settings.copyWith(
+        slowSignalsEnabled: enabled,
+        slowSignalSymbols: symbols,
+        slowSignalPercent: percent,
+      ),
+    );
+  }
+
+  Future<void> _addSlowSymbol() async {
+    final input = TextEditingController();
+    final raw = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(context.tr('Thêm ký hiệu', 'Add a symbol')),
+        content: TextField(
+          key: const Key('slowSymbolInput'),
+          controller: input,
+          autofocus: true,
+          maxLength: 2,
+          textCapitalization: TextCapitalization.characters,
+          decoration: InputDecoration(
+            labelText: context.tr('Ký hiệu', 'Symbol'),
+            hintText: '= + A 5',
+          ),
+          onSubmitted: (value) => Navigator.of(dialogContext).pop(value),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(context.tr('Hủy', 'Cancel')),
+          ),
+          FilledButton(
+            key: const Key('slowSymbolConfirm'),
+            onPressed: () => Navigator.of(dialogContext).pop(input.text),
+            child: Text(context.tr('Thêm', 'Add')),
+          ),
+        ],
+      ),
+    );
+    input.dispose();
+    if (raw == null || !mounted) return;
+    final symbol = normalizeCustomSymbol(raw);
+    if (symbol == null) return;
+    final settings = widget.controller.data.settings;
+    await _updateSlowSignals(symbols: {...settings.slowSignalSymbols, symbol});
+  }
+
+  Future<void> _removeSlowSymbol(String symbol) {
+    final settings = widget.controller.data.settings;
+    final next = <String>{...settings.slowSignalSymbols}..remove(symbol);
+    return _updateSlowSignals(symbols: next);
+  }
+
   Future<void> _clearCustomSymbols() async {
     final settings = widget.controller.data.settings;
     if (settings.customSymbols.isEmpty) return;
@@ -462,6 +522,89 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   ),
                                 ),
                               ),
+                            ],
+                          ),
+                        ),
+                        _SectionCard(
+                          icon: Icons.slow_motion_video,
+                          title: context.tr(
+                            'Làm chậm tín hiệu',
+                            'Signal slowdown',
+                          ),
+                          child: Column(
+                            children: [
+                              SwitchListTile.adaptive(
+                                key: const Key('settingsSlowSignals'),
+                                contentPadding: EdgeInsets.zero,
+                                title: Text(
+                                  context.tr(
+                                    'Bật làm chậm ký hiệu',
+                                    'Enable signal slowdown',
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  context.tr(
+                                    'Kéo dài riêng ký hiệu được chọn. Khoảng '
+                                        'nghỉ giữa các ký tự vẫn giữ tốc độ.',
+                                    'Stretch only the selected symbols. Gaps '
+                                        'between characters keep the same speed.',
+                                  ),
+                                ),
+                                value: settings.slowSignalsEnabled,
+                                onChanged: (value) =>
+                                    _updateSlowSignals(enabled: value),
+                              ),
+                              if (settings.slowSignalsEnabled) ...[
+                                AdaptiveSlider(
+                                  key: const Key('settingsSlowPercent'),
+                                  label: context.tr('Mức làm chậm', 'Slowdown'),
+                                  value: settings.slowSignalPercent,
+                                  min: 0,
+                                  max: 80,
+                                  divisions: 80,
+                                  unit: '%',
+                                  onChanged: (value) =>
+                                      _updateSlowSignals(percent: value),
+                                ),
+                                const SizedBox(height: 6),
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    context.tr(
+                                      'Ký hiệu được làm chậm',
+                                      'Slowed symbols',
+                                    ),
+                                    style: theme.textTheme.labelLarge?.copyWith(
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    children: [
+                                      for (final symbol
+                                          in settings.slowSignalSymbols.toList()
+                                            ..sort())
+                                        InputChip(
+                                          key: Key('slowSymbol_$symbol'),
+                                          label: Text(symbol),
+                                          onDeleted: () =>
+                                              _removeSlowSymbol(symbol),
+                                        ),
+                                      ActionChip(
+                                        key: const Key('settingsAddSlowSymbol'),
+                                        avatar: const Icon(Icons.add, size: 16),
+                                        label: Text(context.tr('Thêm', 'Add')),
+                                        onPressed: _addSlowSymbol,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         ),
@@ -800,7 +943,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Sangmorse 0.1.9 · Apache-2.0',
+                                'Sangmorse 0.2.0 · Apache-2.0',
                                 style: theme.textTheme.titleMedium,
                               ),
                               const SizedBox(height: 4),

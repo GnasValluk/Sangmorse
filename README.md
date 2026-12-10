@@ -29,7 +29,7 @@ generates reproducible Morse transmissions, renders them with a precise PARIS
 timing engine, models a shortwave receiver, scores every copied character, and
 can run a complete LAN examination with Ed25519-signed results.
 
-The current release is **0.1.9** for **Android**, **Windows x64**, **macOS**
+The current release is **0.2.0** for **Android**, **Windows x64**, **macOS**
 and the **iOS simulator**. The codebase is a Dart/Flutter workspace, so the same
 core powers the app, the LAN exam server and the command-line tools.
 
@@ -108,10 +108,10 @@ Captured from the light theme at 1440 × 1000.
 
 | Platform | File | Notes |
 | --- | --- | --- |
-| Windows 10/11 x64 | `Sangmorse-0.1.9-windows-x64.zip` | Unzip and run `Sangmorse\sangmorse_app.exe` |
-| Android 6.0+ | `Sangmorse-0.1.9-android.apk` | Allow installation from unknown sources |
-| macOS 10.15+ | `Sangmorse-0.1.9-macos.zip` | Unzip and open `Sangmorse.app`; right-click → Open on first launch |
-| iOS simulator | `Sangmorse-0.1.9-ios-simulator.zip` | Zip containing `Runner.app` for Appetize.io or Xcode Simulator |
+| Windows 10/11 x64 | `Sangmorse-0.2.0-windows-x64.zip` | Unzip and run `Sangmorse\sangmorse_app.exe` |
+| Android 6.0+ | `Sangmorse-0.2.0-android.apk` | Allow installation from unknown sources |
+| macOS 10.15+ | `Sangmorse-0.2.0-macos.zip` | Unzip and open `Sangmorse.app`; right-click → Open on first launch |
+| iOS simulator | `Sangmorse-0.2.0-ios-simulator.zip` | Zip containing `Runner.app` for Appetize.io or Xcode Simulator |
 
 Checksums, older versions and detailed notes are on the
 [releases page](https://github.com/GnasValluk/Sangmorse/releases).

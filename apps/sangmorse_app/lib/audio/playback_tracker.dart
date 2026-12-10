@@ -23,6 +23,7 @@ final class PlaybackTracker extends ChangeNotifier {
   bool _keyDown = false;
   bool _disposed = false;
   double _progress = 0;
+  int _characterOffset = 0;
 
   /// Whether playback is currently being followed.
   bool get isTracking => _tracking;
@@ -43,8 +44,13 @@ final class PlaybackTracker extends ChangeNotifier {
   double get progress => _progress;
 
   /// Starts following [schedule]. Calling it again replaces the previous run.
-  void start(ScheduleResult schedule) {
+  ///
+  /// [characterOffset] is the index of the first scheduled character in the
+  /// complete transmission. It lets a playback resumed from the middle keep
+  /// highlighting the right character in the full text.
+  void start(ScheduleResult schedule, {int characterOffset = 0}) {
     if (_disposed) return;
+    _characterOffset = characterOffset < 0 ? 0 : characterOffset;
     _timer?.cancel();
     _timer = null;
     _watch?.stop();
@@ -137,7 +143,9 @@ final class PlaybackTracker extends ChangeNotifier {
             : _lastSegments.length - 1];
     if (segment.character != null) {
       _character = segment.character;
-      _characterIndex = segment.characterIndex;
+      _characterIndex = segment.characterIndex == null
+          ? null
+          : segment.characterIndex! + _characterOffset;
       _pattern = segment.pattern;
     }
     _keyDown = segment.on;

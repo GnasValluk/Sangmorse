@@ -24,7 +24,7 @@ void main() {
     expect(find.text('Nghe thử'), findsOneWidget);
     expect(find.text('Tự kiểm tra'), findsOneWidget);
     expect(find.text('Phát'), findsOneWidget);
-    expect(find.text('PARIS PARIS'), findsOneWidget);
+    expect(find.text('= PARIS PARIS +'), findsOneWidget);
   });
 
   testWidgets('transmission box can be resized by dragging the handle', (
@@ -71,7 +71,8 @@ void main() {
     await tester.tap(find.byKey(const Key('playButton')));
     await tester.pump();
 
-    expect(player.played, ['PARIS PARIS']);
+    expect(player.played, ['= PARIS PARIS +']);
+    expect(player.playedPreserveFraming, [true]);
     expect(find.text('Đang phát…'), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 10));

@@ -15,6 +15,7 @@ import '../data/random_message_mode.dart';
 import '../l10n/app_language.dart';
 import '../utils/app_log.dart';
 import '../widgets/adaptive_slider.dart';
+import '../widgets/morse_playback_field.dart';
 import '../widgets/morse_playback_monitor.dart';
 import 'message_library_screen.dart';
 import 'self_test_screen.dart';
@@ -49,9 +50,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   late final MorsePlayer _player;
-  final TextEditingController _messageController = TextEditingController(
-    text: 'PARIS PARIS',
-  );
+  late final MorsePlaybackEditingController _messageController;
   final TextEditingController _answerController = TextEditingController();
 
   double _wpm = 20;
@@ -60,6 +59,9 @@ class _HomeScreenState extends State<HomeScreen> {
   double _farnsworthWpm = 12;
   NumeralStyle _numeralStyle = NumeralStyle.full;
   Map<String, String> _customSymbols = const {};
+  bool _slowSignalsEnabled = true;
+  Set<String> _slowSignalSymbols = const {'=', '+'};
+  double _slowSignalPercent = 50;
   bool _isPlaying = false;
   String? _error;
   String? _practiceTarget;
@@ -74,12 +76,16 @@ class _HomeScreenState extends State<HomeScreen> {
   double _radioBandwidth = 2600;
   double _radioDrive = 0.18;
   double _composerHeight = 88;
-  RandomMessageMode _randomMode = RandomMessageMode.mixed;
+  final RandomMessageMode _randomMode = RandomMessageMode.mixed;
 
   @override
   void initState() {
     super.initState();
     _player = widget.player;
+    _messageController = MorsePlaybackEditingController(
+      tracker: _playback,
+      text: '= PARIS PARIS +',
+    );
     _messageController.addListener(_onMessageChanged);
     widget.draft?.addListener(_onDraftChanged);
     final progress = widget.progress;
@@ -119,6 +125,9 @@ class _HomeScreenState extends State<HomeScreen> {
     _farnsworthWpm = settings.farnsworthWpm;
     _numeralStyle = settings.numeralStyle;
     _customSymbols = settings.customSymbols;
+    _slowSignalsEnabled = settings.slowSignalsEnabled;
+    _slowSignalSymbols = settings.slowSignalSymbols;
+    _slowSignalPercent = settings.slowSignalPercent;
     _radioEnabled = settings.radioEnabled;
     _radioNoise = settings.radioNoise;
     _radioFading = settings.radioFading;
@@ -172,6 +181,9 @@ class _HomeScreenState extends State<HomeScreen> {
           farnsworthWpm: _farnsworthWpm,
           numeralStyle: _numeralStyle,
           customSymbols: progress.data.settings.customSymbols,
+          slowSignalsEnabled: _slowSignalsEnabled,
+          slowSignalSymbols: _slowSignalSymbols,
+          slowSignalPercent: _slowSignalPercent,
           radioEnabled: _radioEnabled,
           radioNoise: _radioNoise,
           radioFading: _radioFading,
@@ -207,6 +219,8 @@ class _HomeScreenState extends State<HomeScreen> {
   TimingConfig get _timing => TimingConfig(
     wpm: _wpm,
     farnsworthWpm: _farnsworth ? _effectiveWpm : null,
+    slowSignals: _slowSignalsEnabled ? _slowSignalSymbols : const {},
+    slowSignalPercent: _slowSignalsEnabled ? _slowSignalPercent : 0,
   );
 
   MorseAlphabet get _alphabet =>
@@ -216,15 +230,21 @@ class _HomeScreenState extends State<HomeScreen> {
     _messageController.text,
     numeralStyle: _numeralStyle,
     alphabet: _alphabet,
+    preserveFraming: true,
   );
 
   bool get _canPlay => _dien.hasContent;
 
-  Future<void> _play(String text) async {
+  Future<void> _play(
+    String text, {
+    bool preserveFraming = false,
+    int characterOffset = 0,
+  }) async {
     final dien = BanDien.fromInput(
       text,
       numeralStyle: _numeralStyle,
       alphabet: _alphabet,
+      preserveFraming: preserveFraming,
     );
     if (!dien.hasContent) {
       setState(
@@ -249,12 +269,15 @@ class _HomeScreenState extends State<HomeScreen> {
     });
     try {
       await _player.play(
-        text: dien.body,
+        text: preserveFraming ? dien.playable : dien.body,
         wpm: _wpm,
         frequencyHz: _tone,
         farnsworthWpm: _farnsworth ? _effectiveWpm : null,
         numeralStyle: _numeralStyle,
         alphabet: _alphabet,
+        preserveFraming: preserveFraming,
+        slowSignals: _slowSignalsEnabled ? _slowSignalSymbols : const {},
+        slowSignalPercent: _slowSignalsEnabled ? _slowSignalPercent : 0,
       );
     } on MorseAudioException catch (error) {
       logEvent('home.play_failed', error.cause ?? error);
@@ -279,7 +302,7 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
     if (!mounted) return;
-    _playback.start(schedule);
+    _playback.start(schedule, characterOffset: characterOffset);
     _uiTimer = Timer(
       schedule.totalDuration + const Duration(milliseconds: 250),
       () {
@@ -300,49 +323,66 @@ class _HomeScreenState extends State<HomeScreen> {
       _messageController.text,
       numeralStyle: _numeralStyle,
       alphabet: _alphabet,
+      preserveFraming: true,
     );
+    final text = normalized.playable;
     _messageController.value = TextEditingValue(
-      text: normalized.body,
-      selection: TextSelection.collapsed(offset: normalized.body.length),
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
     );
     setState(() => _error = null);
   }
 
-  /// Opens the random-message options, then fills the composer from the
-  /// selected mode.
-  Future<void> _randomMessage() async {
-    if (_isPlaying) return;
-    final mode = await showModalBottomSheet<RandomMessageMode>(
-      context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (sheetContext) => _RandomModeSheet(
-        selected: _randomMode,
-        onSelected: (value) => Navigator.of(sheetContext).pop(value),
-      ),
-    );
-    if (mode == null || !mounted) return;
-    _applyRandomMode(mode);
-  }
+  /// Plays the editable transmission, honouring the `=`/`+` the learner kept.
+  Future<void> _playComposer() =>
+      _play(_messageController.text, preserveFraming: true);
 
-  void _applyRandomMode(RandomMessageMode mode) {
-    final message = mode.generate(customSymbols: _customSymbols);
-    _messageController.value = TextEditingValue(
-      text: message.text,
-      selection: TextSelection.collapsed(offset: message.text.length),
-    );
+  /// Updates the live speed and, while playing, resumes from the same character.
+  void _setLiveWpm(double value) {
     setState(() {
-      _randomMode = mode;
-      // Play the generated text with the digit style it was generated from.
-      // Mixed text always uses full digits so abbreviations cannot be
-      // mistaken for part of a letter pattern.
-      _numeralStyle = mode.numeralStyle;
-      _error = null;
-      _practiceTarget = null;
-      _report = null;
+      _wpm = value;
+      if (_farnsworthWpm > value) _farnsworthWpm = value;
     });
     _persistSettings();
+  }
+
+  /// Updates the live tone and, while playing, resumes from the same character.
+  void _setLiveTone(double value) {
+    setState(() => _tone = value);
+    _persistSettings();
+  }
+
+  /// Resumes playback at the character currently being keyed, using the new
+  /// speed or tone instead of starting the whole transmission again.
+  Future<void> _resumeFromCurrent() async {
+    if (!_isPlaying) return;
+    final index = _playback.characterIndex;
+    if (index == null) return;
+    final playable = _dien.playable;
+    final position = _characterRuneOffset(playable, index);
+    if (position == null) return;
+    final remaining = playable.substring(position);
+    if (remaining.trim().isEmpty) return;
+    _uiTimer?.cancel();
+    _playback.stop();
+    await _player.stop();
+    if (!mounted) return;
+    await _play(remaining, preserveFraming: true, characterOffset: index);
+  }
+
+  /// Rune offset of the [index]-th non-whitespace character in [text].
+  static int? _characterRuneOffset(String text, int index) {
+    var seen = 0;
+    var offset = 0;
+    for (final rune in text.runes) {
+      final character = String.fromCharCode(rune);
+      if (character.trim().isNotEmpty) {
+        if (seen == index) return offset;
+        seen++;
+      }
+      offset++;
+    }
+    return null;
   }
 
   Future<void> _openLibrary() async {
@@ -461,9 +501,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         actionLabel: _canPlay
                             ? context.tr('Thử lại', 'Retry')
                             : null,
-                        onAction: _canPlay
-                            ? () => _play(_messageController.text)
-                            : null,
+                        onAction: _canPlay ? _playComposer : null,
                         onClose: () => setState(() => _error = null),
                       ),
                     ],
@@ -625,29 +663,12 @@ class _HomeScreenState extends State<HomeScreen> {
               height: _composerHeight,
               onChanged: (value) => setState(() => _composerHeight = value),
             ),
+            if (_isPlaying) ...[
+              const SizedBox(height: 4),
+              _buildLiveControls(theme),
+            ],
             const SizedBox(height: 6),
-            _GroupMeta(dien: dien, onNormalize: _normalize),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                OutlinedButton.icon(
-                  key: const Key('randomMessageButton'),
-                  onPressed: _randomMessage,
-                  icon: const Icon(Icons.casino_outlined, size: 18),
-                  label: Text(
-                    context.tr('Tạo bài ngẫu nhiên', 'Random transmission'),
-                  ),
-                ),
-                OutlinedButton.icon(
-                  key: const Key('openMessageLibrary'),
-                  onPressed: widget.progress == null ? null : _openLibrary,
-                  icon: const Icon(Icons.library_music_outlined, size: 18),
-                  label: Text(context.tr('Thư viện', 'Library')),
-                ),
-              ],
-            ),
+            _GroupMeta(dien: dien),
             const SizedBox(height: 6),
             if (!compact) ...[
               _GroupRibbon(key: const Key('groupRibbon'), dien: dien),
@@ -695,9 +716,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   flex: 2,
                   child: FilledButton.icon(
                     key: const Key('playButton'),
-                    onPressed: _isPlaying || !_canPlay
-                        ? null
-                        : () => _play(_messageController.text),
+                    onPressed: _isPlaying || !_canPlay ? null : _playComposer,
                     icon: Icon(
                       _isPlaying ? Icons.graphic_eq : Icons.play_arrow,
                     ),
@@ -752,11 +771,91 @@ class _HomeScreenState extends State<HomeScreen> {
                 alphabet: dien.alphabet,
                 customSymbols: _customSymbols,
                 tracker: _playback,
-                startIndex: 1,
+                startIndex: dien.hasStartMarker ? 1 : 0,
               ),
             ],
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                TextButton.icon(
+                  key: const Key('normalizeButton'),
+                  onPressed: dien.hasContent ? _normalize : null,
+                  icon: const Icon(Icons.auto_fix_high, size: 18),
+                  label: Text(context.tr('Chuẩn hóa', 'Normalize')),
+                ),
+                OutlinedButton.icon(
+                  key: const Key('openMessageLibrary'),
+                  onPressed: widget.progress == null ? null : _openLibrary,
+                  icon: const Icon(Icons.library_music_outlined, size: 18),
+                  label: Text(context.tr('Thư viện', 'Library')),
+                ),
+              ],
+            ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildLiveControls(ThemeData theme) {
+    return Container(
+      key: const Key('livePlaybackControls'),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AppRadii.control),
+        border: Border.all(
+          color: theme.colorScheme.primary.withValues(alpha: 0.35),
+        ),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.graphic_eq,
+                size: 16,
+                color: theme.colorScheme.primary,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                context.tr(
+                  'Chỉnh trực tiếp khi đang phát',
+                  'Adjust while playing',
+                ),
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: theme.colorScheme.primary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          AdaptiveSlider(
+            key: const Key('liveWpmSlider'),
+            label: context.tr('Tốc độ', 'Speed'),
+            value: _wpm,
+            min: 10,
+            max: 50,
+            divisions: 80,
+            unit: ' WPM',
+            onChanged: _setLiveWpm,
+            onChangeEnd: (_) => _resumeFromCurrent(),
+          ),
+          AdaptiveSlider(
+            key: const Key('liveToneSlider'),
+            label: context.tr('Âm sắc', 'Tone'),
+            value: _tone,
+            min: 400,
+            max: 1500,
+            divisions: 110,
+            unit: ' Hz',
+            onChanged: _setLiveTone,
+            onChangeEnd: (_) => _resumeFromCurrent(),
+          ),
+        ],
       ),
     );
   }
@@ -1067,147 +1166,6 @@ class _HomeScreenState extends State<HomeScreen> {
           },
         );
       },
-    );
-  }
-}
-
-class _RandomModeSheet extends StatelessWidget {
-  const _RandomModeSheet({required this.selected, required this.onSelected});
-
-  final RandomMessageMode selected;
-  final ValueChanged<RandomMessageMode> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
-            child: Text(
-              context.tr('Tạo bài ngẫu nhiên', 'Random transmission'),
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 0, 8, 10),
-            child: Text(
-              context.tr(
-                'Chọn kiểu nội dung. Số ngắn dùng mã số tắt; số dài dùng mã '
-                    'đầy đủ. Chữ tạp luôn dùng số dài để không nhầm với chữ.',
-                'Pick the content type. Short numbers use abbreviated digits; '
-                    'long numbers use full digits. Mixed text always uses full '
-                    'digits so they cannot be confused with letters.',
-              ),
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          _RandomModeTile(
-            mode: RandomMessageMode.shortDigits,
-            title: context.tr('Số ngắn', 'Short numbers'),
-            subtitle: context.tr(
-              'Chỉ chữ số, dùng mã số tắt.',
-              'Digits only, using abbreviated patterns.',
-            ),
-            icon: Icons.looks_3_outlined,
-            selected: selected == RandomMessageMode.shortDigits,
-            onTap: onSelected,
-          ),
-          _RandomModeTile(
-            mode: RandomMessageMode.longDigits,
-            title: context.tr('Số dài', 'Long numbers'),
-            subtitle: context.tr(
-              'Chỉ chữ số, dùng mã số đầy đủ.',
-              'Digits only, using full ITU patterns.',
-            ),
-            icon: Icons.pin_outlined,
-            selected: selected == RandomMessageMode.longDigits,
-            onTap: onSelected,
-          ),
-          _RandomModeTile(
-            mode: RandomMessageMode.letters,
-            title: context.tr('Chữ', 'Letters'),
-            subtitle: context.tr('Chỉ các chữ cái A–Z.', 'Letters A–Z only.'),
-            icon: Icons.abc,
-            selected: selected == RandomMessageMode.letters,
-            onTap: onSelected,
-          ),
-          _RandomModeTile(
-            mode: RandomMessageMode.mixed,
-            title: context.tr('Chữ tạp', 'Mixed'),
-            subtitle: context.tr(
-              'Chữ và số dài. Không dùng số tắt trong chữ tạp.',
-              'Letters and full-length digits. Abbreviated digits are not used.',
-            ),
-            icon: Icons.shuffle,
-            selected: selected == RandomMessageMode.mixed,
-            onTap: onSelected,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _RandomModeTile extends StatelessWidget {
-  const _RandomModeTile({
-    required this.mode,
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final RandomMessageMode mode;
-  final String title;
-  final String subtitle;
-  final IconData icon;
-  final bool selected;
-  final ValueChanged<RandomMessageMode> onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Card(
-      elevation: 0,
-      color: selected
-          ? theme.colorScheme.primaryContainer.withValues(alpha: 0.55)
-          : theme.colorScheme.surfaceContainerLow,
-      child: ListTile(
-        key: Key('randomMode_${mode.name}'),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadii.control),
-        ),
-        leading: Icon(
-          icon,
-          color: selected
-              ? theme.colorScheme.primary
-              : theme.colorScheme.onSurfaceVariant,
-        ),
-        title: Text(
-          title,
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: selected ? FontWeight.w700 : null,
-          ),
-        ),
-        subtitle: Text(subtitle),
-        trailing: Icon(
-          selected ? Icons.check_circle : Icons.chevron_right,
-          color: selected
-              ? theme.colorScheme.primary
-              : theme.colorScheme.onSurfaceVariant,
-        ),
-        onTap: () => onTap(mode),
-      ),
     );
   }
 }
@@ -1935,10 +1893,9 @@ class _RadioSheet extends StatelessWidget {
 }
 
 class _GroupMeta extends StatelessWidget {
-  const _GroupMeta({required this.dien, required this.onNormalize});
+  const _GroupMeta({required this.dien});
 
   final BanDien dien;
-  final VoidCallback onNormalize;
 
   @override
   Widget build(BuildContext context) {
@@ -1985,12 +1942,6 @@ class _GroupMeta extends StatelessWidget {
               ],
             ),
           ),
-        TextButton.icon(
-          key: const Key('normalizeButton'),
-          onPressed: dien.hasContent ? onNormalize : null,
-          icon: const Icon(Icons.auto_fix_high, size: 18),
-          label: Text(context.tr('Chuẩn hóa', 'Normalize')),
-        ),
       ],
     );
   }
@@ -2060,13 +2011,15 @@ class _GroupRibbonState extends State<_GroupRibbon> {
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.only(bottom: 10),
             children: [
-              const _MarkerToken(symbol: banDienStart),
-              for (final group in dien.groups) ...[
+              if (dien.hasStartMarker) ...[
+                const _MarkerToken(symbol: banDienStart),
                 const SizedBox(width: 6),
-                _GroupCell(group: group, expected: dien.groupSize),
               ],
-              const SizedBox(width: 6),
-              const _MarkerToken(symbol: banDienEnd),
+              for (final group in dien.groups) ...[
+                _GroupCell(group: group, expected: dien.groupSize),
+                const SizedBox(width: 6),
+              ],
+              if (dien.hasEndMarker) const _MarkerToken(symbol: banDienEnd),
             ],
           ),
         ),

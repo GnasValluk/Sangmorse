@@ -39,32 +39,14 @@ void main() {
     expect(find.text('English'), findsOneWidget);
   });
 
-  testWidgets('random button replaces the composer text', (tester) async {
+  testWidgets('composer prefills the framing markers', (tester) async {
     await _pump(tester);
 
-    final before = tester
+    final text = tester
         .widget<TextField>(find.byKey(const Key('messageField')))
         .controller!
         .text;
-    expect(before, 'PARIS PARIS');
-
-    await tester.tap(find.byKey(const Key('randomMessageButton')));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byKey(const Key('randomMode_letters')));
-    await tester.pump();
-
-    final after = tester
-        .widget<TextField>(find.byKey(const Key('messageField')))
-        .controller!
-        .text;
-    expect(after, isNot(before));
-    expect(after.split(' '), hasLength(5));
-    expect(after.split(' ').every((group) => group.length == 5), isTrue);
-    expect(
-      after.split(' ').every((group) => RegExp(r'^[A-Z]+$').hasMatch(group)),
-      isTrue,
-    );
+    expect(text, '= PARIS PARIS +');
   });
 
   testWidgets('opens the transmission library and saves the composer text', (
@@ -81,6 +63,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('Đã lưu vào thư viện.'), findsOneWidget);
-    expect(find.text('PARIS PARIS'), findsWidgets);
+    expect(find.text('= PARIS PARIS +'), findsWidgets);
   });
 }

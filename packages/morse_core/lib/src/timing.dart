@@ -26,6 +26,8 @@ final class TimingConfig {
     required this.wpm,
     this.farnsworthWpm,
     this.includeTrailingWordGap = true,
+    this.slowSignals = const {},
+    this.slowSignalPercent = 0,
   }) {
     if (wpm <= 0 || wpm > 100) {
       throw ArgumentError.value(wpm, 'wpm', 'must be in (0, 100]');
@@ -36,6 +38,13 @@ final class TimingConfig {
         effective,
         'farnsworthWpm',
         'must be in (0, wpm]',
+      );
+    }
+    if (slowSignalPercent < 0 || slowSignalPercent > 80) {
+      throw ArgumentError.value(
+        slowSignalPercent,
+        'slowSignalPercent',
+        'must be in [0, 80]',
       );
     }
   }
@@ -49,11 +58,33 @@ final class TimingConfig {
   /// Whether the schedule ends with a 7-unit word gap.
   final bool includeTrailingWordGap;
 
+  /// Characters whose own keying is stretched by [slowSignalPercent].
+  ///
+  /// The opening `=` and closing `+` markers are the defaults used by the app,
+  /// but any character in the active alphabet may be listed.
+  final Set<String> slowSignals;
+
+  /// Extra keying time for [slowSignals], in percent (`0`–`80`).
+  ///
+  /// `50` makes the symbol take 1.5 times its normal duration. Gaps between
+  /// characters are never stretched.
+  final double slowSignalPercent;
+
   /// Effective speed in WPM.
   double get effectiveWpm => farnsworthWpm ?? wpm;
 
   /// Whether Farnsworth spacing is active.
   bool get isFarnsworth => farnsworthWpm != null && farnsworthWpm! < wpm;
+
+  /// Duration multiplier for [character], or `1` when it is not slowed.
+  double keyingScaleFor(String? character) {
+    if (character == null || slowSignalPercent == 0) return 1;
+    final symbol = stripVietnameseDiacritics(character).toUpperCase();
+    if (!slowSignals.contains(symbol) && !slowSignals.contains(character)) {
+      return 1;
+    }
+    return 1 + slowSignalPercent / 100;
+  }
 
   /// Dot unit duration in milliseconds.
   double get unitMillis => unitMillisForWpm(wpm);
@@ -189,13 +220,22 @@ ScheduleResult schedule(List<MorseElement> elements, TimingConfig config) {
   }
 
   final unit = config.unitMillis;
+  String? activeCharacter;
   for (final element in elements) {
+    if (element.character != null) activeCharacter = element.character;
     final units = switch (element.kind) {
       MorseElementKind.dot || MorseElementKind.intraGap => 1.0,
       MorseElementKind.dash || MorseElementKind.characterGap => 3.0,
       MorseElementKind.wordGap => 7.0,
     };
-    addPiece(element, units * unit);
+    // Only the symbol itself (marks and its internal gaps) is slowed. The
+    // character and word gaps keep the real speed so groups stay separated.
+    final slowed =
+        element.kind == MorseElementKind.characterGap ||
+            element.kind == MorseElementKind.wordGap
+        ? 1.0
+        : config.keyingScaleFor(activeCharacter);
+    addPiece(element, units * unit * slowed);
   }
 
   final endsWithWordGap = elements.last.kind == MorseElementKind.wordGap;

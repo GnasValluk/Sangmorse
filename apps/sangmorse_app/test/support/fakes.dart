@@ -15,6 +15,9 @@ final class FakeMorsePlayer implements MorsePlayer {
   final List<String> played = [];
   final List<NumeralStyle> playedStyles = [];
   final List<MorseAlphabet?> playedAlphabets = [];
+  final List<bool> playedPreserveFraming = [];
+  final List<Set<String>> playedSlowSignals = [];
+  final List<double> playedSlowSignalPercents = [];
   final List<({String label, String pattern})> patterns = [];
   final List<({double frequencyHz, double amplitude, Duration duration})>
   tones = [];
@@ -33,10 +36,16 @@ final class FakeMorsePlayer implements MorsePlayer {
     double amplitude = 0.8,
     NumeralStyle numeralStyle = NumeralStyle.full,
     MorseAlphabet? alphabet,
+    bool preserveFraming = false,
+    Set<String> slowSignals = const {},
+    double slowSignalPercent = 0,
   }) async {
     played.add(text);
     playedStyles.add(numeralStyle);
     playedAlphabets.add(alphabet);
+    playedPreserveFraming.add(preserveFraming);
+    playedSlowSignals.add(slowSignals);
+    playedSlowSignalPercents.add(slowSignalPercent);
   }
 
   @override

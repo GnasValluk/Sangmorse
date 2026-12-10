@@ -1,9 +1,9 @@
 /// Bản điện formatting for Vietnamese Morse training.
 ///
-/// A complete bản điện always starts with `=` (`-...-`, read
+/// A complete bản điện traditionally starts with `=` (`-...-`, read
 /// "tà tịch tịch tịch tà") and ends with `+` (`.-.-.`, read
-/// "tịch tà tịch tà tịch"). Groups contain exactly [groupSize] characters,
-/// five by convention.
+/// "tịch tà tịch tà tịch"). The markers are optional: learners can type them
+/// into the composer, remove either one, or leave both out.
 library;
 
 import 'alphabet.dart';
@@ -56,7 +56,7 @@ String stripBanDienFraming(String input) {
   return text;
 }
 
-/// A parsed bản điện: the body between the `=` and `+` markers.
+/// A parsed bản điện: the body between the optional `=` and `+` markers.
 final class BanDien {
   /// Creates a bản điện from an already clean [body].
   const BanDien({
@@ -64,24 +64,37 @@ final class BanDien {
     this.groupSize = 5,
     this.numeralStyle = NumeralStyle.full,
     this.customAlphabet,
+    this.preserveFraming = false,
+    this.startMarker = false,
+    this.endMarker = false,
   });
 
   /// Parses free-form [input] without regrouping it.
   ///
-  /// Markers typed by the learner are removed, unsupported characters are
-  /// dropped and whitespace is collapsed. Group boundaries are preserved so the
-  /// UI can warn about groups that are not [groupSize] characters long.
+  /// Markers typed by the learner are removed from [body], unsupported
+  /// characters are dropped and whitespace is collapsed. Group boundaries are
+  /// preserved so the UI can warn about groups that are not [groupSize]
+  /// characters long.
+  ///
+  /// When [preserveFraming] is `true`, the markers found at the two ends of the
+  /// input are kept for playback and for [playable] instead of always framing
+  /// the body. This lets the learner delete a marker without it coming back.
   factory BanDien.fromInput(
     String input, {
     int groupSize = 5,
     NumeralStyle numeralStyle = NumeralStyle.full,
     MorseAlphabet? alphabet,
+    bool preserveFraming = false,
   }) {
+    final trimmed = stripVietnameseDiacritics(input).trim();
     return BanDien(
       body: cleanBody(input, alphabet: alphabet),
       groupSize: groupSize,
       numeralStyle: numeralStyle,
       customAlphabet: alphabet,
+      preserveFraming: preserveFraming,
+      startMarker: trimmed.startsWith(banDienStart),
+      endMarker: trimmed.endsWith(banDienEnd),
     );
   }
 
@@ -91,12 +104,14 @@ final class BanDien {
     int groupSize = 5,
     NumeralStyle numeralStyle = NumeralStyle.full,
     MorseAlphabet? alphabet,
+    bool preserveFraming = false,
   }) {
     return BanDien.fromInput(
       message,
       groupSize: groupSize,
       numeralStyle: numeralStyle,
       alphabet: alphabet,
+      preserveFraming: preserveFraming,
     );
   }
 
@@ -109,12 +124,14 @@ final class BanDien {
     NumeralStyle numeralStyle = NumeralStyle.full,
     MorseAlphabet? alphabet,
     bool regroup = true,
+    bool preserveFraming = false,
   }) {
     final parsed = BanDien.fromInput(
       input,
       groupSize: groupSize,
       numeralStyle: numeralStyle,
       alphabet: alphabet,
+      preserveFraming: preserveFraming,
     );
     if (!regroup) return parsed;
     return parsed.regrouped();
@@ -131,6 +148,22 @@ final class BanDien {
 
   /// Optional alphabet with learner-defined symbols and overrides.
   final MorseAlphabet? customAlphabet;
+
+  /// Whether [playable] honours the markers present in the input instead of
+  /// always adding both.
+  final bool preserveFraming;
+
+  /// Whether the learner typed an opening `=` marker.
+  final bool startMarker;
+
+  /// Whether the learner typed a closing `+` marker.
+  final bool endMarker;
+
+  /// Whether the learner typed an opening `=` marker.
+  bool get hasStartMarker => startMarker;
+
+  /// Whether the learner typed a closing `+` marker.
+  bool get hasEndMarker => endMarker;
 
   /// The alphabet matching [numeralStyle], including [customAlphabet] when set.
   MorseAlphabet get alphabet =>
@@ -157,7 +190,20 @@ final class BanDien {
       '$wordCount từ · ${groups.length} nhóm · $groupSize từ/nhóm';
 
   /// Audio text with the opening and closing markers.
-  String get playable => body.isEmpty ? '' : '$banDienStart $body $banDienEnd';
+  ///
+  /// In legacy mode the body is always framed. In [preserveFraming] mode only
+  /// the markers typed by the learner are included, so removing `=` or `+`
+  /// removes it from playback as well.
+  String get playable {
+    if (body.isEmpty) return '';
+    if (!preserveFraming) return '$banDienStart $body $banDienEnd';
+
+    final buffer = StringBuffer();
+    if (startMarker) buffer.write('$banDienStart ');
+    buffer.write(body);
+    if (endMarker) buffer.write(' $banDienEnd');
+    return buffer.toString();
+  }
 
   /// Alias used by audio code.
   String get framed => playable;
@@ -171,6 +217,9 @@ final class BanDien {
     groupSize: groupSize,
     numeralStyle: numeralStyle,
     customAlphabet: customAlphabet,
+    preserveFraming: preserveFraming,
+    startMarker: startMarker,
+    endMarker: endMarker,
   );
 
   /// Returns a copy using [style].
@@ -179,6 +228,9 @@ final class BanDien {
     groupSize: groupSize,
     numeralStyle: style,
     customAlphabet: customAlphabet,
+    preserveFraming: preserveFraming,
+    startMarker: startMarker,
+    endMarker: endMarker,
   );
 
   /// Regroups the body into blocks of [groupSize] characters.
@@ -195,6 +247,9 @@ final class BanDien {
       groupSize: groupSize,
       numeralStyle: numeralStyle,
       customAlphabet: customAlphabet,
+      preserveFraming: preserveFraming,
+      startMarker: startMarker,
+      endMarker: endMarker,
     );
   }
 
@@ -229,13 +284,24 @@ final class BanDien {
     return other is BanDien &&
         other.body == body &&
         other.groupSize == groupSize &&
-        other.numeralStyle == numeralStyle;
+        other.numeralStyle == numeralStyle &&
+        other.preserveFraming == preserveFraming &&
+        other.startMarker == startMarker &&
+        other.endMarker == endMarker;
   }
 
   @override
-  int get hashCode => Object.hash(body, groupSize, numeralStyle);
+  int get hashCode => Object.hash(
+    body,
+    groupSize,
+    numeralStyle,
+    preserveFraming,
+    startMarker,
+    endMarker,
+  );
 
   @override
   String toString() =>
-      'BanDien(body: $body, groupSize: $groupSize, style: ${numeralStyle.name})';
+      'BanDien(body: $body, groupSize: $groupSize, style: ${numeralStyle.name}, '
+      'preserveFraming: $preserveFraming, start: $startMarker, end: $endMarker)';
 }

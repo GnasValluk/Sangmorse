@@ -24,10 +24,16 @@ final class MorseAudioException implements Exception {
 abstract interface class MorsePlayer {
   /// Renders and plays a bản điện from [text].
   ///
-  /// [text] is the body only; the player wraps it with the `=` and `+` markers
-  /// required by Vietnamese training conventions. [numeralStyle] selects full
-  /// ITU digits or Vietnamese abbreviated digits. Use [playPattern] for a
-  /// single character or prosign that should not be framed.
+  /// [text] is normally the body only; the player wraps it with the `=` and `+`
+  /// markers required by Vietnamese training conventions. Set [preserveFraming]
+  /// when [text] already contains the markers the learner chose to keep.
+  /// [numeralStyle] selects full ITU digits or Vietnamese abbreviated digits.
+  /// Use [playPattern] for a single character or prosign that should not be
+  /// framed.
+  ///
+  /// [slowSignals] lists characters whose keying is stretched by
+  /// [slowSignalPercent] percent (`0`–`80`). Only the character itself is
+  /// slowed; gaps between characters keep the selected speed.
   Future<void> play({
     required String text,
     required double wpm,
@@ -36,6 +42,9 @@ abstract interface class MorsePlayer {
     double amplitude = 0.8,
     NumeralStyle numeralStyle = NumeralStyle.full,
     MorseAlphabet? alphabet,
+    bool preserveFraming = false,
+    Set<String> slowSignals = const {},
+    double slowSignalPercent = 0,
   });
 
   /// Renders and plays a raw Morse [pattern] (dots and dashes).
@@ -101,11 +110,15 @@ final class SoLoudMorsePlayer implements MorsePlayer {
     double amplitude = 0.8,
     NumeralStyle numeralStyle = NumeralStyle.full,
     MorseAlphabet? alphabet,
+    bool preserveFraming = false,
+    Set<String> slowSignals = const {},
+    double slowSignalPercent = 0,
   }) {
     final dien = BanDien.fromInput(
       text,
       numeralStyle: numeralStyle,
       alphabet: alphabet,
+      preserveFraming: preserveFraming,
     );
     if (!dien.hasContent) {
       throw const MorseAudioException(
@@ -118,6 +131,9 @@ final class SoLoudMorsePlayer implements MorsePlayer {
       'numeralStyle': numeralStyle.name,
       'codes': dien.alphabet.codes,
       'alphabetName': dien.alphabet.name,
+      'preserveFraming': preserveFraming,
+      'slowSignals': slowSignals.toList(),
+      'slowSignalPercent': slowSignalPercent,
       'wpm': wpm,
       'farnsworthWpm': farnsworthWpm,
       'frequencyHz': frequencyHz,
@@ -343,12 +359,19 @@ Uint8List _renderWavSync(Map<String, Object?> request) {
       request['text'] as String,
       numeralStyle: NumeralStyle.fromName(request['numeralStyle'] as String?),
       alphabet: alphabet,
+      preserveFraming: request['preserveFraming'] as bool? ?? false,
     );
     scheduleResult = scheduleText(
       dien.playable,
       TimingConfig(
         wpm: (request['wpm'] as num).toDouble(),
         farnsworthWpm: (request['farnsworthWpm'] as num?)?.toDouble(),
+        slowSignals: {
+          for (final symbol in (request['slowSignals'] as List?) ?? const [])
+            symbol.toString(),
+        },
+        slowSignalPercent:
+            (request['slowSignalPercent'] as num?)?.toDouble() ?? 0,
       ),
       alphabet: dien.alphabet,
     );

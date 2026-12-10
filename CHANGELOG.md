@@ -6,6 +6,50 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 Mọi thay đổi đáng chú ý được ghi ở đây bằng cả tiếng Anh và tiếng Việt.
 
+## [0.2.0] — 2026-12-10
+
+### Added / Thêm mới
+
+- **Live speed and tone controls** — once a transmission starts, speed and tone
+  sliders appear under the bản điện box. Moving them resumes playback at the
+  character currently being keyed instead of restarting from the beginning. The
+  timed self-test has the same two sliders next to the answer-reveal option.
+  **Chỉnh tốc độ và âm sắc trực tiếp** — khi bản điện bắt đầu phát, hai thanh
+  trượt tốc độ và âm sắc hiện ngay dưới ô bản điện. Kéo thanh trượt sẽ phát tiếp
+  từ ký tự đang đọc thay vì quay lại từ đầu. Bài tự kiểm tra hẹn giờ cũng có hai
+  thanh trượt này cạnh tùy chọn hiện đáp án.
+- **Signal slowdown settings** — a new “Làm chậm tín hiệu” section stretches
+  selected symbols while gaps between characters keep the chosen speed. It is on
+  by default for `=` and `+` at 50%, adjustable from 0–80%, and any symbol can be
+  added or removed.
+  **Cài đặt làm chậm tín hiệu** — mục “Làm chậm tín hiệu” mới kéo dài các ký hiệu
+  được chọn trong khi khoảng nghỉ giữa các ký tự vẫn giữ tốc độ. Mặc định bật
+  cho `=` và `+` ở mức 50%, chỉnh được 0–80%, và có thể thêm hoặc bớt ký hiệu.
+
+### Changed / Thay đổi
+
+- **Composer framing is editable** — “Nghe thử” no longer inserts `=` and `+`
+  during playback. Both markers are pre-filled into the field, can be deleted,
+  and playback follows what remains. Practice and self-test messages are still
+  framed automatically.
+  **Mốc bản điện do người dùng quyết định** — “Nghe thử” không còn tự thêm `=`
+  và `+` khi phát. Hai mốc được điền sẵn vào ô, có thể xóa, và bản phát bám theo
+  phần còn lại. Bài luyện và bài tự kiểm tra vẫn tự thêm mốc.
+- **The current character blinks in the composer** — while playing, the character
+  being keyed is highlighted in the bản điện field, matching the self-test reveal
+  text.
+  **Ký tự đang đọc nhấp nháy trong ô bản điện** — khi phát, ký tự đang đọc được
+  tô sáng ngay trong ô bản điện, giống phần đáp án của bài tự kiểm tra.
+- **Simpler preview card** — “Chuẩn hóa” and “Thư viện” moved to the bottom of
+  the card, and the “Tạo bài ngẫu nhiên” button was removed.
+  **Thẻ nghe thử gọn hơn** — “Chuẩn hóa” và “Thư viện” được chuyển xuống cuối
+  thẻ, nút “Tạo bài ngẫu nhiên” đã được bỏ.
+- **Answers are visible during self-tests by default** — the personal option now
+  starts enabled.
+  **Mặc định hiện đáp án trong lúc thi** — tùy chọn cá nhân nay bật sẵn.
+- Version bumped to `0.2.0+10`.
+  Nâng phiên bản lên `0.2.0+10`.
+
 ## [0.1.9] — 2026-12-09
 
 ### Added / Thêm mới

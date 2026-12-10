@@ -66,6 +66,9 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
   MessageKind _kind = MessageKind.letters;
   NumeralStyle _numeralStyle = NumeralStyle.full;
   Map<String, String> _customSymbols = const {};
+  bool _slowSignalsEnabled = true;
+  Set<String> _slowSignalSymbols = const {'=', '+'};
+  double _slowSignalPercent = 50;
   int _replaysAllowed = 1;
   int _replaysUsed = 0;
 
@@ -97,7 +100,10 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
     _tone = settings?.toneHz ?? 650;
     _numeralStyle = settings?.numeralStyle ?? NumeralStyle.full;
     _customSymbols = settings?.customSymbols ?? const {};
-    _revealDuring = settings?.revealAnswersDuringTest ?? false;
+    _slowSignalsEnabled = settings?.slowSignalsEnabled ?? true;
+    _slowSignalSymbols = settings?.slowSignalSymbols ?? const {'=', '+'};
+    _slowSignalPercent = settings?.slowSignalPercent ?? 50;
+    _revealDuring = settings?.revealAnswersDuringTest ?? true;
     _revealAfter = settings?.revealAnswersAfterTest ?? true;
     final progress = widget.progress;
     if (progress != null) {
@@ -120,6 +126,9 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
       _tone = progress.data.settings.toneHz;
       _numeralStyle = progress.data.settings.numeralStyle;
       _customSymbols = progress.data.settings.customSymbols;
+      _slowSignalsEnabled = progress.data.settings.slowSignalsEnabled;
+      _slowSignalSymbols = progress.data.settings.slowSignalSymbols;
+      _slowSignalPercent = progress.data.settings.slowSignalPercent;
       _revealDuring = progress.data.settings.revealAnswersDuringTest;
       _revealAfter = progress.data.settings.revealAnswersAfterTest;
     });
@@ -140,6 +149,17 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
 
   MorseAlphabet get _alphabet =>
       alphabetFor(_numeralStyle, customSymbols: _customSymbols);
+
+  Set<String> get _activeSlowSignals =>
+      _slowSignalsEnabled ? _slowSignalSymbols : const {};
+
+  double get _activeSlowPercent => _slowSignalsEnabled ? _slowSignalPercent : 0;
+
+  TimingConfig get _timing => TimingConfig(
+    wpm: _wpm,
+    slowSignals: _activeSlowSignals,
+    slowSignalPercent: _activeSlowPercent,
+  );
 
   void _start() {
     _ticker?.cancel();
@@ -202,29 +222,61 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
       _replaysUsed++;
     }
 
+    final dien = _dienFor(target);
+    await _startPlayback(
+      text: target,
+      playable: dien.playable,
+      preserveFraming: false,
+    );
+  }
+
+  /// Resumes the running test at the character currently being keyed, using
+  /// the new speed or tone instead of replaying from the first character.
+  Future<void> _resumeFromCurrent() async {
+    final target = _target;
+    if (!_playingAudio || target == null) return;
+    final index = _playback.characterIndex;
+    if (index == null) return;
+    final playable = _dienFor(target).playable;
+    final position = _characterRuneOffset(playable, index);
+    if (position == null) return;
+    final remaining = playable.substring(position);
+    if (remaining.trim().isEmpty) return;
     _playTimer?.cancel();
     _playback.stop();
-    final dien = BanDien.fromGenerated(
-      target,
-      numeralStyle: _numeralStyle,
-      alphabet: _alphabet,
+    await widget.player.stop();
+    if (!mounted) return;
+    await _startPlayback(
+      text: remaining,
+      playable: remaining,
+      preserveFraming: true,
+      characterOffset: index,
     );
-    final schedule = scheduleText(
-      dien.playable,
-      TimingConfig(wpm: _wpm),
-      alphabet: dien.alphabet,
-    );
+  }
+
+  Future<void> _startPlayback({
+    required String text,
+    required String playable,
+    required bool preserveFraming,
+    int characterOffset = 0,
+  }) async {
+    _playTimer?.cancel();
+    _playback.stop();
+    final schedule = scheduleText(playable, _timing, alphabet: _alphabet);
     setState(() {
       _playingAudio = true;
       _error = null;
     });
     try {
       await widget.player.play(
-        text: target,
+        text: text,
         wpm: _wpm,
         frequencyHz: _tone,
         numeralStyle: _numeralStyle,
         alphabet: _alphabet,
+        preserveFraming: preserveFraming,
+        slowSignals: _activeSlowSignals,
+        slowSignalPercent: _activeSlowPercent,
       );
     } on MorseAudioException catch (error) {
       logEvent('self_test.play_failed', error.cause ?? error);
@@ -250,7 +302,7 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
       return;
     }
     if (!mounted) return;
-    _playback.start(schedule);
+    _playback.start(schedule, characterOffset: characterOffset);
     _playTimer = Timer(
       schedule.totalDuration + const Duration(milliseconds: 200),
       () {
@@ -258,6 +310,31 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
       },
     );
   }
+
+  BanDien _dienFor(String target) => BanDien.fromGenerated(
+    target,
+    numeralStyle: _numeralStyle,
+    alphabet: _alphabet,
+  );
+
+  /// Rune offset of the [index]-th non-whitespace character in [text].
+  static int? _characterRuneOffset(String text, int index) {
+    var seen = 0;
+    var offset = 0;
+    for (final rune in text.runes) {
+      final character = String.fromCharCode(rune);
+      if (character.trim().isNotEmpty) {
+        if (seen == index) return offset;
+        seen++;
+      }
+      offset++;
+    }
+    return null;
+  }
+
+  void _setLiveWpm(double value) => setState(() => _wpm = value);
+
+  void _setLiveTone(double value) => setState(() => _tone = value);
 
   Future<void> _submit({bool auto = false}) async {
     if (_phase != _Phase.running) return;
@@ -611,6 +688,68 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
                   ),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  key: const Key('selfTestLiveControls'),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: theme.colorScheme.primary.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.graphic_eq,
+                            size: 16,
+                            color: theme.colorScheme.primary,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            context.tr(
+                              'Chỉnh trực tiếp khi đang phát',
+                              'Adjust while playing',
+                            ),
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: theme.colorScheme.primary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                      AdaptiveSlider(
+                        key: const Key('selfTestLiveWpm'),
+                        label: context.tr('Tốc độ', 'Speed'),
+                        value: _wpm,
+                        min: 15,
+                        max: 50,
+                        divisions: 70,
+                        unit: ' WPM',
+                        onChanged: _setLiveWpm,
+                        onChangeEnd: (_) => _resumeFromCurrent(),
+                      ),
+                      AdaptiveSlider(
+                        key: const Key('selfTestLiveTone'),
+                        label: context.tr('Âm sắc', 'Tone'),
+                        value: _tone,
+                        min: 400,
+                        max: 1500,
+                        divisions: 110,
+                        unit: ' Hz',
+                        onChanged: _setLiveTone,
+                        onChangeEnd: (_) => _resumeFromCurrent(),
+                      ),
+                    ],
                   ),
                 ),
                 if (_revealDuring) ...[

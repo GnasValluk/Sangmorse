@@ -162,9 +162,12 @@ final class LearnerSettings {
     this.radioCrackle = 0.22,
     this.radioBandwidth = 2600,
     this.radioDrive = 0.18,
+    this.slowSignalsEnabled = true,
+    this.slowSignalSymbols = const {'=', '+'},
+    this.slowSignalPercent = 50,
     this.themeMode = 'system',
     this.language = 'vi',
-    this.revealAnswersDuringTest = false,
+    this.revealAnswersDuringTest = true,
     this.revealAnswersAfterTest = true,
   });
 
@@ -210,6 +213,12 @@ final class LearnerSettings {
         json['radioDrive'],
         fallback: 0.18,
       ).clamp(0.0, 1.0).toDouble(),
+      slowSignalsEnabled: json['slowSignalsEnabled'] != false,
+      slowSignalSymbols: _slowSymbols(json['slowSignalSymbols']),
+      slowSignalPercent: _double(
+        json['slowSignalPercent'],
+        fallback: 50,
+      ).clamp(0.0, 80.0).toDouble(),
       themeMode: switch ((json['themeMode'] ?? 'system').toString()) {
         'light' => 'light',
         'dark' => 'dark',
@@ -219,7 +228,7 @@ final class LearnerSettings {
         'en' => 'en',
         _ => 'vi',
       },
-      revealAnswersDuringTest: json['revealAnswersDuringTest'] == true,
+      revealAnswersDuringTest: json['revealAnswersDuringTest'] != false,
       revealAnswersAfterTest: json['revealAnswersAfterTest'] != false,
     );
   }
@@ -263,6 +272,15 @@ final class LearnerSettings {
   /// Receiver saturation amount.
   final double radioDrive;
 
+  /// Whether selected symbols are keyed more slowly than the current speed.
+  final bool slowSignalsEnabled;
+
+  /// Characters whose own keying is stretched.
+  final Set<String> slowSignalSymbols;
+
+  /// Extra keying time for [slowSignalSymbols], in percent (`0`–`80`).
+  final double slowSignalPercent;
+
   /// Persisted appearance preference: `system`, `light` or `dark`.
   final String themeMode;
 
@@ -303,6 +321,9 @@ final class LearnerSettings {
     'radioCrackle': radioCrackle,
     'radioBandwidth': radioBandwidth,
     'radioDrive': radioDrive,
+    'slowSignalsEnabled': slowSignalsEnabled,
+    'slowSignalSymbols': slowSignalSymbols.toList()..sort(),
+    'slowSignalPercent': slowSignalPercent,
     'themeMode': themeMode,
     'language': language,
     'revealAnswersDuringTest': revealAnswersDuringTest,
@@ -324,6 +345,9 @@ final class LearnerSettings {
     double? radioCrackle,
     double? radioBandwidth,
     double? radioDrive,
+    bool? slowSignalsEnabled,
+    Set<String>? slowSignalSymbols,
+    double? slowSignalPercent,
     String? themeMode,
     String? language,
     bool? revealAnswersDuringTest,
@@ -343,6 +367,9 @@ final class LearnerSettings {
       radioCrackle: radioCrackle ?? this.radioCrackle,
       radioBandwidth: radioBandwidth ?? this.radioBandwidth,
       radioDrive: radioDrive ?? this.radioDrive,
+      slowSignalsEnabled: slowSignalsEnabled ?? this.slowSignalsEnabled,
+      slowSignalSymbols: slowSignalSymbols ?? this.slowSignalSymbols,
+      slowSignalPercent: slowSignalPercent ?? this.slowSignalPercent,
       themeMode: themeMode ?? this.themeMode,
       language: language ?? this.language,
       revealAnswersDuringTest:
@@ -538,6 +565,16 @@ KochState _kochFromJson(Map<String, Object?> json) {
     wpm: wpm,
     highAccuracyStreak: streak,
   );
+}
+
+Set<String> _slowSymbols(Object? value) {
+  if (value is! List) return const {'=', '+'};
+  final result = <String>{};
+  for (final item in value) {
+    final symbol = normalizeCustomSymbol(item.toString());
+    if (symbol != null) result.add(symbol);
+  }
+  return result;
 }
 
 Map<String, Object?> _map(Object? value) {

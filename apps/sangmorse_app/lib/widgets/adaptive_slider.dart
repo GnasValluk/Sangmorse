@@ -20,6 +20,7 @@ class AdaptiveSlider extends StatelessWidget {
     required this.min,
     required this.max,
     required this.onChanged,
+    this.onChangeEnd,
     this.divisions,
     this.unit = '',
     this.decimals = 0,
@@ -45,6 +46,9 @@ class AdaptiveSlider extends StatelessWidget {
 
   /// Called with a new raw value. When `null` the control is disabled.
   final ValueChanged<double>? onChanged;
+
+  /// Called once when the learner releases the slider.
+  final ValueChanged<double>? onChangeEnd;
 
   /// Optional slider divisions, matching [Slider.divisions].
   final int? divisions;
@@ -129,6 +133,7 @@ class AdaptiveSlider extends StatelessWidget {
       divisions: divisions,
       label: display,
       onChanged: onChanged,
+      onChangeEnd: onChangeEnd,
     );
     final valueButton = _ValueButton(
       key: valueKey,

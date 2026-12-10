@@ -62,6 +62,41 @@ void main() {
 
       expect(dien.summary, '10 từ · 2 nhóm · 5 từ/nhóm');
     });
+
+    test('preserveFraming keeps only the markers the learner typed', () {
+      final both = BanDien.fromInput('= PARIS +', preserveFraming: true);
+      expect(both.hasStartMarker, isTrue);
+      expect(both.hasEndMarker, isTrue);
+      expect(both.playable, '= PARIS +');
+
+      final startOnly = BanDien.fromInput('= PARIS', preserveFraming: true);
+      expect(startOnly.hasStartMarker, isTrue);
+      expect(startOnly.hasEndMarker, isFalse);
+      expect(startOnly.playable, '= PARIS');
+
+      final endOnly = BanDien.fromInput('PARIS +', preserveFraming: true);
+      expect(endOnly.hasStartMarker, isFalse);
+      expect(endOnly.hasEndMarker, isTrue);
+      expect(endOnly.playable, 'PARIS +');
+
+      final none = BanDien.fromInput('PARIS', preserveFraming: true);
+      expect(none.playable, 'PARIS');
+    });
+
+    test('legacy mode always frames even when markers are typed', () {
+      final dien = BanDien.fromInput('= PARIS +');
+
+      expect(dien.hasStartMarker, isTrue);
+      expect(dien.hasEndMarker, isTrue);
+      expect(dien.playable, '= PARIS +');
+    });
+
+    test('normalize can keep the framing markers', () {
+      final dien = BanDien.normalize('= PARISPARIS +', preserveFraming: true);
+
+      expect(dien.body, 'PARIS PARIS');
+      expect(dien.playable, '= PARIS PARIS +');
+    });
   });
 
   group('stripBanDienFraming', () {
