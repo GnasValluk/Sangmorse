@@ -322,6 +322,21 @@ ScheduleResult scheduleText(
   return schedule(encode(text, alphabet: alphabet), config);
 }
 
+/// Start time of [characterIndex] on the [schedule] timeline.
+///
+/// The returned duration is the end of the gap that precedes the character,
+/// i.e. the moment its first mark starts. Returns `null` when the schedule does
+/// not contain that character index.
+Duration? characterStartTime(ScheduleResult schedule, int characterIndex) {
+  if (characterIndex < 0) return null;
+  var elapsed = Duration.zero;
+  for (final segment in schedule.segments) {
+    if (segment.characterIndex == characterIndex) return elapsed;
+    elapsed += segment.duration;
+  }
+  return null;
+}
+
 final class _Piece {
   const _Piece(this.element, this.millis);
 

@@ -39,4 +39,63 @@ void main() {
     expect(first, greaterThan(0));
     expect(schedule.segments[first].characterIndex, 1);
   });
+
+  test('next character and gap wait follow the live timeline', () {
+    final tracker = PlaybackTracker();
+    addTearDown(tracker.dispose);
+    final schedule = scheduleText(
+      '= E +',
+      TimingConfig(wpm: 20, includeTrailingWordGap: false),
+    );
+
+    tracker.start(schedule);
+
+    expect(tracker.nextCharacterIndex, 1);
+    final wait = tracker.timeUntilNextCharacterStarts;
+    final start = characterStartTime(schedule, 1)!;
+    expect(wait, isNotNull);
+    expect(wait!, greaterThan(Duration.zero));
+    // From the very start of the transmission the wait is the start time of
+    // the second character, minus the microseconds that have already elapsed.
+    expect(wait, lessThanOrEqualTo(start));
+    expect(wait, greaterThan(start - const Duration(milliseconds: 50)));
+  });
+
+  test('translates the next character to the global index after a resume', () {
+    final tracker = PlaybackTracker();
+    addTearDown(tracker.dispose);
+    final schedule = scheduleText(
+      'IS PARIS +',
+      TimingConfig(wpm: 20, includeTrailingWordGap: false),
+    );
+
+    // The message was resumed at its fifth character, so the schedule's own
+    // indices start at zero while the full text keeps counting from four.
+    tracker.start(schedule, characterOffset: 4);
+
+    expect(tracker.characterIndex, 4);
+    expect(tracker.character, 'I');
+    expect(tracker.nextCharacterIndex, 5);
+    final start = characterStartTime(schedule, 1)!;
+    final wait = tracker.timeUntilNextCharacterStarts!;
+    expect(wait, lessThanOrEqualTo(start));
+    expect(wait, greaterThan(start - const Duration(milliseconds: 50)));
+  });
+
+  test('can start part-way through a schedule without losing the index', () {
+    final tracker = PlaybackTracker();
+    addTearDown(tracker.dispose);
+    final schedule = scheduleText(
+      '= E +',
+      TimingConfig(wpm: 20, includeTrailingWordGap: false),
+    );
+
+    tracker.start(schedule, startCharacter: 2);
+
+    expect(tracker.isTracking, isTrue);
+    expect(tracker.characterIndex, 2);
+    expect(tracker.character, '+');
+    expect(tracker.nextCharacterIndex, isNull);
+    expect(tracker.timeUntilNextCharacterStarts, isNull);
+  });
 }

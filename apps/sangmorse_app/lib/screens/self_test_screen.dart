@@ -232,27 +232,27 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
     );
   }
 
-  /// Resumes the running test at the character currently being keyed, using
-  /// the new speed or tone instead of replaying from the first character.
+  /// Changes speed or tone at the next character gap instead of replaying the
+  /// character that is already sounding.
   ///
-  /// The old voice keeps sounding while the replacement renders, then swaps in
-  /// at the character boundary, so the change has no silent gap.
+  /// The player asks [liveHandover] again after rendering, so a slow render
+  /// skips ahead to the real gap. The highlighted character stays visible until
+  /// the replacement takes over.
   Future<void> _resumeFromCurrent() async {
     final target = _target;
     if (!_playingAudio || target == null) return;
-    final index = _playback.characterIndex;
-    if (index == null) return;
+    final next = _playback.nextCharacterIndex;
+    if (next == null) return;
     final playable = _dienFor(target).playable;
-    final position = _characterRuneOffset(playable, index);
+    final position = _characterRuneOffset(playable, next);
     if (position == null) return;
     final remaining = playable.substring(position);
     if (remaining.trim().isEmpty) return;
-    _playTimer?.cancel();
     await _startPlayback(
       text: remaining,
       playable: remaining,
       preserveFraming: true,
-      characterOffset: index,
+      characterOffset: next,
       transition: true,
     );
   }
@@ -265,15 +265,19 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
     bool transition = false,
   }) async {
     final generation = ++_playGeneration;
-    _playTimer?.cancel();
-    _playback.stop();
+    if (!transition) {
+      _playTimer?.cancel();
+      // Keep the tracker and the old timer running during a live change so the
+      // highlighted character does not blink out while the new voice renders.
+      _playback.stop();
+    }
     final schedule = scheduleText(playable, _timing, alphabet: _alphabet);
     setState(() {
       _playingAudio = true;
       _error = null;
     });
     try {
-      await widget.player.play(
+      final startedAt = await widget.player.play(
         text: text,
         wpm: _wpm,
         frequencyHz: _tone,
@@ -283,7 +287,55 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
         slowSignals: _activeSlowSignals,
         slowSignalPercent: _activeSlowPercent,
         transition: transition,
+        startCharacter: characterOffset,
+        liveHandover: transition
+            ? () {
+                final next = _playback.nextCharacterIndex;
+                final wait = _playback.timeUntilNextCharacterStarts;
+                if (next == null || wait == null) return null;
+                final local = next - characterOffset;
+                if (local < 0) {
+                  return LiveHandover(startCharacter: next, delay: wait);
+                }
+                final offset = characterStartTime(schedule, local);
+                if (offset == null) return null;
+                return LiveHandover(
+                  startCharacter: next,
+                  delay: wait,
+                  offset: offset,
+                );
+              }
+            : null,
       );
+      if (!mounted || generation != _playGeneration) return;
+      if (startedAt == null) {
+        // A live replacement can discover that the old voice already reached
+        // the last character. Never leave the UI stuck in the playing state.
+        if (transition && !_playback.isTracking) {
+          _playTimer?.cancel();
+          setState(() => _playingAudio = false);
+        }
+        return;
+      }
+      final localStart = (startedAt - characterOffset).clamp(
+        0,
+        schedule.characterCount,
+      );
+      _playback.start(
+        schedule,
+        characterOffset: characterOffset,
+        startCharacter: localStart,
+      );
+      _playTimer?.cancel();
+      final startTime =
+          characterStartTime(schedule, localStart) ?? Duration.zero;
+      _playTimer = Timer(
+        schedule.totalDuration - startTime + const Duration(milliseconds: 200),
+        () {
+          if (mounted) setState(() => _playingAudio = false);
+        },
+      );
+      return;
     } on MorseAudioException catch (error) {
       if (generation != _playGeneration) return;
       logEvent('self_test.play_failed', error.cause ?? error);
@@ -311,14 +363,6 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
       });
       return;
     }
-    if (!mounted || generation != _playGeneration) return;
-    _playback.start(schedule, characterOffset: characterOffset);
-    _playTimer = Timer(
-      schedule.totalDuration + const Duration(milliseconds: 200),
-      () {
-        if (mounted) setState(() => _playingAudio = false);
-      },
-    );
   }
 
   /// Stops the still-sounding voice if a live replacement could not start.

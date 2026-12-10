@@ -11,13 +11,15 @@ Mọi thay đổi đáng chú ý được ghi ở đây bằng cả tiếng Anh 
 ### Added / Thêm mới
 
 - **Live speed and tone controls** — once a transmission starts, speed and tone
-  sliders appear under the bản điện box. Moving them resumes playback at the
-  character currently being keyed instead of restarting from the beginning. The
-  timed self-test has the same two sliders next to the answer-reveal option.
+  sliders appear under the bản điện box. Moving them prepares the new audio in
+  the background and hands over at the next character gap instead of restarting
+  from the beginning. The timed self-test has the same two sliders next to the
+  answer-reveal option.
   **Chỉnh tốc độ và âm sắc trực tiếp** — khi bản điện bắt đầu phát, hai thanh
-  trượt tốc độ và âm sắc hiện ngay dưới ô bản điện. Kéo thanh trượt sẽ phát tiếp
-  từ ký tự đang đọc thay vì quay lại từ đầu. Bài tự kiểm tra hẹn giờ cũng có hai
-  thanh trượt này cạnh tùy chọn hiện đáp án.
+  trượt tốc độ và âm sắc hiện ngay dưới ô bản điện. Kéo thanh trượt sẽ dựng sẵn
+  âm thanh mới và chuyển sang ở khoảng nghỉ giữa hai ký tự kế tiếp thay vì quay
+  lại từ đầu. Bài tự kiểm tra hẹn giờ cũng có hai thanh trượt này cạnh tùy chọn
+  hiện đáp án.
 - **Signal slowdown settings** — a new “Làm chậm tín hiệu” section stretches
   selected symbols while gaps between characters keep the chosen speed. It is on
   by default for `=` and `+` at 50%, adjustable from 0–80%, and any symbol can be
@@ -47,18 +49,29 @@ Mọi thay đổi đáng chú ý được ghi ở đây bằng cả tiếng Anh 
 - **Answers are visible during self-tests by default** — the personal option now
   starts enabled.
   **Mặc định hiện đáp án trong lúc thi** — tùy chọn cá nhân nay bật sẵn.
-- Version bumped to `0.2.0+11`.
-  Nâng phiên bản lên `0.2.0+11`.
+- Version bumped to `0.2.0+12`.
+  Nâng phiên bản lên `0.2.0+12`.
 
 ### Fixed / Sửa lỗi
 
+- **Live changes wait for the next gap** — moving the speed or tone slider no
+  longer replays the character that is already sounding. The replacement is
+  prepared while the old voice keeps playing and starts at the next
+  inter-character gap. If rendering crosses a boundary, playback skips ahead to
+  the real gap instead of repeating a character, and the highlight stays on the
+  current character until the new voice takes over.
+  **Chỉnh trực tiếp đợi đến khoảng nghỉ** — kéo thanh tốc độ hoặc âm sắc không
+  còn phát lại ký tự đang đọc. Bản mới được dựng trong lúc tín hiệu cũ vẫn kêu và
+  bắt đầu ở khoảng nghỉ giữa hai ký tự kế tiếp. Nếu việc dựng vượt qua một mốc
+  ký tự, bản phát nhảy tới đúng khoảng nghỉ thật thay vì lặp lại ký tự, và ký tự
+  đang đọc vẫn nhấp nháy cho tới khi bản mới tiếp quản.
 - **Smooth live speed and tone changes** — changing speed or tone during playback
   now renders the replacement while the current signal is still sounding, then
-  swaps it in at the same character. Playback no longer goes silent or stutters
-  at the moment of adjustment.
+  hands over at the next character gap. Playback no longer goes silent or
+  stutters at the moment of adjustment.
   **Đổi tốc độ và âm sắc mượt hơn** — khi chỉnh tốc độ hoặc âm sắc lúc đang phát,
-  bản mới được dựng trong lúc tín hiệu cũ vẫn kêu rồi thay vào đúng ký tự đang
-  đọc. Bản phát không còn bị im lặng hay khựng khi vừa chỉnh.
+  bản mới được dựng trong lúc tín hiệu cũ vẫn kêu rồi chuyển sang ở khoảng nghỉ
+  kế tiếp. Bản phát không còn bị im lặng hay khựng khi vừa chỉnh.
 
 ## [0.1.9] — 2026-12-09
 

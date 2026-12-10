@@ -19,6 +19,8 @@ final class FakeMorsePlayer implements MorsePlayer {
   final List<Set<String>> playedSlowSignals = [];
   final List<double> playedSlowSignalPercents = [];
   final List<bool> playedTransitions = [];
+  final List<int> playedStartCharacters = [];
+  final List<int?> playedStartedAt = [];
   final List<({String label, String pattern})> patterns = [];
   final List<({double frequencyHz, double amplitude, Duration duration})>
   tones = [];
@@ -28,8 +30,11 @@ final class FakeMorsePlayer implements MorsePlayer {
   bool get stopped => stopCount > 0;
   bool disposed = false;
 
+  /// When set, [play] waits for it before reporting that audio started.
+  Completer<void>? playGate;
+
   @override
-  Future<void> play({
+  Future<int?> play({
     required String text,
     required double wpm,
     required double frequencyHz,
@@ -41,7 +46,10 @@ final class FakeMorsePlayer implements MorsePlayer {
     Set<String> slowSignals = const {},
     double slowSignalPercent = 0,
     bool transition = false,
+    int startCharacter = 0,
+    LiveHandover? Function()? liveHandover,
   }) async {
+    await playGate?.future;
     played.add(text);
     playedStyles.add(numeralStyle);
     playedAlphabets.add(alphabet);
@@ -49,6 +57,18 @@ final class FakeMorsePlayer implements MorsePlayer {
     playedSlowSignals.add(slowSignals);
     playedSlowSignalPercents.add(slowSignalPercent);
     playedTransitions.add(transition);
+    playedStartCharacters.add(startCharacter);
+    var startedAt = startCharacter;
+    if (transition && liveHandover != null) {
+      final handover = liveHandover();
+      if (handover == null) {
+        playedStartedAt.add(null);
+        return null;
+      }
+      startedAt = handover.startCharacter;
+    }
+    playedStartedAt.add(startedAt);
+    return startedAt;
   }
 
   @override

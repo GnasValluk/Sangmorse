@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:morse_core/morse_core.dart';
@@ -264,6 +266,50 @@ void main() {
     expect(player.played, hasLength(2));
     expect(player.playedTransitions, [false, true]);
     expect(player.stopCount, 0);
+    expect(player.playedStartCharacters.last, 1);
+    expect(player.playedStartedAt.last, 1);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('live speed change keeps the character highlighted', (
+    tester,
+  ) async {
+    final controller = _controller();
+    await controller.load();
+    final player = FakeMorsePlayer();
+    await _pump(tester, MorsePlayerFixture(player, controller));
+
+    await tester.tap(find.byKey(const Key('selfTestStart')));
+    await tester.pump();
+    expect(find.textContaining('Đang phát ký tự'), findsOneWidget);
+
+    // Hold the replacement open as if its render were still running.
+    final gate = Completer<void>();
+    player.playGate = gate;
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('selfTestLiveControls')),
+        matching: find.textContaining('WPM'),
+      ),
+    );
+    await tester.pump();
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      '25',
+    );
+    await tester.tap(find.text('Áp dụng'));
+    await tester.pump();
+
+    // The old tracker must keep blinking while the new voice renders.
+    expect(find.textContaining('Đang phát ký tự'), findsOneWidget);
+
+    gate.complete();
+    await tester.pump();
+    expect(find.textContaining('Đang phát ký tự'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });

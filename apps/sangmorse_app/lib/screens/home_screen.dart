@@ -262,8 +262,12 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
 
-    _uiTimer?.cancel();
-    _playback.stop();
+    if (!transition) {
+      _uiTimer?.cancel();
+      // Keep the tracker and the old timer running during a live change: the
+      // highlighted character must stay visible until the new voice takes over.
+      _playback.stop();
+    }
     final schedule = scheduleText(
       dien.playable,
       _timing,
@@ -274,7 +278,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _isPlaying = true;
     });
     try {
-      await _player.play(
+      final startedAt = await _player.play(
         text: preserveFraming ? dien.playable : dien.body,
         wpm: _wpm,
         frequencyHz: _tone,
@@ -285,7 +289,55 @@ class _HomeScreenState extends State<HomeScreen> {
         slowSignals: _slowSignalsEnabled ? _slowSignalSymbols : const {},
         slowSignalPercent: _slowSignalsEnabled ? _slowSignalPercent : 0,
         transition: transition,
+        startCharacter: characterOffset,
+        liveHandover: transition
+            ? () {
+                final next = _playback.nextCharacterIndex;
+                final wait = _playback.timeUntilNextCharacterStarts;
+                if (next == null || wait == null) return null;
+                final local = next - characterOffset;
+                if (local < 0) {
+                  return LiveHandover(startCharacter: next, delay: wait);
+                }
+                final offset = characterStartTime(schedule, local);
+                if (offset == null) return null;
+                return LiveHandover(
+                  startCharacter: next,
+                  delay: wait,
+                  offset: offset,
+                );
+              }
+            : null,
       );
+      if (!mounted || generation != _playGeneration) return;
+      if (startedAt == null) {
+        // A live replacement can discover that the old voice already reached
+        // the last character. Never leave the UI stuck in the playing state.
+        if (transition && !_playback.isTracking) {
+          _uiTimer?.cancel();
+          setState(() => _isPlaying = false);
+        }
+        return;
+      }
+      final localStart = (startedAt - characterOffset).clamp(
+        0,
+        schedule.characterCount,
+      );
+      _playback.start(
+        schedule,
+        characterOffset: characterOffset,
+        startCharacter: localStart,
+      );
+      _uiTimer?.cancel();
+      final startTime =
+          characterStartTime(schedule, localStart) ?? Duration.zero;
+      _uiTimer = Timer(
+        schedule.totalDuration - startTime + const Duration(milliseconds: 250),
+        () {
+          if (mounted) setState(() => _isPlaying = false);
+        },
+      );
+      return;
     } on MorseAudioException catch (error) {
       if (generation != _playGeneration) return;
       logEvent('home.play_failed', error.cause ?? error);
@@ -312,14 +364,6 @@ class _HomeScreenState extends State<HomeScreen> {
       });
       return;
     }
-    if (!mounted || generation != _playGeneration) return;
-    _playback.start(schedule, characterOffset: characterOffset);
-    _uiTimer = Timer(
-      schedule.totalDuration + const Duration(milliseconds: 250),
-      () {
-        if (mounted) setState(() => _isPlaying = false);
-      },
-    );
   }
 
   Future<void> _stop() async {
@@ -362,26 +406,26 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() => _tone = value);
   }
 
-  /// Resumes playback at the character currently being keyed, using the new
-  /// speed or tone instead of starting the whole transmission again.
+  /// Changes speed or tone at the next character gap instead of restarting the
+  /// character that is already sounding.
   ///
-  /// The old voice keeps playing while the replacement renders, then the player
-  /// swaps it in at the character boundary, so the change does not leave a
-  /// silent gap.
+  /// Everything is prepared while the old voice keeps playing. The player asks
+  /// [liveHandover] again after rendering, so a slow render skips ahead to the
+  /// real gap and never repeats a character. The highlight therefore stays on
+  /// the current character until the new voice takes over.
   Future<void> _resumeFromCurrent() async {
     if (!_isPlaying) return;
-    final index = _playback.characterIndex;
-    if (index == null) return;
+    final next = _playback.nextCharacterIndex;
+    if (next == null) return;
     final playable = _dien.playable;
-    final position = _characterRuneOffset(playable, index);
+    final position = _characterRuneOffset(playable, next);
     if (position == null) return;
     final remaining = playable.substring(position);
     if (remaining.trim().isEmpty) return;
-    _uiTimer?.cancel();
     await _play(
       remaining,
       preserveFraming: true,
-      characterOffset: index,
+      characterOffset: next,
       transition: true,
     );
   }

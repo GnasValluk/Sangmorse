@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:morse_core/morse_core.dart';
@@ -110,6 +112,48 @@ void main() {
     expect(player.played, hasLength(2));
     expect(player.playedTransitions, [false, true]);
     expect(player.stopCount, 0);
+    // The prepared voice starts at the next character, not the one already
+    // sounding.
+    expect(player.playedStartCharacters.last, 1);
+    expect(player.playedStartedAt.last, 1);
+  });
+
+  testWidgets('live speed change keeps the current character highlighted', (
+    tester,
+  ) async {
+    final player = FakeMorsePlayer();
+    await _pumpApp(tester, player);
+
+    await tester.tap(find.byKey(const Key('playButton')));
+    await tester.pump();
+    expect(find.textContaining('Đang phát ký tự'), findsOneWidget);
+
+    // Hold the replacement open as if its render were still running.
+    final gate = Completer<void>();
+    player.playGate = gate;
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('liveWpmSlider')),
+        matching: find.textContaining('WPM'),
+      ),
+    );
+    await tester.pump();
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      '25',
+    );
+    await tester.tap(find.text('Áp dụng'));
+    await tester.pump();
+
+    // The old tracker must keep blinking while the new voice renders.
+    expect(find.textContaining('Đang phát ký tự'), findsOneWidget);
+
+    gate.complete();
+    await tester.pump();
+    expect(find.textContaining('Đang phát ký tự'), findsOneWidget);
   });
 
   testWidgets('stop button asks the player to stop', (tester) async {

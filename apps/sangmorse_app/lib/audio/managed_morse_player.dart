@@ -39,7 +39,7 @@ final class ManagedMorsePlayer implements MorsePlayer {
   int _generation = 0;
 
   @override
-  Future<void> play({
+  Future<int?> play({
     required String text,
     required double wpm,
     required double frequencyHz,
@@ -51,6 +51,8 @@ final class ManagedMorsePlayer implements MorsePlayer {
     Set<String> slowSignals = const {},
     double slowSignalPercent = 0,
     bool transition = false,
+    int startCharacter = 0,
+    LiveHandover? Function()? liveHandover,
   }) {
     final dien = BanDien.fromInput(
       text,
@@ -82,6 +84,8 @@ final class ManagedMorsePlayer implements MorsePlayer {
         slowSignals: slowSignals,
         slowSignalPercent: slowSignalPercent,
         transition: transition,
+        startCharacter: startCharacter,
+        liveHandover: liveHandover,
       ),
     );
   }
@@ -134,12 +138,13 @@ final class ManagedMorsePlayer implements MorsePlayer {
   @override
   void setRadioConfig(RadioConfig config) => _inner.setRadioConfig(config);
 
-  Future<void> _run(Duration duration, Future<void> Function() action) async {
+  Future<T> _run<T>(Duration duration, Future<T> Function() action) async {
     final generation = ++_generation;
     _releaseTimer?.cancel();
     await _activateBestEffort();
+    final T result;
     try {
-      await action();
+      result = await action();
     } on Object {
       await _release(generation);
       rethrow;
@@ -148,6 +153,7 @@ final class ManagedMorsePlayer implements MorsePlayer {
     _releaseTimer = Timer(duration + _tail, () {
       unawaited(_release(generation));
     });
+    return result;
   }
 
   Future<void> _activateBestEffort() async {

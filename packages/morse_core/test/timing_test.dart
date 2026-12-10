@@ -67,6 +67,24 @@ void main() {
       expect(result.segments, isEmpty);
       expect(result.totalDuration, Duration.zero);
     });
+
+    test('characterStartTime reports the gap before each character', () {
+      final result = scheduleText('PARIS', TimingConfig(wpm: 20));
+
+      expect(characterStartTime(result, 0), Duration.zero);
+
+      // The second character starts after the first one and its 3-unit gap.
+      final second = characterStartTime(result, 1);
+      expect(second, isNotNull);
+      expect(second, greaterThan(Duration.zero));
+      final firstCharEnd = result.segments
+          .takeWhile((segment) => segment.characterIndex != 1)
+          .fold(Duration.zero, (sum, segment) => sum + segment.duration);
+      expect(second, firstCharEnd);
+
+      expect(characterStartTime(result, 5), isNull);
+      expect(characterStartTime(result, -1), isNull);
+    });
   });
 
   group('WPM / CPM conversion', () {

@@ -20,6 +20,32 @@ final class MorseAudioException implements Exception {
   String toString() => userMessage;
 }
 
+/// Where a live replacement takes over from the voice that is playing.
+///
+/// A speed or tone change must not restart the character that is already
+/// sounding. The player asks for a handover after it has rendered the
+/// replacement, so the answer is based on the real playback position.
+final class LiveHandover {
+  /// Creates a handover plan.
+  const LiveHandover({
+    required this.startCharacter,
+    required this.delay,
+    this.offset = Duration.zero,
+  });
+
+  /// Global (framed text) index of the first character to play.
+  final int startCharacter;
+
+  /// How long the current voice should keep sounding before the swap.
+  final Duration delay;
+
+  /// Position inside the prepared audio where playback starts.
+  ///
+  /// This skips characters that finished keying while the replacement was
+  /// still rendering, so they are never heard twice.
+  final Duration offset;
+}
+
 /// Plays Morse messages for the app.
 abstract interface class MorsePlayer {
   /// Renders and plays a bản điện from [text].
@@ -37,9 +63,14 @@ abstract interface class MorsePlayer {
   ///
   /// Set [transition] when replacing audio that is already playing, such as a
   /// live speed or tone change. The new message renders while the old voice
-  /// keeps sounding, then swaps in at the character boundary. Without it the
-  /// old voice stops first and the learner hears a gap while rendering.
-  Future<void> play({
+  /// keeps sounding, then [liveHandover] is asked where to swap. The
+  /// replacement starts at the next character gap, never by replaying the
+  /// character already being keyed. [startCharacter] is the global index of the
+  /// first character in [text].
+  ///
+  /// Returns the global character index the voice started at, or `null` when a
+  /// live replacement was superseded or had no characters left to play.
+  Future<int?> play({
     required String text,
     required double wpm,
     required double frequencyHz,
@@ -51,6 +82,8 @@ abstract interface class MorsePlayer {
     Set<String> slowSignals = const {},
     double slowSignalPercent = 0,
     bool transition = false,
+    int startCharacter = 0,
+    LiveHandover? Function()? liveHandover,
   });
 
   /// Renders and plays a raw Morse [pattern] (dots and dashes).
@@ -108,7 +141,7 @@ final class SoLoudMorsePlayer implements MorsePlayer {
   void setRadioConfig(RadioConfig config) => _radio = config;
 
   @override
-  Future<void> play({
+  Future<int?> play({
     required String text,
     required double wpm,
     required double frequencyHz,
@@ -120,6 +153,8 @@ final class SoLoudMorsePlayer implements MorsePlayer {
     Set<String> slowSignals = const {},
     double slowSignalPercent = 0,
     bool transition = false,
+    int startCharacter = 0,
+    LiveHandover? Function()? liveHandover,
   }) {
     final dien = BanDien.fromInput(
       text,
@@ -132,21 +167,26 @@ final class SoLoudMorsePlayer implements MorsePlayer {
         'Bản điện không có nội dung. Hãy nhập ký tự rồi phát lại.',
       );
     }
-    return _playRequest({
-      'kind': 'text',
-      'text': text,
-      'numeralStyle': numeralStyle.name,
-      'codes': dien.alphabet.codes,
-      'alphabetName': dien.alphabet.name,
-      'preserveFraming': preserveFraming,
-      'slowSignals': slowSignals.toList(),
-      'slowSignalPercent': slowSignalPercent,
-      'wpm': wpm,
-      'farnsworthWpm': farnsworthWpm,
-      'frequencyHz': frequencyHz,
-      'amplitude': amplitude,
-      'radio': _radioRequest(),
-    }, transition: transition);
+    return _playRequest(
+      {
+        'kind': 'text',
+        'text': text,
+        'numeralStyle': numeralStyle.name,
+        'codes': dien.alphabet.codes,
+        'alphabetName': dien.alphabet.name,
+        'preserveFraming': preserveFraming,
+        'slowSignals': slowSignals.toList(),
+        'slowSignalPercent': slowSignalPercent,
+        'wpm': wpm,
+        'farnsworthWpm': farnsworthWpm,
+        'frequencyHz': frequencyHz,
+        'amplitude': amplitude,
+        'radio': _radioRequest(),
+      },
+      transition: transition,
+      startCharacter: startCharacter,
+      liveHandover: liveHandover,
+    );
   }
 
   @override
@@ -209,9 +249,11 @@ final class SoLoudMorsePlayer implements MorsePlayer {
     };
   }
 
-  Future<void> _playRequest(
+  Future<int?> _playRequest(
     Map<String, Object?> request, {
     bool transition = false,
+    int startCharacter = 0,
+    LiveHandover? Function()? liveHandover,
   }) async {
     final generation = ++_generation;
     // Stop the previous voice immediately so a new tap never plays on top of
@@ -234,8 +276,13 @@ final class SoLoudMorsePlayer implements MorsePlayer {
         cause: error,
       );
     }
-    if (generation != _generation) return;
-    await _playWavBytes(wav, generation);
+    if (generation != _generation) return null;
+    return _playWavBytes(
+      wav,
+      generation,
+      startCharacter: startCharacter,
+      liveHandover: transition ? liveHandover : null,
+    );
   }
 
   /// Renders [request] on a worker isolate. `compute` falls back to the
@@ -244,7 +291,12 @@ final class SoLoudMorsePlayer implements MorsePlayer {
     return compute(_renderWavSync, request);
   }
 
-  Future<void> _playWavBytes(Uint8List wav, int generation) async {
+  Future<int?> _playWavBytes(
+    Uint8List wav,
+    int generation, {
+    int startCharacter = 0,
+    LiveHandover? Function()? liveHandover,
+  }) async {
     try {
       validateWav16(wav, label: 'sangmorse');
     } on FormatException catch (error) {
@@ -256,7 +308,7 @@ final class SoLoudMorsePlayer implements MorsePlayer {
     }
 
     await _ensureInitialized();
-    if (generation != _generation) return;
+    if (generation != _generation) return null;
 
     final name = 'sangmorse_${DateTime.now().microsecondsSinceEpoch}.wav';
     try {
@@ -271,15 +323,68 @@ final class SoLoudMorsePlayer implements MorsePlayer {
         // A newer tap superseded this render before it started. The source
         // never played, so autoDispose will not release it; do it here.
         await _disposeQuietly(source);
-        return;
+        return null;
+      }
+
+      var startedAt = startCharacter;
+      LiveHandover? handover;
+      final Stopwatch? waitingSince;
+      if (liveHandover != null) {
+        // Ask only now, after rendering and loading, so the answer reflects
+        // the real playback position. Rendering may have taken long enough to
+        // pass one or more character boundaries.
+        handover = liveHandover();
+        if (handover == null) {
+          // Playback reached the final character; let the current voice finish.
+          await _disposeQuietly(source);
+          return null;
+        }
+        startedAt = handover.startCharacter;
+        waitingSince = Stopwatch()..start();
+      } else {
+        waitingSince = null;
+      }
+
+      // Prepare the replacement paused and seek past characters that finished
+      // while it rendered. The old voice keeps sounding until the gap, then the
+      // new one only has to be unmuted. Nothing is replayed.
+      final handle = SoLoud.instance.play(source, paused: true);
+      if (handover != null && handover.offset > Duration.zero) {
+        try {
+          SoLoud.instance.seek(handle, handover.offset);
+        } on Object catch (error) {
+          // Seeking an exotic source is best effort; playing from its start is
+          // still better than dropping the live change.
+          logEvent('audio.seek_failed', error);
+        }
+      }
+      if (generation != _generation) {
+        await _stopHandle(handle);
+        await _disposeQuietly(source);
+        return null;
+      }
+      if (handover != null) {
+        final remaining =
+            handover.delay - (waitingSince?.elapsed ?? Duration.zero);
+        if (remaining > Duration.zero) {
+          await Future<void>.delayed(remaining);
+          if (generation != _generation) {
+            await _stopHandle(handle);
+            await _disposeQuietly(source);
+            return null;
+          }
+        }
       }
       await _stopVoice();
       if (generation != _generation) {
+        await _stopHandle(handle);
         await _disposeQuietly(source);
-        return;
+        return null;
       }
-      _handle = SoLoud.instance.play(source);
+      _handle = handle;
+      SoLoud.instance.setPause(handle, false);
       logEvent('audio.play', '${wav.length} bytes');
+      return startedAt;
     } on SoLoudFileLoadFailedException catch (error) {
       logEvent('audio.load_failed', error);
       throw MorseAudioException(
@@ -316,8 +421,14 @@ final class SoLoudMorsePlayer implements MorsePlayer {
   Future<void> _stopVoice() async {
     final handle = _handle;
     _handle = null;
-    if (handle == null || !_initialized) return;
-    if (!SoLoud.instance.getIsValidVoiceHandle(handle)) return;
+    if (handle == null) return;
+    await _stopHandle(handle);
+  }
+
+  Future<void> _stopHandle(SoundHandle handle) async {
+    if (!_initialized || !SoLoud.instance.getIsValidVoiceHandle(handle)) {
+      return;
+    }
     await SoLoud.instance.stop(handle);
   }
 
