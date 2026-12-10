@@ -50,6 +50,7 @@ final class ManagedMorsePlayer implements MorsePlayer {
     bool preserveFraming = false,
     Set<String> slowSignals = const {},
     double slowSignalPercent = 0,
+    bool transition = false,
   }) {
     final dien = BanDien.fromInput(
       text,
@@ -80,6 +81,7 @@ final class ManagedMorsePlayer implements MorsePlayer {
         preserveFraming: preserveFraming,
         slowSignals: slowSignals,
         slowSignalPercent: slowSignalPercent,
+        transition: transition,
       ),
     );
   }

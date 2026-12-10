@@ -83,6 +83,7 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
   int _durationSeconds = 0;
   Timer? _ticker;
   Timer? _playTimer;
+  int _playGeneration = 0;
   final PlaybackTracker _playback = PlaybackTracker();
   bool _settingsSynced = false;
   bool _revealDuring = false;
@@ -164,6 +165,7 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
   void _start() {
     _ticker?.cancel();
     _playTimer?.cancel();
+    ++_playGeneration;
     _playback.stop();
     final settings = widget.progress?.data.settings;
     if (settings != null) {
@@ -232,6 +234,9 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
 
   /// Resumes the running test at the character currently being keyed, using
   /// the new speed or tone instead of replaying from the first character.
+  ///
+  /// The old voice keeps sounding while the replacement renders, then swaps in
+  /// at the character boundary, so the change has no silent gap.
   Future<void> _resumeFromCurrent() async {
     final target = _target;
     if (!_playingAudio || target == null) return;
@@ -243,14 +248,12 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
     final remaining = playable.substring(position);
     if (remaining.trim().isEmpty) return;
     _playTimer?.cancel();
-    _playback.stop();
-    await widget.player.stop();
-    if (!mounted) return;
     await _startPlayback(
       text: remaining,
       playable: remaining,
       preserveFraming: true,
       characterOffset: index,
+      transition: true,
     );
   }
 
@@ -259,7 +262,9 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
     required String playable,
     required bool preserveFraming,
     int characterOffset = 0,
+    bool transition = false,
   }) async {
+    final generation = ++_playGeneration;
     _playTimer?.cancel();
     _playback.stop();
     final schedule = scheduleText(playable, _timing, alphabet: _alphabet);
@@ -277,9 +282,12 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
         preserveFraming: preserveFraming,
         slowSignals: _activeSlowSignals,
         slowSignalPercent: _activeSlowPercent,
+        transition: transition,
       );
     } on MorseAudioException catch (error) {
+      if (generation != _playGeneration) return;
       logEvent('self_test.play_failed', error.cause ?? error);
+      await _stopAfterTransitionFailure(transition);
       _playback.stop();
       if (!mounted) return;
       setState(() {
@@ -288,7 +296,9 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
       });
       return;
     } on Object catch (error) {
+      if (generation != _playGeneration) return;
       logEvent('self_test.play_failed', error);
+      await _stopAfterTransitionFailure(transition);
       _playback.stop();
       if (!mounted) return;
       final message = context.tr(
@@ -301,7 +311,7 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
       });
       return;
     }
-    if (!mounted) return;
+    if (!mounted || generation != _playGeneration) return;
     _playback.start(schedule, characterOffset: characterOffset);
     _playTimer = Timer(
       schedule.totalDuration + const Duration(milliseconds: 200),
@@ -309,6 +319,16 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
         if (mounted) setState(() => _playingAudio = false);
       },
     );
+  }
+
+  /// Stops the still-sounding voice if a live replacement could not start.
+  Future<void> _stopAfterTransitionFailure(bool transition) async {
+    if (!transition) return;
+    try {
+      await widget.player.stop();
+    } on Object {
+      // Best effort; the UI is already handling the playback error.
+    }
   }
 
   BanDien _dienFor(String target) => BanDien.fromGenerated(
@@ -342,6 +362,7 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
     if (target == null) return;
 
     _ticker?.cancel();
+    ++_playGeneration;
     _playback.stop();
     final input = BanDien.fromInput(
       _answer.text,
@@ -388,6 +409,7 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
   void _reset() {
     _ticker?.cancel();
     _playTimer?.cancel();
+    ++_playGeneration;
     _playback.stop();
     unawaited(widget.player.stop());
     setState(() {

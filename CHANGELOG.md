@@ -47,8 +47,18 @@ Mọi thay đổi đáng chú ý được ghi ở đây bằng cả tiếng Anh 
 - **Answers are visible during self-tests by default** — the personal option now
   starts enabled.
   **Mặc định hiện đáp án trong lúc thi** — tùy chọn cá nhân nay bật sẵn.
-- Version bumped to `0.2.0+10`.
-  Nâng phiên bản lên `0.2.0+10`.
+- Version bumped to `0.2.0+11`.
+  Nâng phiên bản lên `0.2.0+11`.
+
+### Fixed / Sửa lỗi
+
+- **Smooth live speed and tone changes** — changing speed or tone during playback
+  now renders the replacement while the current signal is still sounding, then
+  swaps it in at the same character. Playback no longer goes silent or stutters
+  at the moment of adjustment.
+  **Đổi tốc độ và âm sắc mượt hơn** — khi chỉnh tốc độ hoặc âm sắc lúc đang phát,
+  bản mới được dựng trong lúc tín hiệu cũ vẫn kêu rồi thay vào đúng ký tự đang
+  đọc. Bản phát không còn bị im lặng hay khựng khi vừa chỉnh.
 
 ## [0.1.9] — 2026-12-09
 

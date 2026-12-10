@@ -118,7 +118,10 @@ class AdaptiveSlider extends StatelessWidget {
         parse: _parse,
       ),
     );
-    if (result != null) change(result);
+    if (result != null) {
+      change(result);
+      onChangeEnd?.call(result);
+    }
   }
 
   @override

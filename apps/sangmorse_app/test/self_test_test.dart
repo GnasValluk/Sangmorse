@@ -231,6 +231,43 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('live speed change swaps to a new voice without stopping', (
+    tester,
+  ) async {
+    final controller = _controller();
+    await controller.load();
+    final player = FakeMorsePlayer();
+    await _pump(tester, MorsePlayerFixture(player, controller));
+
+    await tester.tap(find.byKey(const Key('selfTestStart')));
+    await tester.pump();
+    expect(player.played, hasLength(1));
+    expect(find.byKey(const Key('selfTestLiveControls')), findsOneWidget);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('selfTestLiveControls')),
+        matching: find.textContaining('WPM'),
+      ),
+    );
+    await tester.pump();
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      '25',
+    );
+    await tester.tap(find.text('Áp dụng'));
+    await tester.pump();
+
+    expect(player.played, hasLength(2));
+    expect(player.playedTransitions, [false, true]);
+    expect(player.stopCount, 0);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('the default exercise has 50 groups', (tester) async {
     tester.view.physicalSize = const Size(1000, 1400);
     tester.view.devicePixelRatio = 1;

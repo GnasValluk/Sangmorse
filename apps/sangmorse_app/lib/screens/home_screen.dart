@@ -67,6 +67,7 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _practiceTarget;
   ScoreReport? _report;
   Timer? _uiTimer;
+  int _playGeneration = 0;
   final PlaybackTracker _playback = PlaybackTracker();
 
   bool _radioEnabled = false;
@@ -239,7 +240,9 @@ class _HomeScreenState extends State<HomeScreen> {
     String text, {
     bool preserveFraming = false,
     int characterOffset = 0,
+    bool transition = false,
   }) async {
+    final generation = ++_playGeneration;
     final dien = BanDien.fromInput(
       text,
       numeralStyle: _numeralStyle,
@@ -247,6 +250,9 @@ class _HomeScreenState extends State<HomeScreen> {
       preserveFraming: preserveFraming,
     );
     if (!dien.hasContent) {
+      // A live change near the very end can leave only a framing marker to
+      // replay. Keep the current voice instead of flashing a validation error.
+      if (transition) return;
       setState(
         () => _error = context.tr(
           'Nhập bản điện trước khi phát.',
@@ -278,9 +284,12 @@ class _HomeScreenState extends State<HomeScreen> {
         preserveFraming: preserveFraming,
         slowSignals: _slowSignalsEnabled ? _slowSignalSymbols : const {},
         slowSignalPercent: _slowSignalsEnabled ? _slowSignalPercent : 0,
+        transition: transition,
       );
     } on MorseAudioException catch (error) {
+      if (generation != _playGeneration) return;
       logEvent('home.play_failed', error.cause ?? error);
+      await _stopAfterTransitionFailure(transition);
       _playback.stop();
       if (!mounted) return;
       setState(() {
@@ -289,7 +298,9 @@ class _HomeScreenState extends State<HomeScreen> {
       });
       return;
     } on Object catch (error) {
+      if (generation != _playGeneration) return;
       logEvent('home.play_failed', error);
+      await _stopAfterTransitionFailure(transition);
       _playback.stop();
       if (!mounted) return;
       setState(() {
@@ -301,7 +312,7 @@ class _HomeScreenState extends State<HomeScreen> {
       });
       return;
     }
-    if (!mounted) return;
+    if (!mounted || generation != _playGeneration) return;
     _playback.start(schedule, characterOffset: characterOffset);
     _uiTimer = Timer(
       schedule.totalDuration + const Duration(milliseconds: 250),
@@ -312,6 +323,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _stop() async {
+    ++_playGeneration;
     _uiTimer?.cancel();
     _playback.stop();
     await _player.stop();
@@ -337,23 +349,25 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _playComposer() =>
       _play(_messageController.text, preserveFraming: true);
 
-  /// Updates the live speed and, while playing, resumes from the same character.
+  /// Updates the live speed without persisting on every drag tick.
   void _setLiveWpm(double value) {
     setState(() {
       _wpm = value;
       if (_farnsworthWpm > value) _farnsworthWpm = value;
     });
-    _persistSettings();
   }
 
-  /// Updates the live tone and, while playing, resumes from the same character.
+  /// Updates the live tone without persisting on every drag tick.
   void _setLiveTone(double value) {
     setState(() => _tone = value);
-    _persistSettings();
   }
 
   /// Resumes playback at the character currently being keyed, using the new
   /// speed or tone instead of starting the whole transmission again.
+  ///
+  /// The old voice keeps playing while the replacement renders, then the player
+  /// swaps it in at the character boundary, so the change does not leave a
+  /// silent gap.
   Future<void> _resumeFromCurrent() async {
     if (!_isPlaying) return;
     final index = _playback.characterIndex;
@@ -364,10 +378,28 @@ class _HomeScreenState extends State<HomeScreen> {
     final remaining = playable.substring(position);
     if (remaining.trim().isEmpty) return;
     _uiTimer?.cancel();
-    _playback.stop();
-    await _player.stop();
-    if (!mounted) return;
-    await _play(remaining, preserveFraming: true, characterOffset: index);
+    await _play(
+      remaining,
+      preserveFraming: true,
+      characterOffset: index,
+      transition: true,
+    );
+  }
+
+  /// Persists the committed speed/tone and resumes if still playing.
+  Future<void> _commitLiveSettings() async {
+    _persistSettings();
+    await _resumeFromCurrent();
+  }
+
+  /// Stops the still-sounding voice if a live replacement could not start.
+  Future<void> _stopAfterTransitionFailure(bool transition) async {
+    if (!transition) return;
+    try {
+      await _player.stop();
+    } on Object {
+      // Best effort; the UI is already handling the playback error.
+    }
   }
 
   /// Rune offset of the [index]-th non-whitespace character in [text].
@@ -842,7 +874,7 @@ class _HomeScreenState extends State<HomeScreen> {
             divisions: 80,
             unit: ' WPM',
             onChanged: _setLiveWpm,
-            onChangeEnd: (_) => _resumeFromCurrent(),
+            onChangeEnd: (_) => _commitLiveSettings(),
           ),
           AdaptiveSlider(
             key: const Key('liveToneSlider'),
@@ -853,7 +885,7 @@ class _HomeScreenState extends State<HomeScreen> {
             divisions: 110,
             unit: ' Hz',
             onChanged: _setLiveTone,
-            onChangeEnd: (_) => _resumeFromCurrent(),
+            onChangeEnd: (_) => _commitLiveSettings(),
           ),
         ],
       ),

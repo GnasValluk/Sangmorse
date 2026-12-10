@@ -79,6 +79,39 @@ void main() {
     expect(find.text('Phát'), findsOneWidget);
   });
 
+  testWidgets('live speed change hands off to the new voice without stopping', (
+    tester,
+  ) async {
+    final player = FakeMorsePlayer();
+    await _pumpApp(tester, player);
+
+    await tester.tap(find.byKey(const Key('playButton')));
+    await tester.pump();
+    expect(player.played, ['= PARIS PARIS +']);
+    expect(find.byKey(const Key('liveWpmSlider')), findsOneWidget);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('liveWpmSlider')),
+        matching: find.textContaining('WPM'),
+      ),
+    );
+    await tester.pump();
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      '25',
+    );
+    await tester.tap(find.text('Áp dụng'));
+    await tester.pump();
+
+    expect(player.played, hasLength(2));
+    expect(player.playedTransitions, [false, true]);
+    expect(player.stopCount, 0);
+  });
+
   testWidgets('stop button asks the player to stop', (tester) async {
     final player = FakeMorsePlayer();
     await _pumpApp(tester, player);

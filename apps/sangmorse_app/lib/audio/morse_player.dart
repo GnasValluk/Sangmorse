@@ -34,6 +34,11 @@ abstract interface class MorsePlayer {
   /// [slowSignals] lists characters whose keying is stretched by
   /// [slowSignalPercent] percent (`0`–`80`). Only the character itself is
   /// slowed; gaps between characters keep the selected speed.
+  ///
+  /// Set [transition] when replacing audio that is already playing, such as a
+  /// live speed or tone change. The new message renders while the old voice
+  /// keeps sounding, then swaps in at the character boundary. Without it the
+  /// old voice stops first and the learner hears a gap while rendering.
   Future<void> play({
     required String text,
     required double wpm,
@@ -45,6 +50,7 @@ abstract interface class MorsePlayer {
     bool preserveFraming = false,
     Set<String> slowSignals = const {},
     double slowSignalPercent = 0,
+    bool transition = false,
   });
 
   /// Renders and plays a raw Morse [pattern] (dots and dashes).
@@ -113,6 +119,7 @@ final class SoLoudMorsePlayer implements MorsePlayer {
     bool preserveFraming = false,
     Set<String> slowSignals = const {},
     double slowSignalPercent = 0,
+    bool transition = false,
   }) {
     final dien = BanDien.fromInput(
       text,
@@ -139,7 +146,7 @@ final class SoLoudMorsePlayer implements MorsePlayer {
       'frequencyHz': frequencyHz,
       'amplitude': amplitude,
       'radio': _radioRequest(),
-    });
+    }, transition: transition);
   }
 
   @override
@@ -202,11 +209,18 @@ final class SoLoudMorsePlayer implements MorsePlayer {
     };
   }
 
-  Future<void> _playRequest(Map<String, Object?> request) async {
+  Future<void> _playRequest(
+    Map<String, Object?> request, {
+    bool transition = false,
+  }) async {
     final generation = ++_generation;
     // Stop the previous voice immediately so a new tap never plays on top of
-    // the old transmission.
-    await _stopVoice();
+    // the old transmission. A live speed/tone change keeps it sounding while
+    // the replacement renders, so the swap is seamless instead of leaving a
+    // silent gap.
+    if (!transition) {
+      await _stopVoice();
+    }
 
     final Uint8List wav;
     try {
@@ -243,10 +257,11 @@ final class SoLoudMorsePlayer implements MorsePlayer {
 
     await _ensureInitialized();
     if (generation != _generation) return;
-    await _stopVoice();
 
     final name = 'sangmorse_${DateTime.now().microsecondsSinceEpoch}.wav';
     try {
+      // Load while the previous voice is still sounding so a live speed or
+      // tone change only pauses for the native stop/play hand-off.
       final source = await SoLoud.instance.loadMem(
         name,
         wav,
@@ -255,11 +270,12 @@ final class SoLoudMorsePlayer implements MorsePlayer {
       if (generation != _generation) {
         // A newer tap superseded this render before it started. The source
         // never played, so autoDispose will not release it; do it here.
-        try {
-          await SoLoud.instance.disposeSource(source);
-        } on Object {
-          // The engine may already be shutting down; nothing else to do.
-        }
+        await _disposeQuietly(source);
+        return;
+      }
+      await _stopVoice();
+      if (generation != _generation) {
+        await _disposeQuietly(source);
         return;
       }
       _handle = SoLoud.instance.play(source);
@@ -276,6 +292,14 @@ final class SoLoudMorsePlayer implements MorsePlayer {
         'Không phát được âm thanh. Hãy thử lại.',
         cause: error,
       );
+    }
+  }
+
+  Future<void> _disposeQuietly(AudioSource source) async {
+    try {
+      await SoLoud.instance.disposeSource(source);
+    } on Object {
+      // The engine may already be shutting down; nothing else to do.
     }
   }
 
