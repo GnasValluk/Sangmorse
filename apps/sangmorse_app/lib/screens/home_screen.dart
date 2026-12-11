@@ -15,6 +15,7 @@ import '../data/random_message_mode.dart';
 import '../l10n/app_language.dart';
 import '../utils/app_log.dart';
 import '../widgets/adaptive_slider.dart';
+import '../widgets/live_adjust_control.dart';
 import '../widgets/morse_playback_field.dart';
 import '../widgets/morse_playback_monitor.dart';
 import 'message_library_screen.dart';
@@ -58,6 +59,9 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _farnsworth = false;
   double _farnsworthWpm = 12;
   NumeralStyle _numeralStyle = NumeralStyle.full;
+  SpeedUnit _speedUnit = SpeedUnit.charactersPerMinute;
+  LiveControlStyle _liveControlStyle = LiveControlStyle.stepper;
+  QuickSelfTestVisibility _quickSelfTest = QuickSelfTestVisibility.auto;
   Map<String, String> _customSymbols = const {};
   bool _slowSignalsEnabled = true;
   Set<String> _slowSignalSymbols = const {'=', '+'};
@@ -125,6 +129,9 @@ class _HomeScreenState extends State<HomeScreen> {
     _farnsworth = settings.farnsworth;
     _farnsworthWpm = settings.farnsworthWpm;
     _numeralStyle = settings.numeralStyle;
+    _speedUnit = settings.speedUnit;
+    _liveControlStyle = settings.liveControlStyle;
+    _quickSelfTest = settings.quickSelfTest;
     _customSymbols = settings.customSymbols;
     _slowSignalsEnabled = settings.slowSignalsEnabled;
     _slowSignalSymbols = settings.slowSignalSymbols;
@@ -193,6 +200,9 @@ class _HomeScreenState extends State<HomeScreen> {
           radioDrive: _radioDrive,
           themeMode: progress.data.settings.themeMode,
           language: progress.data.settings.language,
+          speedUnit: _speedUnit,
+          liveControlStyle: _liveControlStyle,
+          quickSelfTest: _quickSelfTest,
           revealAnswersDuringTest:
               progress.data.settings.revealAnswersDuringTest,
           revealAnswersAfterTest: progress.data.settings.revealAnswersAfterTest,
@@ -656,7 +666,9 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         _AudioStatus(
           playing: _isPlaying,
-          label: '${_effectiveWpm.round()} WPM · ${_tone.round()} Hz',
+          label:
+              '${formatSpeed(_effectiveWpm, unit: _speedUnit, english: context.isEnglish)}'
+              ' · ${_tone.round()} Hz',
         ),
       ],
     );
@@ -769,10 +781,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       Text(
                         context.tr(
-                          '${_effectiveWpm.round()} WPM · ${_tone.round()} Hz'
+                          '${formatSpeed(_effectiveWpm, unit: _speedUnit)}'
+                              ' · ${_tone.round()} Hz'
                               ' · đơn vị ${unit.toStringAsFixed(0)} ms'
                               ' · tổng ${formatDuration(schedule.totalDuration)}',
-                          '${_effectiveWpm.round()} WPM · ${_tone.round()} Hz'
+                          '${formatSpeed(_effectiveWpm, unit: _speedUnit, english: true)}'
+                              ' · ${_tone.round()} Hz'
                               ' · unit ${unit.toStringAsFixed(0)} ms'
                               ' · total ${formatDuration(schedule.totalDuration)}',
                         ),
@@ -909,25 +923,47 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ],
           ),
-          AdaptiveSlider(
-            key: const Key('liveWpmSlider'),
+          LiveAdjustControl(
+            key: const Key('liveWpmControl'),
             label: context.tr('Tốc độ', 'Speed'),
             value: _wpm,
             min: 10,
             max: 50,
-            divisions: 80,
-            unit: ' WPM',
+            step: 1,
+            style: _liveControlStyle,
+            unit: speedUnitSuffix(_speedUnit, english: context.isEnglish),
+            displayScale: speedUnitScale(_speedUnit),
+            valueFormatter: (value) => formatSpeed(
+              value,
+              unit: _speedUnit,
+              english: context.isEnglish,
+            ),
+            divisions: 40,
+            sliderKey: const Key('liveWpmSlider'),
+            sliderValueKey: const Key('liveWpmValue'),
+            decreaseKey: const Key('liveWpmDecrease'),
+            increaseKey: const Key('liveWpmIncrease'),
+            valueKey: const Key('liveWpmValueText'),
             onChanged: _setLiveWpm,
             onChangeEnd: (_) => _commitLiveSettings(),
           ),
-          AdaptiveSlider(
-            key: const Key('liveToneSlider'),
+          LiveAdjustControl(
+            key: const Key('liveToneControl'),
             label: context.tr('Âm sắc', 'Tone'),
             value: _tone,
             min: 400,
             max: 1500,
-            divisions: 110,
+            step: 10,
+            style: _liveControlStyle,
             unit: ' Hz',
+            displayScale: 1,
+            valueFormatter: (value) => '${value.round()} Hz',
+            divisions: 110,
+            sliderKey: const Key('liveToneSlider'),
+            sliderValueKey: const Key('liveToneValue'),
+            decreaseKey: const Key('liveToneDecrease'),
+            increaseKey: const Key('liveToneIncrease'),
+            valueKey: const Key('liveToneValueText'),
             onChanged: _setLiveTone,
             onChangeEnd: (_) => _commitLiveSettings(),
           ),
@@ -941,6 +977,11 @@ class _HomeScreenState extends State<HomeScreen> {
     final compact = MediaQuery.sizeOf(context).width < 700;
     final report = _report;
     final hasTarget = _practiceTarget != null;
+    final showQuickSelfTest = switch (_quickSelfTest) {
+      QuickSelfTestVisibility.auto => !compact,
+      QuickSelfTestVisibility.show => true,
+      QuickSelfTestVisibility.hide => false,
+    };
 
     return Card(
       child: Padding(
@@ -962,127 +1003,133 @@ class _HomeScreenState extends State<HomeScreen> {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-            if (!compact) ...[
-              const SizedBox(height: 14),
-              Wrap(
-                key: const Key('practiceMetrics'),
-                spacing: 8,
-                runSpacing: 8,
+            if (showQuickSelfTest) ...[
+              if (!compact) ...[
+                const SizedBox(height: 14),
+                Wrap(
+                  key: const Key('practiceMetrics'),
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    MetricChip(
+                      label: context.tr('Cấu hình', 'Format'),
+                      value: '5 × 5',
+                    ),
+                    MetricChip(
+                      label: context.tr('Tốc độ', 'Speed'),
+                      value: formatSpeed(
+                        _effectiveWpm,
+                        unit: _speedUnit,
+                        english: context.isEnglish,
+                      ),
+                      accent: true,
+                    ),
+                    MetricChip(
+                      label: context.tr('Kiểu số', 'Digits'),
+                      value: _numeralStyle == NumeralStyle.full
+                          ? context.tr('đầy đủ', 'full')
+                          : context.tr('số tắt', 'abbrev.'),
+                    ),
+                  ],
+                ),
+              ],
+              SizedBox(height: compact ? 12 : 18),
+              _StepLabel(
+                number: 1,
+                text: context.tr('Nghe đề', 'Listen to the prompt'),
+              ),
+              const SizedBox(height: 8),
+              Row(
                 children: [
-                  MetricChip(
-                    label: context.tr('Cấu hình', 'Format'),
-                    value: '5 × 5',
+                  Expanded(
+                    child: FilledButton.icon(
+                      key: const Key('practiceButton'),
+                      onPressed: _newPractice,
+                      icon: const Icon(Icons.play_arrow),
+                      label: Text(
+                        context.tr('Tạo bản điện', 'Generate transmission'),
+                      ),
+                    ),
                   ),
-                  MetricChip(
-                    label: context.tr('Tốc độ', 'Speed'),
-                    value: '${_effectiveWpm.round()} WPM',
-                    accent: true,
-                  ),
-                  MetricChip(
-                    label: context.tr('Kiểu số', 'Digits'),
-                    value: _numeralStyle == NumeralStyle.full
-                        ? context.tr('đầy đủ', 'full')
-                        : context.tr('số tắt', 'abbrev.'),
+                  const SizedBox(width: 10),
+                  IconButton.filledTonal(
+                    key: const Key('practiceReplay'),
+                    tooltip: context.tr('Nghe lại', 'Replay'),
+                    onPressed: hasTarget && !_isPlaying
+                        ? () => _play(_practiceTarget!)
+                        : null,
+                    icon: const Icon(Icons.replay),
                   ),
                 ],
               ),
-            ],
-            SizedBox(height: compact ? 12 : 18),
-            _StepLabel(
-              number: 1,
-              text: context.tr('Nghe đề', 'Listen to the prompt'),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    key: const Key('practiceButton'),
-                    onPressed: _newPractice,
-                    icon: const Icon(Icons.play_arrow),
-                    label: Text(
-                      context.tr('Tạo bản điện', 'Generate transmission'),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                IconButton.filledTonal(
-                  key: const Key('practiceReplay'),
-                  tooltip: context.tr('Nghe lại', 'Replay'),
-                  onPressed: hasTarget && !_isPlaying
-                      ? () => _play(_practiceTarget!)
-                      : null,
-                  icon: const Icon(Icons.replay),
-                ),
+              if (hasTarget) ...[
+                const SizedBox(height: 10),
+                _TargetSummary(text: _practiceTarget!),
               ],
-            ),
-            if (hasTarget) ...[
-              const SizedBox(height: 10),
-              _TargetSummary(text: _practiceTarget!),
+              const SizedBox(height: 18),
+              _StepLabel(
+                number: 2,
+                text: context.tr(
+                  'Nhập bản điện thu được',
+                  'Type what you copied',
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                key: const Key('answerField'),
+                controller: _answerController,
+                enabled: hasTarget,
+                maxLines: 3,
+                maxLength: 2000,
+                textCapitalization: TextCapitalization.characters,
+                style: TextStyle(
+                  fontFamily: AppTheme.monoFamily,
+                  fontSize: 16,
+                  letterSpacing: 1.2,
+                ),
+                decoration: InputDecoration(
+                  hintText: hasTarget
+                      ? context.tr(
+                          'Nhập những gì bạn nghe được…',
+                          'Type what you heard…',
+                        )
+                      : context.tr(
+                          'Bấm “Tạo bản điện” để bắt đầu.',
+                          'Tap “Generate transmission” to start.',
+                        ),
+                  counterText: '',
+                  prefixIcon: const Icon(Icons.keyboard_outlined),
+                ),
+              ),
+              const SizedBox(height: 18),
+              _StepLabel(number: 3, text: context.tr('Chấm điểm', 'Score')),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  key: const Key('scoreButton'),
+                  onPressed: hasTarget ? _scorePractice : null,
+                  icon: const Icon(Icons.fact_check_outlined),
+                  label: Text(context.tr('Chấm điểm', 'Score')),
+                ),
+              ),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                switchInCurve: Curves.easeOut,
+                switchOutCurve: Curves.easeIn,
+                child: report == null
+                    ? const SizedBox.shrink(key: ValueKey('empty-score'))
+                    : Padding(
+                        key: ValueKey('score-${report.score}'),
+                        padding: const EdgeInsets.only(top: 14),
+                        child: _ScorePanel(
+                          report: report,
+                          target: _practiceTarget ?? '',
+                        ),
+                      ),
+              ),
+              const Divider(height: 28),
             ],
-            const SizedBox(height: 18),
-            _StepLabel(
-              number: 2,
-              text: context.tr(
-                'Nhập bản điện thu được',
-                'Type what you copied',
-              ),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              key: const Key('answerField'),
-              controller: _answerController,
-              enabled: hasTarget,
-              maxLines: 3,
-              maxLength: 2000,
-              textCapitalization: TextCapitalization.characters,
-              style: TextStyle(
-                fontFamily: AppTheme.monoFamily,
-                fontSize: 16,
-                letterSpacing: 1.2,
-              ),
-              decoration: InputDecoration(
-                hintText: hasTarget
-                    ? context.tr(
-                        'Nhập những gì bạn nghe được…',
-                        'Type what you heard…',
-                      )
-                    : context.tr(
-                        'Bấm “Tạo bản điện” để bắt đầu.',
-                        'Tap “Generate transmission” to start.',
-                      ),
-                counterText: '',
-                prefixIcon: const Icon(Icons.keyboard_outlined),
-              ),
-            ),
-            const SizedBox(height: 18),
-            _StepLabel(number: 3, text: context.tr('Chấm điểm', 'Score')),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                key: const Key('scoreButton'),
-                onPressed: hasTarget ? _scorePractice : null,
-                icon: const Icon(Icons.fact_check_outlined),
-                label: Text(context.tr('Chấm điểm', 'Score')),
-              ),
-            ),
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 220),
-              switchInCurve: Curves.easeOut,
-              switchOutCurve: Curves.easeIn,
-              child: report == null
-                  ? const SizedBox.shrink(key: ValueKey('empty-score'))
-                  : Padding(
-                      key: ValueKey('score-${report.score}'),
-                      padding: const EdgeInsets.only(top: 14),
-                      child: _ScorePanel(
-                        report: report,
-                        target: _practiceTarget ?? '',
-                      ),
-                    ),
-            ),
-            const Divider(height: 28),
             ListTile(
               key: const Key('openSelfTest'),
               visualDensity: VisualDensity.compact,
@@ -1113,7 +1160,7 @@ class _HomeScreenState extends State<HomeScreen> {
               key: const Key('homeOpenTeacherDashboard'),
               visualDensity: VisualDensity.compact,
               leading: const Icon(Icons.school_outlined),
-              title: Text(context.tr('Ca thi LAN', 'LAN exam')),
+              title: Text(context.tr('Ca thi', 'Exam')),
               subtitle: Text(
                 context.tr(
                   'Mã QR · theo dõi · xuất kết quả',
@@ -1163,6 +1210,8 @@ class _HomeScreenState extends State<HomeScreen> {
               farnsworth: _farnsworth,
               farnsworthWpm: _farnsworthWpm,
               numeralStyle: _numeralStyle,
+              speedUnit: _speedUnit,
+              liveControlStyle: _liveControlStyle,
               radioEnabled: _radioEnabled,
               radioNoise: _radioNoise,
               radioFading: _radioFading,
@@ -1178,6 +1227,9 @@ class _HomeScreenState extends State<HomeScreen> {
               onFarnsworth: (value) => apply(() => _farnsworth = value),
               onFarnsworthWpm: (value) => apply(() => _farnsworthWpm = value),
               onNumeralStyle: (value) => apply(() => _numeralStyle = value),
+              onSpeedUnit: (value) => apply(() => _speedUnit = value),
+              onLiveControlStyle: (value) =>
+                  apply(() => _liveControlStyle = value),
               onThemeMode: themeController == null
                   ? null
                   : (mode) {
@@ -1195,6 +1247,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   _farnsworth = defaults.farnsworth;
                   _farnsworthWpm = defaults.farnsworthWpm;
                   _numeralStyle = defaults.numeralStyle;
+                  _speedUnit = defaults.speedUnit;
+                  _liveControlStyle = defaults.liveControlStyle;
+                  _quickSelfTest = defaults.quickSelfTest;
                   _radioEnabled = defaults.radioEnabled;
                   _radioNoise = defaults.radioNoise;
                   _radioFading = defaults.radioFading;
@@ -1445,6 +1500,8 @@ class _SettingsSheet extends StatelessWidget {
     required this.farnsworth,
     required this.farnsworthWpm,
     required this.numeralStyle,
+    required this.speedUnit,
+    required this.liveControlStyle,
     required this.radioEnabled,
     required this.radioNoise,
     required this.radioFading,
@@ -1457,6 +1514,8 @@ class _SettingsSheet extends StatelessWidget {
     required this.onFarnsworth,
     required this.onFarnsworthWpm,
     required this.onNumeralStyle,
+    required this.onSpeedUnit,
+    required this.onLiveControlStyle,
     required this.onThemeMode,
     required this.onOpenRadio,
     required this.onReset,
@@ -1468,6 +1527,8 @@ class _SettingsSheet extends StatelessWidget {
   final bool farnsworth;
   final double farnsworthWpm;
   final NumeralStyle numeralStyle;
+  final SpeedUnit speedUnit;
+  final LiveControlStyle liveControlStyle;
   final bool radioEnabled;
   final double radioNoise;
   final double radioFading;
@@ -1480,6 +1541,8 @@ class _SettingsSheet extends StatelessWidget {
   final ValueChanged<bool> onFarnsworth;
   final ValueChanged<double> onFarnsworthWpm;
   final ValueChanged<NumeralStyle> onNumeralStyle;
+  final ValueChanged<SpeedUnit> onSpeedUnit;
+  final ValueChanged<LiveControlStyle> onLiveControlStyle;
   final ValueChanged<ThemeMode>? onThemeMode;
   final VoidCallback onOpenRadio;
   final VoidCallback onReset;
@@ -1550,15 +1613,30 @@ class _SettingsSheet extends StatelessWidget {
                   value: wpm,
                   min: 10,
                   max: 30,
-                  divisions: 40,
-                  unit: ' WPM',
+                  divisions: 20,
+                  unit: speedUnitSuffix(speedUnit, english: context.isEnglish),
+                  displayScale: speedUnitScale(speedUnit),
                   valueKey: const Key('wpmValueButton'),
                   onChanged: onWpm,
                 ),
-                Text(
-                  formatCharactersPerMinute(wpm),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                const SizedBox(height: 6),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: SegmentedButton<SpeedUnit>(
+                    key: const Key('sheetSpeedUnit'),
+                    segments: [
+                      ButtonSegment(
+                        value: SpeedUnit.charactersPerMinute,
+                        label: Text(context.tr('Chữ/phút', 'Chars/min')),
+                      ),
+                      ButtonSegment(
+                        value: SpeedUnit.wordsPerMinute,
+                        label: const Text('WPM'),
+                      ),
+                    ],
+                    selected: {speedUnit},
+                    onSelectionChanged: (selection) =>
+                        onSpeedUnit(selection.first),
                   ),
                 ),
                 AdaptiveSlider(
@@ -1570,6 +1648,38 @@ class _SettingsSheet extends StatelessWidget {
                   unit: ' Hz',
                   valueKey: const Key('toneValueButton'),
                   onChanged: onTone,
+                ),
+                const SizedBox(height: 6),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    context.tr('Kiểu chỉnh khi phát', 'Live controls'),
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: SegmentedButton<LiveControlStyle>(
+                    key: const Key('sheetLiveControlStyle'),
+                    segments: [
+                      ButtonSegment(
+                        value: LiveControlStyle.stepper,
+                        icon: const Icon(Icons.exposure_outlined),
+                        label: Text(context.tr('Nút +/−', 'Buttons')),
+                      ),
+                      ButtonSegment(
+                        value: LiveControlStyle.slider,
+                        icon: const Icon(Icons.tune),
+                        label: Text(context.tr('Thanh trượt', 'Slider')),
+                      ),
+                    ],
+                    selected: {liveControlStyle},
+                    onSelectionChanged: (selection) =>
+                        onLiveControlStyle(selection.first),
+                  ),
                 ),
               ],
             ),
@@ -1599,8 +1709,12 @@ class _SettingsSheet extends StatelessWidget {
                     value: farnsworthWpm,
                     min: 5,
                     max: wpm,
-                    divisions: 25,
-                    unit: ' WPM',
+                    divisions: wpm > 5 ? (wpm - 5).round() : 1,
+                    unit: speedUnitSuffix(
+                      speedUnit,
+                      english: context.isEnglish,
+                    ),
+                    displayScale: speedUnitScale(speedUnit),
                     sliderKey: const Key('farnsworthSlider'),
                     onChanged: onFarnsworthWpm,
                   ),

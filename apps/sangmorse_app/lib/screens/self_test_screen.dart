@@ -12,6 +12,7 @@ import '../data/progress_models.dart';
 import '../l10n/app_language.dart';
 import '../utils/app_log.dart';
 import '../widgets/adaptive_slider.dart';
+import '../widgets/live_adjust_control.dart';
 import '../widgets/morse_playback_monitor.dart';
 
 /// Timed self-test with 5–200 groups of letters, digits or both.
@@ -65,6 +66,8 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
   late int _timeLimitMinutes;
   MessageKind _kind = MessageKind.letters;
   NumeralStyle _numeralStyle = NumeralStyle.full;
+  SpeedUnit _speedUnit = SpeedUnit.charactersPerMinute;
+  LiveControlStyle _liveControlStyle = LiveControlStyle.stepper;
   Map<String, String> _customSymbols = const {};
   bool _slowSignalsEnabled = true;
   Set<String> _slowSignalSymbols = const {'=', '+'};
@@ -100,6 +103,8 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
         .toDouble();
     _tone = settings?.toneHz ?? 650;
     _numeralStyle = settings?.numeralStyle ?? NumeralStyle.full;
+    _speedUnit = settings?.speedUnit ?? SpeedUnit.charactersPerMinute;
+    _liveControlStyle = settings?.liveControlStyle ?? LiveControlStyle.stepper;
     _customSymbols = settings?.customSymbols ?? const {};
     _slowSignalsEnabled = settings?.slowSignalsEnabled ?? true;
     _slowSignalSymbols = settings?.slowSignalSymbols ?? const {'=', '+'};
@@ -126,6 +131,8 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
       _wpm = progress.data.settings.wpm.clamp(15.0, 50.0).toDouble();
       _tone = progress.data.settings.toneHz;
       _numeralStyle = progress.data.settings.numeralStyle;
+      _speedUnit = progress.data.settings.speedUnit;
+      _liveControlStyle = progress.data.settings.liveControlStyle;
       _customSymbols = progress.data.settings.customSymbols;
       _slowSignalsEnabled = progress.data.settings.slowSignalsEnabled;
       _slowSignalSymbols = progress.data.settings.slowSignalSymbols;
@@ -620,18 +627,10 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
               min: 15,
               max: 50,
               divisions: 35,
-              unit: ' WPM',
+              unit: speedUnitSuffix(_speedUnit, english: context.isEnglish),
+              displayScale: speedUnitScale(_speedUnit),
               sliderKey: const Key('selfTestWpm'),
               onChanged: (value) => setState(() => _wpm = value),
-            ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                formatCharactersPerMinute(_wpm),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
             ),
             AdaptiveSlider(
               label: context.tr('Âm sắc', 'Tone'),
@@ -745,10 +744,12 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
                 const SizedBox(height: 8),
                 Text(
                   context.tr(
-                    '$_groups nhóm · 5 từ/nhóm · ${formatSpeed(_wpm)} · '
+                    '$_groups nhóm · 5 từ/nhóm · '
+                        '${formatSpeed(_wpm, unit: _speedUnit)} · '
                         '${_numeralLabel(context)} · '
                         'còn ${_replaysAllowed - _replaysUsed} lần nghe lại',
-                    '$_groups groups · 5 characters/group · ${formatSpeed(_wpm)} · '
+                    '$_groups groups · 5 characters/group · '
+                        '${formatSpeed(_wpm, unit: _speedUnit, english: true)} · '
                         '${_numeralLabel(context)} · '
                         '${_replaysAllowed - _replaysUsed} replays left',
                   ),
@@ -793,25 +794,50 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
                           ),
                         ],
                       ),
-                      AdaptiveSlider(
+                      LiveAdjustControl(
                         key: const Key('selfTestLiveWpm'),
                         label: context.tr('Tốc độ', 'Speed'),
                         value: _wpm,
                         min: 15,
                         max: 50,
-                        divisions: 70,
-                        unit: ' WPM',
+                        step: 1,
+                        style: _liveControlStyle,
+                        unit: speedUnitSuffix(
+                          _speedUnit,
+                          english: context.isEnglish,
+                        ),
+                        displayScale: speedUnitScale(_speedUnit),
+                        valueFormatter: (value) => formatSpeed(
+                          value,
+                          unit: _speedUnit,
+                          english: context.isEnglish,
+                        ),
+                        divisions: 35,
+                        sliderKey: const Key('selfTestLiveWpmSlider'),
+                        sliderValueKey: const Key('selfTestLiveWpmValue'),
+                        decreaseKey: const Key('selfTestLiveWpmDecrease'),
+                        increaseKey: const Key('selfTestLiveWpmIncrease'),
+                        valueKey: const Key('selfTestLiveWpmValueText'),
                         onChanged: _setLiveWpm,
                         onChangeEnd: (_) => _resumeFromCurrent(),
                       ),
-                      AdaptiveSlider(
+                      LiveAdjustControl(
                         key: const Key('selfTestLiveTone'),
                         label: context.tr('Âm sắc', 'Tone'),
                         value: _tone,
                         min: 400,
                         max: 1500,
-                        divisions: 110,
+                        step: 10,
+                        style: _liveControlStyle,
                         unit: ' Hz',
+                        displayScale: 1,
+                        valueFormatter: (value) => '${value.round()} Hz',
+                        divisions: 110,
+                        sliderKey: const Key('selfTestLiveToneSlider'),
+                        sliderValueKey: const Key('selfTestLiveToneValue'),
+                        decreaseKey: const Key('selfTestLiveToneDecrease'),
+                        increaseKey: const Key('selfTestLiveToneIncrease'),
+                        valueKey: const Key('selfTestLiveToneValueText'),
                         onChanged: _setLiveTone,
                         onChangeEnd: (_) => _resumeFromCurrent(),
                       ),
@@ -1154,27 +1180,36 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
   }
 
   String _suggestion(BuildContext context, ScoreReport report) {
+    final english = context.isEnglish;
+    final step = formatSpeedAmount(2, 2, unit: _speedUnit, english: english);
+    final smallStep = formatSpeedAmount(
+      2,
+      3,
+      unit: _speedUnit,
+      english: english,
+    );
+    final bigStep = formatSpeedAmount(3, 5, unit: _speedUnit, english: english);
     if (report.score >= 95) {
       return context.tr(
-        'Rất tốt. Thử tăng tốc độ thêm 2 WPM ở lần sau.',
-        'Great job. Try increasing the speed by 2 WPM next time.',
+        'Rất tốt. Thử tăng tốc độ thêm $step ở lần sau.',
+        'Great job. Try increasing the speed by $step next time.',
       );
     }
     if (report.score >= 90) {
       return context.tr(
-        'Đạt. Giữ tốc độ này thêm một phiên rồi tăng 2 WPM.',
-        'Passed. Keep this speed for one more session, then add 2 WPM.',
+        'Đạt. Giữ tốc độ này thêm một phiên rồi tăng $step.',
+        'Passed. Keep this speed for one more session, then add $step.',
       );
     }
     if (report.score >= 70) {
       return context.tr(
-        'Gần đạt. Ôn các ký tự nhầm ở tốc độ thấp hơn 2–3 WPM.',
-        'Almost there. Review the confused characters at 2–3 WPM slower.',
+        'Gần đạt. Ôn các ký tự nhầm ở tốc độ thấp hơn $smallStep.',
+        'Almost there. Review the confused characters at $smallStep slower.',
       );
     }
     return context.tr(
-      'Nên giảm tốc độ 3–5 WPM và luyện lại nhóm ký tự hay nhầm.',
-      'Reduce the speed by 3–5 WPM and practise the characters you confuse.',
+      'Nên giảm tốc độ $bigStep và luyện lại nhóm ký tự hay nhầm.',
+      'Reduce the speed by $bigStep and practise the characters you confuse.',
     );
   }
 

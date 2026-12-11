@@ -3,7 +3,7 @@ message: "If you use Sangmorse in teaching, training or research, please cite it
 title: Sangmorse
 abstract: >-
   A bilingual Morse reception trainer, realistic shortwave receiver and signed
-  LAN exam platform built with Flutter and Dart.
+  exam platform built with Flutter and Dart.
 authors:
   - name: "Sangmorse contributors"
 type: software

@@ -518,7 +518,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
     final exam = _exam;
     return Scaffold(
       appBar: AppBar(
-        title: Text(context.tr('Ca thi LAN', 'LAN exam')),
+        title: Text(context.tr('Ca thi', 'Exam')),
         actions: [
           const ThemeToggleButton(),
           if (exam != null)
@@ -568,8 +568,8 @@ class _TeacherScreenState extends State<TeacherScreen> {
                     Text(
                       exam == null
                           ? context.tr(
-                              'Mở ca thi trên mạng LAN.',
-                              'Open an exam on the local network.',
+                              'Mở ca thi cho học viên.',
+                              'Open an exam for candidates.',
                             )
                           : context.tr(
                               'Ca thi ${exam.joinCode} đang mở.',
@@ -726,8 +726,8 @@ class _TeacherScreenState extends State<TeacherScreen> {
                       min: 5,
                       max: 40,
                       helperText: context.tr(
-                        '1 WPM ≈ 5 chữ/phút',
-                        '1 WPM ≈ 5 characters/minute',
+                        'Chuẩn PARIS · 5 ký tự mỗi từ',
+                        'PARIS standard · 5 characters per word',
                       ),
                     ),
                     _NumberField(

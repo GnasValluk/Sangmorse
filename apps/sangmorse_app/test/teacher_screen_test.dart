@@ -174,7 +174,7 @@ void main() {
       ..statusResult = _status();
     await _pump(tester, gateway);
 
-    expect(find.text('Mở ca thi trên mạng LAN.'), findsOneWidget);
+    expect(find.text('Mở ca thi cho học viên.'), findsOneWidget);
     await tester.enterText(
       find.byKey(const Key('teacherRoster')),
       '01,Nguyễn An\n02,Trần Bình',

@@ -1,9 +1,9 @@
 # Sangmorse app / Ứng dụng Sangmorse
 
-The Flutter front end for Sangmorse: a Morse reception trainer and LAN exam
-client for Android, Windows and other Flutter targets.
+The Flutter front end for Sangmorse: a Morse reception trainer and exam client
+for Android, Windows and other Flutter targets.
 
-Giao diện Flutter của Sangmorse: luyện thu Morse và client thi LAN cho Android,
+Giao diện Flutter của Sangmorse: luyện thu Morse và client thi cho Android,
 Windows và các nền tảng Flutter khác.
 
 ## Run / Chạy
@@ -53,7 +53,7 @@ thật trước khi phát hành lên store.
 - Light/dark themes, responsive rail/bottom navigation.
 - Farnsworth, WPM/CPM conversion, numeral styles, confusion matrix, per-character
   diff, Koch progression, SM-2 review and timed self-tests.
-- LAN exam joining (link, manual code, QR), kiosk mode, teacher dashboard, PDF
+- Exam joining (link, manual code, QR), kiosk mode, teacher dashboard, PDF
   reports and result review.
 
 See the root [README](../README.md) for the full project overview.

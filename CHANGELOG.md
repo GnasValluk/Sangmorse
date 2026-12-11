@@ -6,6 +6,45 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 Mọi thay đổi đáng chú ý được ghi ở đây bằng cả tiếng Anh và tiếng Việt.
 
+## [0.2.1] — 2026-12-11
+
+### Added / Thêm mới
+
+- **Speed unit setting** — speeds are now shown in one chosen unit instead of
+  both WPM and characters per minute. Choose `Chữ/phút` (default) or `WPM` in
+  Settings; every readout follows it, including the home card, Morse table,
+  self-test, Koch progress and exam cards.
+  **Cài đặt đơn vị tốc độ** — tốc độ nay chỉ hiển thị theo một đơn vị đã chọn
+  thay vì cả WPM lẫn chữ/phút. Chọn `Chữ/phút` (mặc định) hoặc `WPM` trong Cài
+  đặt; mọi nơi đều theo đơn vị này, gồm thẻ luyện, bảng Morse, tự kiểm tra, tiến
+  độ Koch và thẻ bài thi.
+- **Live control style** — the live speed and tone adjustments can be shown as
+  sliders or as minus/value/plus buttons. The compact button layout is the
+  default and centres the value between the two buttons.
+  **Kiểu chỉnh khi phát** — phần chỉnh tốc độ và âm sắc trực tiếp có thể hiển thị
+  dạng thanh trượt hoặc nút trừ/giá trị/cộng. Kiểu nút gọn là mặc định và đặt giá
+  trị ở giữa hai nút.
+- **Self-test card visibility** — the practice card can hide its embedded quick
+  self-test while keeping the timed-test and exam shortcuts. `Tự động` (default)
+  hides it on phones and shows it on wide screens; `Hiện` and `Ẩn` override this.
+  **Hiện thẻ tự kiểm tra** — thẻ luyện có thể ẩn phần tự kiểm tra nhanh bên trong
+  mà vẫn giữ lối vào bài kiểm tra hẹn giờ và bài thi. `Tự động` (mặc định) ẩn
+  trên điện thoại và hiện trên màn hình rộng; `Hiện` và `Ẩn` ghi đè lựa chọn này.
+
+### Changed / Thay đổi
+
+- **Phones start with the compact practice card** — by default, mobile only
+  shows “Bài kiểm tra hẹn giờ” and the exam entry instead of the embedded
+  self-test steps.
+  **Điện thoại bắt đầu với thẻ luyện gọn** — mặc định trên di động chỉ hiện “Bài
+  kiểm tra hẹn giờ” và lối vào bài thi, không hiện các bước tự kiểm tra nhanh.
+- **Simpler exam labels** — “Thi LAN” is now “Thi”, “Ca thi LAN” is now “Ca thi”,
+  and “Thi trên LAN” is now “Bài thi”.
+  **Nhãn bài thi gọn hơn** — “Thi LAN” nay là “Thi”, “Ca thi LAN” nay là “Ca
+  thi”, và “Thi trên LAN” nay là “Bài thi”.
+- Version bumped to `0.2.1+13`.
+  Nâng phiên bản lên `0.2.1+13`.
+
 ## [0.2.0] — 2026-12-10
 
 ### Added / Thêm mới

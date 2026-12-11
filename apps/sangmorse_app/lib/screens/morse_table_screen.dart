@@ -39,6 +39,7 @@ class _MorseTableScreenState extends State<MorseTableScreen> {
   Timer? _timer;
   bool _editing = false;
   NumeralStyle _numeralStyle = NumeralStyle.full;
+  SpeedUnit _speedUnit = SpeedUnit.charactersPerMinute;
   Map<String, String> _customSymbols = const {};
 
   @override
@@ -53,6 +54,7 @@ class _MorseTableScreenState extends State<MorseTableScreen> {
 
   void _applySettings(LearnerSettings settings) {
     _numeralStyle = settings.numeralStyle;
+    _speedUnit = settings.speedUnit;
     _customSymbols = settings.customSymbols;
   }
 
@@ -238,7 +240,9 @@ class _MorseTableScreenState extends State<MorseTableScreen> {
             padding: const EdgeInsets.only(right: 16),
             child: Chip(
               avatar: const Icon(Icons.speed, size: 18),
-              label: Text('${_wpm.round()} WPM'),
+              label: Text(
+                formatSpeed(_wpm, unit: _speedUnit, english: context.isEnglish),
+              ),
             ),
           ),
         ],
@@ -397,7 +401,11 @@ class _MorseTableScreenState extends State<MorseTableScreen> {
                               min: 5,
                               max: 30,
                               divisions: 25,
-                              unit: ' WPM',
+                              unit: speedUnitSuffix(
+                                _speedUnit,
+                                english: context.isEnglish,
+                              ),
+                              displayScale: speedUnitScale(_speedUnit),
                               onChanged: (value) =>
                                   setState(() => _wpm = value),
                             ),

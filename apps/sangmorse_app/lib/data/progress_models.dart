@@ -1,5 +1,6 @@
 import 'package:audio_engine/audio_engine.dart';
 import 'package:morse_core/morse_core.dart';
+import 'package:ui_kit/ui_kit.dart';
 
 import 'custom_symbols.dart';
 
@@ -145,6 +146,54 @@ final class SavedMessage {
   };
 }
 
+/// Control style used by the live speed and tone adjustments.
+enum LiveControlStyle {
+  /// Minus and plus buttons around a centred value.
+  stepper('stepper'),
+
+  /// Continuous slider with an editable value.
+  slider('slider');
+
+  const LiveControlStyle(this.storageName);
+
+  /// Value persisted in the learner profile.
+  final String storageName;
+
+  /// Reads a persisted style, falling back to the stepper.
+  static LiveControlStyle fromName(String? name) {
+    return switch (name) {
+      'slider' => LiveControlStyle.slider,
+      _ => LiveControlStyle.stepper,
+    };
+  }
+}
+
+/// Whether the quick self-test is shown on the practice card.
+enum QuickSelfTestVisibility {
+  /// Desktop shows it, phones hide it.
+  auto('auto'),
+
+  /// Always show the quick self-test.
+  show('show'),
+
+  /// Always hide it and keep only the timed-test and exam shortcuts.
+  hide('hide');
+
+  const QuickSelfTestVisibility(this.storageName);
+
+  /// Value persisted in the learner profile.
+  final String storageName;
+
+  /// Reads a persisted value, falling back to automatic visibility.
+  static QuickSelfTestVisibility fromName(String? name) {
+    return switch (name) {
+      'show' => QuickSelfTestVisibility.show,
+      'hide' => QuickSelfTestVisibility.hide,
+      _ => QuickSelfTestVisibility.auto,
+    };
+  }
+}
+
 /// Learner settings that should survive an app restart.
 final class LearnerSettings {
   /// Creates settings.
@@ -167,6 +216,9 @@ final class LearnerSettings {
     this.slowSignalPercent = 50,
     this.themeMode = 'system',
     this.language = 'vi',
+    this.speedUnit = SpeedUnit.charactersPerMinute,
+    this.liveControlStyle = LiveControlStyle.stepper,
+    this.quickSelfTest = QuickSelfTestVisibility.auto,
     this.revealAnswersDuringTest = true,
     this.revealAnswersAfterTest = true,
   });
@@ -228,6 +280,13 @@ final class LearnerSettings {
         'en' => 'en',
         _ => 'vi',
       },
+      speedUnit: SpeedUnit.fromName(json['speedUnit']?.toString()),
+      liveControlStyle: LiveControlStyle.fromName(
+        json['liveControlStyle']?.toString(),
+      ),
+      quickSelfTest: QuickSelfTestVisibility.fromName(
+        json['quickSelfTest']?.toString(),
+      ),
       revealAnswersDuringTest: json['revealAnswersDuringTest'] != false,
       revealAnswersAfterTest: json['revealAnswersAfterTest'] != false,
     );
@@ -287,6 +346,15 @@ final class LearnerSettings {
   /// Persisted interface language: `vi` or `en`.
   final String language;
 
+  /// Unit used for every speed readout.
+  final SpeedUnit speedUnit;
+
+  /// Whether live speed/tone changes use sliders or minus/plus buttons.
+  final LiveControlStyle liveControlStyle;
+
+  /// Whether the practice card shows the embedded quick self-test.
+  final QuickSelfTestVisibility quickSelfTest;
+
   /// Whether a self-test may show the answer while its timer is running.
   ///
   /// Teacher-hosted LAN exams never reveal answers: the answer stays on the
@@ -326,6 +394,9 @@ final class LearnerSettings {
     'slowSignalPercent': slowSignalPercent,
     'themeMode': themeMode,
     'language': language,
+    'speedUnit': speedUnit.storageName,
+    'liveControlStyle': liveControlStyle.storageName,
+    'quickSelfTest': quickSelfTest.storageName,
     'revealAnswersDuringTest': revealAnswersDuringTest,
     'revealAnswersAfterTest': revealAnswersAfterTest,
   };
@@ -350,6 +421,9 @@ final class LearnerSettings {
     double? slowSignalPercent,
     String? themeMode,
     String? language,
+    SpeedUnit? speedUnit,
+    LiveControlStyle? liveControlStyle,
+    QuickSelfTestVisibility? quickSelfTest,
     bool? revealAnswersDuringTest,
     bool? revealAnswersAfterTest,
   }) {
@@ -372,6 +446,9 @@ final class LearnerSettings {
       slowSignalPercent: slowSignalPercent ?? this.slowSignalPercent,
       themeMode: themeMode ?? this.themeMode,
       language: language ?? this.language,
+      speedUnit: speedUnit ?? this.speedUnit,
+      liveControlStyle: liveControlStyle ?? this.liveControlStyle,
+      quickSelfTest: quickSelfTest ?? this.quickSelfTest,
       revealAnswersDuringTest:
           revealAnswersDuringTest ?? this.revealAnswersDuringTest,
       revealAnswersAfterTest:

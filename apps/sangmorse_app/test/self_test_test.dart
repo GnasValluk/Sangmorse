@@ -246,21 +246,7 @@ void main() {
     expect(player.played, hasLength(1));
     expect(find.byKey(const Key('selfTestLiveControls')), findsOneWidget);
 
-    await tester.tap(
-      find.descendant(
-        of: find.byKey(const Key('selfTestLiveControls')),
-        matching: find.textContaining('WPM'),
-      ),
-    );
-    await tester.pump();
-    await tester.enterText(
-      find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.byType(TextField),
-      ),
-      '25',
-    );
-    await tester.tap(find.text('Áp dụng'));
+    await tester.tap(find.byKey(const Key('selfTestLiveWpmIncrease')));
     await tester.pump();
 
     expect(player.played, hasLength(2));
@@ -287,21 +273,7 @@ void main() {
     // Hold the replacement open as if its render were still running.
     final gate = Completer<void>();
     player.playGate = gate;
-    await tester.tap(
-      find.descendant(
-        of: find.byKey(const Key('selfTestLiveControls')),
-        matching: find.textContaining('WPM'),
-      ),
-    );
-    await tester.pump();
-    await tester.enterText(
-      find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.byType(TextField),
-      ),
-      '25',
-    );
-    await tester.tap(find.text('Áp dụng'));
+    await tester.tap(find.byKey(const Key('selfTestLiveWpmIncrease')));
     await tester.pump();
 
     // The old tracker must keep blinking while the new voice renders.

@@ -221,7 +221,17 @@ class _KochScreenState extends State<KochScreen> {
                               children: [
                                 Chip(
                                   avatar: const Icon(Icons.speed, size: 18),
-                                  label: Text('${state.wpm.round()} WPM'),
+                                  label: Text(
+                                    formatSpeed(
+                                      state.wpm,
+                                      unit: widget
+                                          .controller
+                                          .data
+                                          .settings
+                                          .speedUnit,
+                                      english: context.isEnglish,
+                                    ),
+                                  ),
                                 ),
                                 Chip(
                                   avatar: const Icon(Icons.stacked_line_chart),

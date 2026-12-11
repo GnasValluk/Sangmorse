@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:morse_core/morse_core.dart';
 import 'package:sangmorse_app/data/progress_controller.dart';
 import 'package:sangmorse_app/data/progress_models.dart';
+import 'package:ui_kit/ui_kit.dart';
 
 void main() {
   final now = DateTime.utc(2026, 12, 7, 9);
@@ -56,6 +57,9 @@ void main() {
             radioBandwidth: 2100,
             radioDrive: 0.25,
             themeMode: 'dark',
+            speedUnit: SpeedUnit.wordsPerMinute,
+            liveControlStyle: LiveControlStyle.slider,
+            quickSelfTest: QuickSelfTestVisibility.hide,
           ),
           attempts: [attempt()],
           koch: KochState(unlockedCount: 5, wpm: 26, highAccuracyStreak: 2),
@@ -76,6 +80,9 @@ void main() {
         expect(restored.settings.radioConfig.enabled, isTrue);
         expect(restored.settings.radioConfig.bandwidthHz, 2100);
         expect(restored.settings.themeMode, 'dark');
+        expect(restored.settings.speedUnit, SpeedUnit.wordsPerMinute);
+        expect(restored.settings.liveControlStyle, LiveControlStyle.slider);
+        expect(restored.settings.quickSelfTest, QuickSelfTestVisibility.hide);
         expect(restored.settings.customSymbols, {'A': '-.-.', '#': '....--'});
         expect(restored.attempts, hasLength(1));
         expect(restored.attempts.single.target, 'PARIS');
@@ -89,6 +96,9 @@ void main() {
     test('malformed JSON falls back to a usable profile', () {
       final restored = ProgressData.fromJson(const {}, now);
       expect(restored.settings.wpm, 20);
+      expect(restored.settings.speedUnit, SpeedUnit.charactersPerMinute);
+      expect(restored.settings.liveControlStyle, LiveControlStyle.stepper);
+      expect(restored.settings.quickSelfTest, QuickSelfTestVisibility.auto);
       expect(restored.deck.length, kochOrder.length);
       expect(restored.attempts, isEmpty);
       expect(restored.koch.unlockedCount, 2);

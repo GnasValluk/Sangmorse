@@ -90,7 +90,7 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "Sangmorse contributors" "\0"
-            VALUE "FileDescription", "Sangmorse — Morse trainer and LAN exam platform" "\0"
+            VALUE "FileDescription", "Sangmorse — Morse trainer and exam platform" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "Sangmorse" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 Sangmorse contributors. Licensed under Apache-2.0." "\0"

@@ -90,23 +90,10 @@ void main() {
     await tester.tap(find.byKey(const Key('playButton')));
     await tester.pump();
     expect(player.played, ['= PARIS PARIS +']);
-    expect(find.byKey(const Key('liveWpmSlider')), findsOneWidget);
+    expect(find.byKey(const Key('liveWpmControl')), findsOneWidget);
+    expect(find.byKey(const Key('liveWpmIncrease')), findsOneWidget);
 
-    await tester.tap(
-      find.descendant(
-        of: find.byKey(const Key('liveWpmSlider')),
-        matching: find.textContaining('WPM'),
-      ),
-    );
-    await tester.pump();
-    await tester.enterText(
-      find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.byType(TextField),
-      ),
-      '25',
-    );
-    await tester.tap(find.text('Áp dụng'));
+    await tester.tap(find.byKey(const Key('liveWpmIncrease')));
     await tester.pump();
 
     expect(player.played, hasLength(2));
@@ -131,21 +118,7 @@ void main() {
     // Hold the replacement open as if its render were still running.
     final gate = Completer<void>();
     player.playGate = gate;
-    await tester.tap(
-      find.descendant(
-        of: find.byKey(const Key('liveWpmSlider')),
-        matching: find.textContaining('WPM'),
-      ),
-    );
-    await tester.pump();
-    await tester.enterText(
-      find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.byType(TextField),
-      ),
-      '25',
-    );
-    await tester.tap(find.text('Áp dụng'));
+    await tester.tap(find.byKey(const Key('liveWpmIncrease')));
     await tester.pump();
 
     // The old tracker must keep blinking while the new voice renders.
@@ -294,10 +267,10 @@ void main() {
     expect(find.text('Bấm ngay khi nghe thấy'), findsOneWidget);
   });
 
-  testWidgets('opens the LAN exam tab', (tester) async {
+  testWidgets('opens the exam tab', (tester) async {
     await _pumpApp(tester, FakeMorsePlayer());
 
-    await tester.tap(find.text('Thi LAN'));
+    await tester.tap(find.text('Thi'));
     await tester.pumpAndSettle();
 
     expect(find.text('Vào ca thi do giáo viên mở.'), findsOneWidget);
@@ -341,6 +314,11 @@ void main() {
     expect(find.byKey(const Key('practiceMetrics')), findsNothing);
     expect(find.text('Nghe thử'), findsOneWidget);
     expect(find.text('Tự kiểm tra'), findsOneWidget);
+    // Phones default to the compact card: only the timed test and exam links.
+    expect(find.byKey(const Key('practiceButton')), findsNothing);
+    expect(find.byKey(const Key('answerField')), findsNothing);
+    expect(find.byKey(const Key('openSelfTest')), findsOneWidget);
+    expect(find.byKey(const Key('homeOpenTeacherDashboard')), findsOneWidget);
   });
 
   testWidgets('tapping a slider value opens a numeric input field', (
@@ -355,6 +333,7 @@ void main() {
     await tester.tap(find.byTooltip('Cài đặt nhanh'));
     await tester.pumpAndSettle();
 
+    expect(find.text('100 chữ/phút'), findsWidgets);
     await tester.tap(find.byKey(const Key('wpmValueButton')));
     await tester.pumpAndSettle();
 
@@ -363,10 +342,10 @@ void main() {
       matching: find.byType(TextField),
     );
     expect(dialogField, findsOneWidget);
-    await tester.enterText(dialogField, '25');
+    await tester.enterText(dialogField, '125');
     await tester.tap(find.text('Áp dụng'));
     await tester.pumpAndSettle();
 
-    expect(find.text('25 WPM'), findsWidgets);
+    expect(find.text('125 chữ/phút'), findsWidgets);
   });
 }

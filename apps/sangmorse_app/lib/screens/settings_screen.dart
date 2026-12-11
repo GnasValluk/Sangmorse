@@ -424,8 +424,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 value: settings.wpm,
                                 min: 10,
                                 max: 40,
-                                divisions: 60,
-                                unit: ' WPM',
+                                divisions: 30,
+                                unit: speedUnitSuffix(
+                                  settings.speedUnit,
+                                  english: context.isEnglish,
+                                ),
+                                displayScale: speedUnitScale(
+                                  settings.speedUnit,
+                                ),
                                 sliderKey: const Key('settingsWpm'),
                                 onChanged: (value) => _update(
                                   settings.copyWith(
@@ -436,12 +442,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   ),
                                 ),
                               ),
-                              Text(
-                                formatCharactersPerMinute(settings.wpm),
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
+                              const SizedBox(height: 8),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: SegmentedButton<SpeedUnit>(
+                                  key: const Key('settingsSpeedUnit'),
+                                  segments: [
+                                    ButtonSegment(
+                                      value: SpeedUnit.charactersPerMinute,
+                                      label: Text(
+                                        context.tr('Chữ/phút', 'Chars/min'),
+                                      ),
+                                    ),
+                                    ButtonSegment(
+                                      value: SpeedUnit.wordsPerMinute,
+                                      label: const Text('WPM'),
+                                    ),
+                                  ],
+                                  selected: {settings.speedUnit},
+                                  onSelectionChanged: (selection) => _update(
+                                    settings.copyWith(
+                                      speedUnit: selection.first,
+                                    ),
+                                  ),
                                 ),
                               ),
+                              const SizedBox(height: 12),
                               AdaptiveSlider(
                                 label: context.tr('Âm sắc', 'Tone'),
                                 value: settings.toneHz,
@@ -452,6 +478,48 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 sliderKey: const Key('settingsTone'),
                                 onChanged: (value) =>
                                     _update(settings.copyWith(toneHz: value)),
+                              ),
+                              const SizedBox(height: 12),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  context.tr(
+                                    'Kiểu chỉnh khi phát',
+                                    'Live controls',
+                                  ),
+                                  style: theme.textTheme.labelLarge?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: SegmentedButton<LiveControlStyle>(
+                                  key: const Key('settingsLiveControlStyle'),
+                                  segments: [
+                                    ButtonSegment(
+                                      value: LiveControlStyle.stepper,
+                                      icon: const Icon(Icons.exposure_outlined),
+                                      label: Text(
+                                        context.tr('Nút +/−', 'Buttons'),
+                                      ),
+                                    ),
+                                    ButtonSegment(
+                                      value: LiveControlStyle.slider,
+                                      icon: const Icon(Icons.tune),
+                                      label: Text(
+                                        context.tr('Thanh trượt', 'Slider'),
+                                      ),
+                                    ),
+                                  ],
+                                  selected: {settings.liveControlStyle},
+                                  onSelectionChanged: (selection) => _update(
+                                    settings.copyWith(
+                                      liveControlStyle: selection.first,
+                                    ),
+                                  ),
+                                ),
                               ),
                             ],
                           ),
@@ -490,8 +558,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   value: settings.farnsworthWpm,
                                   min: 5,
                                   max: settings.wpm,
-                                  divisions: 35,
-                                  unit: ' WPM',
+                                  divisions: settings.wpm > 5
+                                      ? (settings.wpm - 5).round()
+                                      : 1,
+                                  unit: speedUnitSuffix(
+                                    settings.speedUnit,
+                                    english: context.isEnglish,
+                                  ),
+                                  displayScale: speedUnitScale(
+                                    settings.speedUnit,
+                                  ),
                                   onChanged: (value) => _update(
                                     settings.copyWith(farnsworthWpm: value),
                                   ),
@@ -760,8 +836,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 subtitle: Text(
                                   context.tr(
                                     'Chỉ áp dụng cho bài tự kiểm tra. Ca thi '
-                                        'giáo viên mở trên LAN luôn giữ kín đáp án.',
-                                    'Applies to self-tests only. Teacher-hosted LAN '
+                                        'giáo viên luôn giữ kín đáp án.',
+                                    'Applies to self-tests only. Teacher-hosted '
                                         'exams never reveal answers.',
                                   ),
                                 ),
@@ -791,6 +867,69 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 onChanged: (value) => _update(
                                   settings.copyWith(
                                     revealAnswersAfterTest: value,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        _SectionCard(
+                          icon: Icons.assignment_turned_in_outlined,
+                          title: context.tr(
+                            'Thẻ tự kiểm tra',
+                            'Self-test card',
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                context.tr(
+                                  'Tự động ẩn phần tự kiểm tra nhanh trên điện '
+                                      'thoại và hiện trên màn hình rộng. Chọn '
+                                      'Hiện hoặc Ẩn để ghi đè.',
+                                  'Auto hides the quick self-test on phones and '
+                                      'shows it on wide screens. Choose Show or '
+                                      'Hide to override.',
+                                ),
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: SegmentedButton<QuickSelfTestVisibility>(
+                                  key: const Key('settingsQuickSelfTest'),
+                                  segments: [
+                                    ButtonSegment(
+                                      value: QuickSelfTestVisibility.auto,
+                                      icon: const Icon(
+                                        Icons.brightness_auto_outlined,
+                                      ),
+                                      label: Text(
+                                        context.tr('Tự động', 'Auto'),
+                                      ),
+                                    ),
+                                    ButtonSegment(
+                                      value: QuickSelfTestVisibility.show,
+                                      icon: const Icon(
+                                        Icons.visibility_outlined,
+                                      ),
+                                      label: Text(context.tr('Hiện', 'Show')),
+                                    ),
+                                    ButtonSegment(
+                                      value: QuickSelfTestVisibility.hide,
+                                      icon: const Icon(
+                                        Icons.visibility_off_outlined,
+                                      ),
+                                      label: Text(context.tr('Ẩn', 'Hide')),
+                                    ),
+                                  ],
+                                  selected: {settings.quickSelfTest},
+                                  onSelectionChanged: (selection) => _update(
+                                    settings.copyWith(
+                                      quickSelfTest: selection.first,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -943,15 +1082,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Sangmorse 0.2.0 · Apache-2.0',
+                                'Sangmorse 0.2.1 · Apache-2.0',
                                 style: theme.textTheme.titleMedium,
                               ),
                               const SizedBox(height: 4),
                               Text(
                                 context.tr(
-                                  'Nền tảng luyện thu Morse và thi LAN. '
+                                  'Nền tảng luyện thu Morse và thi. '
                                       'Bản quyền 2026 Sangmorse contributors.',
-                                  'Morse trainer and LAN exam platform. '
+                                  'Morse trainer and exam platform. '
                                       'Copyright 2026 Sangmorse contributors.',
                                 ),
                                 style: theme.textTheme.bodySmall?.copyWith(

@@ -38,6 +38,7 @@ class ProgressScreen extends StatelessWidget {
         final theme = Theme.of(context);
         final due = data.deck.dueCount(now);
         final average = data.averageScore;
+        final speedUnit = data.settings.speedUnit;
 
         return Scaffold(
           appBar: AppBar(
@@ -153,11 +154,11 @@ class ProgressScreen extends StatelessWidget {
                                 description: context.tr(
                                   '${data.koch.unlockedCount}/'
                                       '${kochOrder.length} ký tự · '
-                                      '${data.koch.wpm.round()} WPM · '
+                                      '${formatSpeed(data.koch.wpm, unit: speedUnit)} · '
                                       'sắp mở: ${data.koch.nextCharacter ?? 'đủ bộ'}',
                                   '${data.koch.unlockedCount}/'
                                       '${kochOrder.length} characters · '
-                                      '${data.koch.wpm.round()} WPM · '
+                                      '${formatSpeed(data.koch.wpm, unit: speedUnit, english: true)} · '
                                       'next: ${data.koch.nextCharacter ?? 'complete'}',
                                 ),
                                 action: context.tr(
@@ -195,6 +196,7 @@ class ProgressScreen extends StatelessWidget {
                             final weak = _WeakCharacters(data: data);
                             final history = _History(
                               attempts: data.attempts,
+                              speedUnit: speedUnit,
                               onClear: controller.clearHistory,
                             );
                             if (wide) {
@@ -584,9 +586,14 @@ class _WeakCharacters extends StatelessWidget {
 }
 
 class _History extends StatelessWidget {
-  const _History({required this.attempts, required this.onClear});
+  const _History({
+    required this.attempts,
+    required this.speedUnit,
+    required this.onClear,
+  });
 
   final List<PracticeAttempt> attempts;
+  final SpeedUnit speedUnit;
   final Future<void> Function() onClear;
 
   @override
@@ -662,7 +669,7 @@ class _History extends StatelessWidget {
               Column(
                 children: [
                   for (final attempt in attempts.take(6))
-                    _HistoryRow(attempt: attempt),
+                    _HistoryRow(attempt: attempt, speedUnit: speedUnit),
                 ],
               ),
           ],
@@ -673,9 +680,10 @@ class _History extends StatelessWidget {
 }
 
 class _HistoryRow extends StatelessWidget {
-  const _HistoryRow({required this.attempt});
+  const _HistoryRow({required this.attempt, required this.speedUnit});
 
   final PracticeAttempt attempt;
+  final SpeedUnit speedUnit;
 
   @override
   Widget build(BuildContext context) {
@@ -704,7 +712,8 @@ class _HistoryRow extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '$date · ${attempt.wpm.round()} WPM',
+                  '$date · '
+                  '${formatSpeed(attempt.wpm, unit: speedUnit, english: context.isEnglish)}',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),

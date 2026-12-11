@@ -57,6 +57,7 @@ class _RootShellState extends State<RootShell> {
   void _syncRadio() {
     if (!_progress.isLoaded) return;
     _player.setRadioConfig(_progress.data.settings.radioConfig);
+    if (mounted) setState(() {});
   }
 
   @override
@@ -95,7 +96,13 @@ class _RootShellState extends State<RootShell> {
       ),
       MorseTableScreen(player: _player, progress: _progress),
       CalibrationScreen(player: _player),
-      ExamScreen(player: _player, onSessionChanged: _onExamSessionChanged),
+      ExamScreen(
+        player: _player,
+        speedUnit: _progress.isLoaded
+            ? _progress.data.settings.speedUnit
+            : SpeedUnit.charactersPerMinute,
+        onSessionChanged: _onExamSessionChanged,
+      ),
       ProgressScreen(
         player: _player,
         controller: _progress,
@@ -126,7 +133,7 @@ class _RootShellState extends State<RootShell> {
       (
         icon: Icons.lan_outlined,
         selected: Icons.lan,
-        label: context.tr('Thi LAN', 'LAN exam'),
+        label: context.tr('Thi', 'Exam'),
       ),
       (
         icon: Icons.insights_outlined,

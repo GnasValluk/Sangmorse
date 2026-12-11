@@ -32,10 +32,14 @@ class ExamScreen extends StatefulWidget {
     this.commands,
     this.kiosk,
     this.onSessionChanged,
+    this.speedUnit = SpeedUnit.charactersPerMinute,
   });
 
   /// Shared audio player.
   final MorsePlayer player;
+
+  /// Unit used for the speed chip on an exam card.
+  final SpeedUnit speedUnit;
 
   /// Optional gateway override for tests.
   final ExamGateway? gateway;
@@ -489,7 +493,7 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(context.tr('Thi trên LAN', 'LAN exam')),
+          title: Text(context.tr('Bài thi', 'Exam')),
           actions: [
             const ThemeToggleButton(),
             TextButton.icon(
@@ -859,7 +863,13 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
                 ),
                 Chip(
                   avatar: const Icon(Icons.bolt, size: 18),
-                  label: Text(formatSpeed(join.exam.wpm)),
+                  label: Text(
+                    formatSpeed(
+                      join.exam.wpm,
+                      unit: widget.speedUnit,
+                      english: context.isEnglish,
+                    ),
+                  ),
                 ),
               ],
             ),

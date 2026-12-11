@@ -66,7 +66,7 @@ Future<Uint8List> buildExamReportPdf({
         _candidateTable(status),
         pw.SizedBox(height: 16),
         pw.Text(
-          'Kết quả được máy chủ LAN chấm và ký Ed25519. Chữ ký "Sai" nghĩa là '
+          'Kết quả được máy chủ chấm và ký Ed25519. Chữ ký "Sai" nghĩa là '
           'bản ghi đã bị sửa hoặc khóa công khai không khớp.',
           style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700),
         ),

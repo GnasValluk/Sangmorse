@@ -6,7 +6,7 @@
 
 **Hear it. Copy it. Master it.**
 
-A bilingual Morse reception trainer, realistic shortwave receiver and signed LAN
+A bilingual Morse reception trainer, realistic shortwave receiver and signed
 exam platform built with Flutter and Dart.
 
 [![CI](https://github.com/GnasValluk/Sangmorse/actions/workflows/ci.yml/badge.svg)](https://github.com/GnasValluk/Sangmorse/actions/workflows/ci.yml)
@@ -27,11 +27,11 @@ exam platform built with Flutter and Dart.
 Sangmorse trains the skill that matters in radio work: copying what you hear. It
 generates reproducible Morse transmissions, renders them with a precise PARIS
 timing engine, models a shortwave receiver, scores every copied character, and
-can run a complete LAN examination with Ed25519-signed results.
+can run a complete examination with Ed25519-signed results.
 
-The current release is **0.2.0** for **Android**, **Windows x64**, **macOS**
+The current release is **0.2.1** for **Android**, **Windows x64**, **macOS**
 and the **iOS simulator**. The codebase is a Dart/Flutter workspace, so the same
-core powers the app, the LAN exam server and the command-line tools.
+core powers the app, the exam server and the command-line tools.
 
 ## Screenshots
 
@@ -50,9 +50,9 @@ Captured from the light theme at 1440 × 1000.
 <sub><b>Timed self-test</b> · <b>Progress and recent history</b></sub>
 
 <img src="screenshots/calibration.png" width="49%" alt="Audio calibration screen">
-<img src="screenshots/lan-exam.png" width="49%" alt="LAN exam join screen">
+<img src="screenshots/lan-exam.png" width="49%" alt="Exam join screen">
 
-<sub><b>Audio calibration</b> · <b>Signed LAN exam</b></sub>
+<sub><b>Audio calibration</b> · <b>Signed exam</b></sub>
 
 <img src="screenshots/settings.png" width="49%" alt="Settings screen">
 <img src="screenshots/settings-about.png" width="49%" alt="About section with repository and release links">
@@ -84,7 +84,7 @@ Captured from the light theme at 1440 × 1000.
   progression, speed ramp and SM-2 spaced repetition.
 - **Self-tests** — timed 5–200 group tests with replay limits, automatic submit,
   comparison against the previous attempt and optional answer reveal during or
-  after the test. Teacher-hosted LAN exams never reveal answers.
+  after the test. Teacher-hosted exams never reveal answers.
 - **Live character tracking** — while a transmission plays, the displayed answer
   highlights the character being keyed in place, alongside its Morse pattern and
   overall playback progress.
@@ -92,11 +92,11 @@ Captured from the light theme at 1440 × 1000.
   Settings or straight from the Morse table, with a warning before saving a
   duplicate pattern. Overridden keys carry an amber border and the learner's
   own transmission uses them immediately.
-- **LAN exams** — teacher dashboard, join codes and QR links, roster CSV, live
+- **Exams** — teacher dashboard, join codes and QR links, roster CSV, live
   commands, Ed25519-signed results, audit chain, review mode and PDF reports.
 - **Bilingual UI** — Vietnamese and English can be switched at runtime and the
   choice is persisted. Every screen is covered, including the teacher dashboard
-  and LAN exam flow.
+  and exam flow.
 - **Transmission library** — generate random transmissions, keep them in a local
   library and import/export plain `.txt` files.
 - **Thoughtful UX** — a resizable transmission box, a drag-scrollable group
@@ -108,10 +108,10 @@ Captured from the light theme at 1440 × 1000.
 
 | Platform | File | Notes |
 | --- | --- | --- |
-| Windows 10/11 x64 | `Sangmorse-0.2.0-windows-x64.zip` | Unzip and run `Sangmorse\sangmorse_app.exe` |
-| Android 6.0+ | `Sangmorse-0.2.0-android.apk` | Allow installation from unknown sources |
-| macOS 10.15+ | `Sangmorse-0.2.0-macos.zip` | Unzip and open `Sangmorse.app`; right-click → Open on first launch |
-| iOS simulator | `Sangmorse-0.2.0-ios-simulator.zip` | Zip containing `Runner.app` for Appetize.io or Xcode Simulator |
+| Windows 10/11 x64 | `Sangmorse-0.2.1-windows-x64.zip` | Unzip and run `Sangmorse\sangmorse_app.exe` |
+| Android 6.0+ | `Sangmorse-0.2.1-android.apk` | Allow installation from unknown sources |
+| macOS 10.15+ | `Sangmorse-0.2.1-macos.zip` | Unzip and open `Sangmorse.app`; right-click → Open on first launch |
+| iOS simulator | `Sangmorse-0.2.1-ios-simulator.zip` | Zip containing `Runner.app` for Appetize.io or Xcode Simulator |
 
 Checksums, older versions and detailed notes are on the
 [releases page](https://github.com/GnasValluk/Sangmorse/releases).
@@ -142,7 +142,7 @@ with a tag).
           ▼
   morse_core ──► audio_engine ──► Flutter app / exam client
   (alphabet,      (sine, WAV,      (practice, self-test,
-   timing,         receiver)        library, LAN exam)
+   timing,         receiver)        library, exam)
    scoring, SRS)
           │
           └────────► exam_protocol ──► exam_server
@@ -163,7 +163,7 @@ packages/
   ui_kit/            design tokens, themes, logo, shared widgets
 apps/
   sangmorse_app/     Flutter app (Android, Windows, iOS, macOS)
-  exam_server/       LAN exam server (shelf HTTP + WebSocket + SQLite)
+  exam_server/       exam server (shelf HTTP + WebSocket + SQLite)
 ```
 
 ## Requirements
@@ -206,11 +206,11 @@ cd packages/audio_engine; dart run tool/render_demo.dart
 cd apps/exam_server; dart run bin/server.dart --port 8080 --db exam.sqlite3
 ```
 
-## LAN exam quick start
+## Exam quick start
 
 1. Start the exam server on the classroom host:
    `dart run bin/server.dart --port 8080 --db exam.sqlite3`.
-2. Open **Thi LAN → Ca thi LAN** in the app, create an exam and import a roster
+2. Open **Thi → Ca thi** in the app, create an exam and import a roster
    CSV (`candidateNo,name`).
 3. Share the QR code or `sangmorse://join?...` link with candidates.
 4. Monitor joins, submissions and focus events, send live commands, then export
@@ -218,7 +218,7 @@ cd apps/exam_server; dart run bin/server.dart --port 8080 --db exam.sqlite3
 
 The server keeps answers in memory, streams only WAV audio to candidates and
 stores the signing seed so old signatures remain verifiable after a restart.
-It is designed for a trusted LAN; put it behind TLS and real authentication
+It is designed for a trusted network; put it behind TLS and real authentication
 before exposing it to the internet.
 
 ## Privacy and local data

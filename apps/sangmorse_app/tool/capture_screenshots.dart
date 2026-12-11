@@ -187,7 +187,7 @@ void main() {
     await _selectTab(tester, 'Hiệu chỉnh');
     await _capture(tester, 'calibration');
 
-    await _selectTab(tester, 'Thi LAN');
+    await _selectTab(tester, 'Thi');
     await _capture(tester, 'lan-exam');
 
     await _selectTab(tester, 'Tiến độ');

@@ -7,7 +7,7 @@
 **Nghe được. Chép được. Thành thạo.**
 
 Nền tảng luyện thu tín hiệu Morse song ngữ, mô phỏng máy thu sóng ngắn và tổ
-chức thi trên mạng LAN, viết bằng Flutter và Dart.
+chức thi, viết bằng Flutter và Dart.
 
 [![CI](https://github.com/GnasValluk/Sangmorse/actions/workflows/ci.yml/badge.svg)](https://github.com/GnasValluk/Sangmorse/actions/workflows/ci.yml)
 [![Apple builds](https://github.com/GnasValluk/Sangmorse/actions/workflows/apple.yml/badge.svg)](https://github.com/GnasValluk/Sangmorse/actions/workflows/apple.yml)
@@ -27,11 +27,11 @@ chức thi trên mạng LAN, viết bằng Flutter và Dart.
 Sangmorse luyện đúng kỹ năng cốt lõi của người làm vô tuyến: chép lại điều mình
 nghe. Ứng dụng sinh bản điện Morse tái lặp được theo seed, phát bằng bộ tính thời
 gian chuẩn PARIS, mô phỏng máy thu sóng ngắn, chấm từng ký tự và có thể tổ chức
-một ca thi LAN hoàn chỉnh với kết quả ký Ed25519.
+một ca thi hoàn chỉnh với kết quả ký Ed25519.
 
-Bản phát hành hiện tại là **0.2.0** cho **Android**, **Windows x64**, **macOS**
+Bản phát hành hiện tại là **0.2.1** cho **Android**, **Windows x64**, **macOS**
 và **iOS simulator**. Toàn bộ mã nguồn nằm trong workspace Dart/Flutter để dùng
-chung lõi cho app, server thi LAN và các công cụ dòng lệnh.
+chung lõi cho app, server thi và các công cụ dòng lệnh.
 
 ## Ảnh giao diện
 
@@ -50,9 +50,9 @@ Chụp ở theme sáng, kích thước 1440 × 1000.
 <sub><b>Kiểm tra hẹn giờ</b> · <b>Tiến độ và lịch sử gần đây</b></sub>
 
 <img src="screenshots/calibration.png" width="49%" alt="Màn hình hiệu chỉnh âm thanh">
-<img src="screenshots/lan-exam.png" width="49%" alt="Màn hình vào ca thi LAN">
+<img src="screenshots/lan-exam.png" width="49%" alt="Màn hình vào ca thi">
 
-<sub><b>Hiệu chỉnh âm thanh</b> · <b>Ca thi LAN có ký số</b></sub>
+<sub><b>Hiệu chỉnh âm thanh</b> · <b>Ca thi có ký số</b></sub>
 
 <img src="screenshots/settings.png" width="49%" alt="Màn hình cài đặt">
 <img src="screenshots/settings-about.png" width="49%" alt="Mục giới thiệu với liên kết repository và bản phát hành">
@@ -82,16 +82,16 @@ Chụp ở theme sáng, kích thước 1440 × 1000.
   ma trận nhầm lẫn, diff từng ký tự, lộ trình Koch, speed ramp và lịch ôn SM-2.
 - **Tự kiểm tra** — đề 5–200 nhóm, giới hạn nghe lại, hết giờ tự nộp, so sánh với
   lần trước và tùy chọn hiện đáp án trong lúc làm hoặc sau khi nộp. Ca thi giáo
-  viên trên LAN luôn giữ kín đáp án.
+  viên luôn giữ kín đáp án.
 - **Theo dõi nốt đang phát** — khi phát bản điện, đáp án đang hiển thị được tô
   sáng đúng ký tự đang phát, kèm mẫu Morse và tiến trình phát.
 - **Ký hiệu tự tạo** — thêm ký tự mới hoặc đổi tín hiệu có sẵn ngay trong Cài đặt
   hoặc từ bảng mã Morse, có cảnh báo trước khi lưu nếu tín hiệu bị trùng. Ký hiệu
   đã đổi có viền vàng và được dùng ngay trong bản điện của bạn.
-- **Thi LAN** — dashboard giáo viên, mã vào thi và QR, roster CSV, lệnh trực tiếp,
+- **Thi** — dashboard giáo viên, mã vào thi và QR, roster CSV, lệnh trực tiếp,
   kết quả ký Ed25519, chuỗi audit, phúc khảo và báo cáo PDF.
 - **Giao diện song ngữ** — chuyển Việt/Anh tức thời và lưu lựa chọn. Mọi màn hình
-  đều được phủ, kể cả dashboard giáo viên và luồng thi LAN.
+  đều được phủ, kể cả dashboard giáo viên và luồng thi.
 - **Thư viện bản điện** — tạo bản điện ngẫu nhiên, lưu lại và xuất/nhập file `.txt`.
 - **Trải nghiệm chỉn chu** — ô bản điện kéo giãn được, dải nhóm kéo cuộn bằng
   chuột, theme sáng/tối, màn hình chào có logo và chuyển tab có hiệu ứng, điều
@@ -102,10 +102,10 @@ Chụp ở theme sáng, kích thước 1440 × 1000.
 
 | Nền tảng | Tệp | Ghi chú |
 | --- | --- | --- |
-| Windows 10/11 x64 | `Sangmorse-0.2.0-windows-x64.zip` | Giải nén, chạy `Sangmorse\sangmorse_app.exe` |
-| Android 6.0+ | `Sangmorse-0.2.0-android.apk` | Cần bật "Cài đặt từ nguồn không xác định" |
-| macOS 10.15+ | `Sangmorse-0.2.0-macos.zip` | Giải nén, mở `Sangmorse.app`; lần đầu bấm chuột phải → Open |
-| iOS simulator | `Sangmorse-0.2.0-ios-simulator.zip` | Zip chứa `Runner.app` cho Appetize.io hoặc Xcode Simulator |
+| Windows 10/11 x64 | `Sangmorse-0.2.1-windows-x64.zip` | Giải nén, chạy `Sangmorse\sangmorse_app.exe` |
+| Android 6.0+ | `Sangmorse-0.2.1-android.apk` | Cần bật "Cài đặt từ nguồn không xác định" |
+| macOS 10.15+ | `Sangmorse-0.2.1-macos.zip` | Giải nén, mở `Sangmorse.app`; lần đầu bấm chuột phải → Open |
+| iOS simulator | `Sangmorse-0.2.1-ios-simulator.zip` | Zip chứa `Runner.app` cho Appetize.io hoặc Xcode Simulator |
 
 Checksum, bản cũ và ghi chú chi tiết nằm trên
 [trang phát hành](https://github.com/GnasValluk/Sangmorse/releases).
@@ -135,7 +135,7 @@ và macOS, khi push tag `v*` (hoặc chạy tay với tag).
           ▼
   morse_core ──► audio_engine ──► app Flutter / client thi
   (bảng mã,       (sine, WAV,      (luyện, tự kiểm tra,
-   timing,         máy thu)         thư viện, thi LAN)
+   timing,         máy thu)         thư viện, thi)
    chấm điểm, SRS)
           │
           └────────► exam_protocol ──► exam_server
@@ -156,7 +156,7 @@ packages/
   ui_kit/            design token, theme, logo, widget dùng chung
 apps/
   sangmorse_app/     app Flutter (Android, Windows, iOS, macOS)
-  exam_server/       server thi LAN (shelf HTTP + WebSocket + SQLite)
+  exam_server/       server thi (shelf HTTP + WebSocket + SQLite)
 ```
 
 ## Yêu cầu
@@ -198,18 +198,18 @@ cd packages/audio_engine; dart run tool/render_demo.dart
 cd apps/exam_server; dart run bin/server.dart --port 8080 --db exam.sqlite3
 ```
 
-## Bắt đầu nhanh ca thi LAN
+## Bắt đầu nhanh ca thi
 
 1. Chạy server trên máy chủ lớp:
    `dart run bin/server.dart --port 8080 --db exam.sqlite3`.
-2. Trong app mở **Thi LAN → Ca thi LAN**, tạo ca và nhập roster CSV
+2. Trong app mở **Thi → Ca thi**, tạo ca và nhập roster CSV
    (`candidateNo,name`).
 3. Chia sẻ mã QR hoặc link `sangmorse://join?...` cho thí sinh.
 4. Theo dõi vào thi/nộp bài/mất focus, gửi lệnh trực tiếp rồi xuất CSV hoặc báo
    cáo PDF có ký.
 
 Server giữ đáp án trong bộ nhớ, chỉ phát WAV cho thí sinh và lưu seed ký để các
-vấn kiểm tra được sau khi khởi động lại. Server thiết kế cho LAN tin cậy; cần TLS
+vấn kiểm tra được sau khi khởi động lại. Server thiết kế cho mạng tin cậy; cần TLS
 và xác thực thật trước khi mở ra internet.
 
 ## Quyền riêng tư và dữ liệu cục bộ
