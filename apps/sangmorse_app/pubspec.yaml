@@ -1,7 +1,7 @@
 name: sangmorse_app
 description: Sangmorse — Morse reception trainer and exam platform for Android, Windows, iOS and macOS.
 publish_to: 'none'
-version: 0.2.2+15
+version: 0.2.3+16
 resolution: workspace
 
 environment:

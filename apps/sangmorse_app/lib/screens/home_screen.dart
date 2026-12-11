@@ -464,6 +464,34 @@ class _HomeScreenState extends State<HomeScreen> {
     return null;
   }
 
+  /// Loads a saved transmission into the composer for free practice.
+  void _loadPracticeText(String text) {
+    _messageController.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+  }
+
+  /// Opens the timed self-test, optionally with a saved target and setup.
+  Future<void> _openSelfTest({
+    String? initialTarget,
+    SelfTestConfig? initialConfig,
+  }) {
+    return Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SelfTestScreen(
+          player: _player,
+          progress: widget.progress,
+          initialWpm: _wpm,
+          initialTarget: initialTarget,
+          initialConfig: initialConfig,
+          // Let the test library send an item back to free practice instead.
+          onUsePractice: _loadPracticeText,
+        ),
+      ),
+    );
+  }
+
   Future<void> _openLibrary() async {
     final progress = widget.progress;
     if (progress == null) return;
@@ -472,30 +500,13 @@ class _HomeScreenState extends State<HomeScreen> {
         builder: (_) => MessageLibraryScreen(
           controller: progress,
           initialText: _messageController.text,
-          onUse: (text) {
-            _messageController.value = TextEditingValue(
-              text: text,
-              selection: TextSelection.collapsed(offset: text.length),
-            );
-          },
+          onUse: _loadPracticeText,
           onUseMessage: (message) {
-            final preset = message.selfTest;
-            if (preset == null) {
-              _messageController.value = TextEditingValue(
-                text: message.text,
-                selection: TextSelection.collapsed(offset: message.text.length),
-              );
-              return;
-            }
-            Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => SelfTestScreen(
-                  player: _player,
-                  progress: progress,
-                  initialTarget: message.text,
-                  initialConfig: preset,
-                ),
-              ),
+            // The same saved item can be practised or used as a timed test;
+            // never force one mode on the learner.
+            _openSelfTest(
+              initialTarget: message.text,
+              initialConfig: message.selfTest,
             );
           },
         ),
@@ -1162,15 +1173,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               trailing: const Icon(Icons.chevron_right),
               onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => SelfTestScreen(
-                      player: _player,
-                      progress: widget.progress,
-                      initialWpm: _wpm,
-                    ),
-                  ),
-                );
+                _openSelfTest();
               },
             ),
             ListTile(

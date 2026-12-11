@@ -414,7 +414,7 @@ void main() {
     await tester.ensureVisible(find.byKey(const Key('selfTestLibrary')));
     await tester.tap(find.byKey(const Key('selfTestLibrary')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('messageUse-saved-self-test')));
+    await tester.tap(find.byKey(const ValueKey('messageTest-saved-self-test')));
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('selfTestLoadedTarget')), findsOneWidget);
@@ -427,6 +427,102 @@ void main() {
     await tester.pump();
 
     expect(player.played.single, 'ABCDE FGHIJ');
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('loads a plain saved transmission as a test', (tester) async {
+    final controller = _controller();
+    await controller.load();
+    await controller.saveMessage(
+      SavedMessage(
+        id: 'plain-message',
+        name: 'Bản điện tự do',
+        text: 'PARIS PARIS',
+        createdAt: DateTime.utc(2026, 12, 7, 8),
+      ),
+    );
+    final player = FakeMorsePlayer();
+    await _pump(tester, MorsePlayerFixture(player, controller));
+
+    await tester.ensureVisible(find.byKey(const Key('selfTestLibrary')));
+    await tester.tap(find.byKey(const Key('selfTestLibrary')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('messageTest-plain-message')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('selfTestLoadedTarget')), findsOneWidget);
+    expect(find.text('PARIS PARIS'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('selfTestStart')));
+    await tester.pump();
+
+    expect(player.played.single, 'PARIS PARIS');
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('sends a library item back to free practice', (tester) async {
+    final controller = _controller();
+    await controller.load();
+    await controller.saveMessage(
+      SavedMessage(
+        id: 'practice-source',
+        name: 'Đề luyện',
+        text: 'PARIS PARIS',
+        createdAt: DateTime.utc(2026, 12, 7, 8),
+        selfTest: const SelfTestConfig(groups: 5, timeLimitMinutes: 1),
+      ),
+    );
+    final player = FakeMorsePlayer();
+    String? practiced;
+    tester.view.physicalSize = const Size(1000, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: FilledButton(
+                key: const Key('openTestRoute'),
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => SelfTestScreen(
+                        player: player,
+                        progress: controller,
+                        onUsePractice: (text) => practiced = text,
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('openTestRoute')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('selfTestLibrary')));
+    await tester.tap(find.byKey(const Key('selfTestLibrary')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('messageTest-practice-source')),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('messagePractice-practice-source')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(practiced, 'PARIS PARIS');
+    expect(find.byKey(const Key('openTestRoute')), findsOneWidget);
+    expect(find.byKey(const Key('selfTestStart')), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });

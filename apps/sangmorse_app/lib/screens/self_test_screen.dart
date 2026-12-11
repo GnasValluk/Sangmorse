@@ -33,6 +33,7 @@ class SelfTestScreen extends StatefulWidget {
     this.initialWpm,
     this.initialTarget,
     this.initialConfig,
+    this.onUsePractice,
   });
 
   /// Shared audio player.
@@ -58,6 +59,12 @@ class SelfTestScreen extends StatefulWidget {
 
   /// Optional saved self-test setup loaded from the transmission library.
   final SelfTestConfig? initialConfig;
+
+  /// Called when a library item is chosen for free reception practice.
+  ///
+  /// The host loads the text and this screen closes, so a saved test can be
+  /// practised without being forced into the timed-test flow.
+  final ValueChanged<String>? onUsePractice;
 
   @override
   State<SelfTestScreen> createState() => _SelfTestScreenState();
@@ -603,10 +610,19 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
       MaterialPageRoute<void>(
         builder: (_) => MessageLibraryScreen(
           controller: progress,
+          onUse: widget.onUsePractice == null ? null : _useTextForPractice,
           onUseMessage: _applySavedMessage,
         ),
       ),
     );
+  }
+
+  /// Hands a saved item back to free practice and closes the self-test.
+  void _useTextForPractice(String text) {
+    final onUsePractice = widget.onUsePractice;
+    if (onUsePractice == null) return;
+    onUsePractice(text);
+    Navigator.of(context).pop();
   }
 
   void _applySavedMessage(SavedMessage message) {

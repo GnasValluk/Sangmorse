@@ -24,10 +24,15 @@ class MessageLibraryScreen extends StatefulWidget {
   /// Current composer text offered for saving.
   final String initialText;
 
-  /// Called when the learner chooses a saved transmission.
+  /// Called when the learner uses a saved item for free reception practice.
+  ///
+  /// Only the text is passed, because practice does not use the test setup.
   final ValueChanged<String>? onUse;
 
-  /// Called with the full saved item, so callers can restore self-test setup.
+  /// Called when the learner uses a saved item as a timed self-test.
+  ///
+  /// The full item is passed so the caller can restore the saved setup when it
+  /// exists and still accept plain transmissions.
   final ValueChanged<SavedMessage>? onUseMessage;
 
   /// Injectable file store for tests.
@@ -263,18 +268,21 @@ class _MessageLibraryScreenState extends State<MessageLibraryScreen> {
     await widget.controller.renameMessage(message.id, name.trim());
   }
 
-  void _use(SavedMessage message) {
+  void _useForPractice(SavedMessage message) {
     final onUse = widget.onUse;
-    final onUseMessage = widget.onUseMessage;
-    if (onUse == null && onUseMessage == null) return;
+    if (onUse == null) return;
     // Pop the library first: callbacks such as opening a self-test would
     // otherwise be popped by this navigation call.
     Navigator.of(context).pop();
-    if (onUseMessage != null) {
-      onUseMessage(message);
-    } else {
-      onUse!(message.text);
-    }
+    onUse(message.text);
+  }
+
+  void _useForTest(SavedMessage message) {
+    final onUseMessage = widget.onUseMessage;
+    if (onUseMessage == null) return;
+    // See [_useForPractice]: the host may push a new screen from the callback.
+    Navigator.of(context).pop();
+    onUseMessage(message);
   }
 
   Future<void> _run(Future<void> Function() action) async {
@@ -400,11 +408,12 @@ class _MessageLibraryScreenState extends State<MessageLibraryScreen> {
                           for (final message in messages) ...[
                             _MessageTile(
                               message: message,
-                              onUse:
-                                  widget.onUse == null &&
-                                      widget.onUseMessage == null
+                              onPractice: widget.onUse == null
                                   ? null
-                                  : () => _use(message),
+                                  : () => _useForPractice(message),
+                              onTest: widget.onUseMessage == null
+                                  ? null
+                                  : () => _useForTest(message),
                               onExport: () => _export(message),
                               onRename: () => _rename(message),
                               onDelete: () => _delete(message),
@@ -562,14 +571,16 @@ class _SaveCard extends StatelessWidget {
 class _MessageTile extends StatelessWidget {
   const _MessageTile({
     required this.message,
-    required this.onUse,
+    required this.onPractice,
+    required this.onTest,
     required this.onExport,
     required this.onRename,
     required this.onDelete,
   });
 
   final SavedMessage message;
-  final VoidCallback? onUse;
+  final VoidCallback? onPractice;
+  final VoidCallback? onTest;
   final VoidCallback onExport;
   final VoidCallback onRename;
   final VoidCallback onDelete;
@@ -583,125 +594,153 @@ class _MessageTile extends StatelessWidget {
         '${local.month.toString().padLeft(2, '0')}/'
         '${local.year}';
     final preset = message.selfTest;
+    final canUse = onPractice != null || onTest != null;
     return Card(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-        child: Row(
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Text(
-                          message.name,
-                          style: theme.textTheme.titleMedium,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      if (preset != null) ...[
-                        const SizedBox(width: 8),
-                        Container(
-                          key: ValueKey('messageSelfTest-${message.id}'),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.secondaryContainer,
-                            borderRadius: BorderRadius.circular(AppRadii.chip),
-                          ),
-                          child: Text(
-                            context.tr('Tự kiểm tra', 'Self-test'),
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: theme.colorScheme.onSecondaryContainer,
-                              fontWeight: FontWeight.w700,
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              message.name,
+                              style: theme.textTheme.titleMedium,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
+                          if (preset != null) ...[
+                            const SizedBox(width: 8),
+                            Container(
+                              key: ValueKey('messageSelfTest-${message.id}'),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.secondaryContainer,
+                                borderRadius: BorderRadius.circular(
+                                  AppRadii.chip,
+                                ),
+                              ),
+                              child: Text(
+                                context.tr('Tự kiểm tra', 'Self-test'),
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: theme.colorScheme.onSecondaryContainer,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        message.text,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: AppTheme.monoFamily,
+                          fontSize: 13,
+                          letterSpacing: 0.8,
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
-                      ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        preset == null
+                            ? '$date · ${message.text.split(' ').length} '
+                                  '${context.tr('nhóm', 'groups')}'
+                            : '$date · ${preset.groups} '
+                                  '${context.tr('nhóm', 'groups')} · '
+                                  '${preset.timeLimitMinutes} '
+                                  '${context.tr('phút', 'min')} · '
+                                  '${preset.replays} '
+                                  '${context.tr('lần nghe lại', 'replays')}',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
                     ],
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    message.text,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: AppTheme.monoFamily,
-                      fontSize: 13,
-                      letterSpacing: 0.8,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    preset == null
-                        ? '$date · ${message.text.split(' ').length} '
-                              '${context.tr('nhóm', 'groups')}'
-                        : '$date · ${preset.groups} '
-                              '${context.tr('nhóm', 'groups')} · '
-                              '${preset.timeLimitMinutes} '
-                              '${context.tr('phút', 'min')} · '
-                              '${preset.replays} '
-                              '${context.tr('lần nghe lại', 'replays')}',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            if (onUse != null)
-              FilledButton.tonal(
-                key: ValueKey('messageUse-${message.id}'),
-                onPressed: onUse,
-                child: Text(context.tr('Dùng', 'Use')),
-              ),
-            PopupMenuButton<String>(
-              tooltip: context.tr('Tùy chọn', 'Options'),
-              onSelected: (value) {
-                switch (value) {
-                  case 'export':
-                    onExport();
-                  case 'rename':
-                    onRename();
-                  case 'delete':
-                    onDelete();
-                }
-              },
-              itemBuilder: (context) => [
-                PopupMenuItem(
-                  value: 'export',
-                  child: ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.ios_share),
-                    title: Text(context.tr('Xuất .txt', 'Export .txt')),
-                  ),
                 ),
-                PopupMenuItem(
-                  value: 'rename',
-                  child: ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.edit_outlined),
-                    title: Text(context.tr('Đổi tên', 'Rename')),
-                  ),
-                ),
-                PopupMenuItem(
-                  value: 'delete',
-                  child: ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.delete_outline),
-                    title: Text(context.tr('Xóa', 'Delete')),
-                  ),
+                const SizedBox(width: 8),
+                PopupMenuButton<String>(
+                  tooltip: context.tr('Tùy chọn', 'Options'),
+                  onSelected: (value) {
+                    switch (value) {
+                      case 'export':
+                        onExport();
+                      case 'rename':
+                        onRename();
+                      case 'delete':
+                        onDelete();
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    PopupMenuItem(
+                      value: 'export',
+                      child: ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.ios_share),
+                        title: Text(context.tr('Xuất .txt', 'Export .txt')),
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'rename',
+                      child: ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.edit_outlined),
+                        title: Text(context.tr('Đổi tên', 'Rename')),
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'delete',
+                      child: ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.delete_outline),
+                        title: Text(context.tr('Xóa', 'Delete')),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
+            if (canUse) ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (onPractice != null)
+                    FilledButton.tonalIcon(
+                      key: ValueKey('messagePractice-${message.id}'),
+                      onPressed: onPractice,
+                      icon: const Icon(Icons.headphones, size: 18),
+                      label: Text(context.tr('Luyện nghe', 'Practice')),
+                    ),
+                  if (onTest != null)
+                    FilledButton.tonalIcon(
+                      key: ValueKey('messageTest-${message.id}'),
+                      onPressed: onTest,
+                      icon: const Icon(
+                        Icons.assignment_turned_in_outlined,
+                        size: 18,
+                      ),
+                      label: Text(context.tr('Tự kiểm tra', 'Self-test')),
+                    ),
+                ],
+              ),
+            ],
           ],
         ),
       ),

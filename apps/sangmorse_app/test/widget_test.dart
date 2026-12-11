@@ -5,16 +5,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:morse_core/morse_core.dart';
 import 'package:sangmorse_app/app.dart';
 import 'package:sangmorse_app/audio/morse_player.dart';
+import 'package:sangmorse_app/data/progress_controller.dart';
+import 'package:sangmorse_app/data/progress_models.dart';
 
 import 'support/fakes.dart';
 
-Future<void> _pumpApp(WidgetTester tester, MorsePlayer player) async {
+Future<void> _pumpApp(
+  WidgetTester tester,
+  MorsePlayer player, {
+  ProgressController? progress,
+}) async {
   // Use a laptop/tablet-sized surface so both cards are laid out side by side
   // and every control is on screen for tapping.
   tester.view.physicalSize = const Size(1280, 1200);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(SangmorseApp(player: player));
+  await tester.pumpWidget(SangmorseApp(player: player, progress: progress));
 }
 
 void main() {
@@ -209,6 +215,69 @@ void main() {
 
     expect(find.text('Cấu hình bài kiểm tra'), findsOneWidget);
     expect(find.byKey(const Key('selfTestStart')), findsOneWidget);
+  });
+
+  testWidgets('library uses a saved self-test for practice when asked', (
+    tester,
+  ) async {
+    final controller = ProgressController(store: MemoryProgressStore());
+    await controller.load();
+    await controller.saveMessage(
+      SavedMessage(
+        id: 'saved-test',
+        name: 'Đề kiểm tra',
+        text: 'ABCDE FGHIJ',
+        createdAt: DateTime.utc(2026, 12, 11, 8),
+        selfTest: const SelfTestConfig(groups: 5, timeLimitMinutes: 1),
+      ),
+    );
+    await _pumpApp(tester, FakeMorsePlayer(), progress: controller);
+
+    await tester.ensureVisible(find.byKey(const Key('openMessageLibrary')));
+    await tester.tap(find.byKey(const Key('openMessageLibrary')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('messageTest-saved-test')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('messagePractice-saved-test')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Cấu hình bài kiểm tra'), findsNothing);
+    final composer = tester.widget<TextField>(
+      find.byKey(const Key('messageField')),
+    );
+    expect(composer.controller?.text, 'ABCDE FGHIJ');
+  });
+
+  testWidgets('library opens a plain transmission as a timed test', (
+    tester,
+  ) async {
+    final controller = ProgressController(store: MemoryProgressStore());
+    await controller.load();
+    await controller.saveMessage(
+      SavedMessage(
+        id: 'plain-message',
+        name: 'Kịch bản tự soạn',
+        text: 'PARIS PARIS',
+        createdAt: DateTime.utc(2026, 12, 11, 8),
+      ),
+    );
+    await _pumpApp(tester, FakeMorsePlayer(), progress: controller);
+
+    await tester.ensureVisible(find.byKey(const Key('openMessageLibrary')));
+    await tester.tap(find.byKey(const Key('openMessageLibrary')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('messagePractice-plain-message')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('messageTest-plain-message')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Cấu hình bài kiểm tra'), findsOneWidget);
+    expect(find.byKey(const Key('selfTestLoadedTarget')), findsOneWidget);
+    expect(find.text('PARIS PARIS'), findsOneWidget);
   });
 
   testWidgets('Morse table plays a raw pattern for the tapped character', (

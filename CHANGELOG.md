@@ -6,6 +6,46 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 Mọi thay đổi đáng chú ý được ghi ở đây bằng cả tiếng Anh và tiếng Việt.
 
+## [0.2.3] — 2026-12-11
+
+### Added / Thêm mới
+
+- **Dual-use library actions** — every saved item now offers both “Luyện nghe”
+  and “Tự kiểm tra”. A saved self-test can be loaded into free practice without
+  starting its timer, and any plain transmission or custom script can be loaded
+  into the timed self-test as its target.
+  **Thư viện dùng được cả hai chế độ** — mỗi mục đã lưu có cả nút “Luyện nghe” và
+  “Tự kiểm tra”. Bài tự kiểm tra đã lưu có thể nạp vào luyện nghe tự do mà không
+  chạy đồng hồ; mọi bản điện thường hoặc kịch bản tự soạn đều có thể nạp làm đề
+  cho bài kiểm tra hẹn giờ.
+- **Practice hand-back from the self-test** — choosing “Luyện nghe” in the
+  self-test library closes the test and puts the saved text back in the practice
+  composer.
+  **Trả bài về luyện nghe từ tự kiểm tra** — chọn “Luyện nghe” trong thư viện của
+  màn tự kiểm tra sẽ đóng bài kiểm tra và đưa nội dung đã lưu về ô soạn ở màn
+  luyện.
+
+### Changed / Thay đổi
+
+- **No automatic mode switch** — using a saved self-test from the practice
+  library no longer opens the timer by itself; the learner picks the mode
+  explicitly. Saved setup is still restored when “Tự kiểm tra” is chosen.
+  **Không tự đổi chế độ** — dùng bài tự kiểm tra đã lưu ở thư viện màn luyện
+  không còn tự mở đồng hồ; người học chọn chế độ rõ ràng. Cấu hình đã lưu vẫn
+  được khôi phục khi chọn “Tự kiểm tra”.
+- Version bumped to `0.2.3+16`.
+  Nâng phiên bản lên `0.2.3+16`.
+
+### Verification / Kiểm chứng
+
+- `flutter analyze`: clean.
+- New widget coverage for using a saved self-test in practice, loading a plain
+  transmission as a test, and handing a library item back to practice; the full
+  app suite passes.
+  Có thêm kiểm thử widget cho việc dùng bài tự kiểm tra ở chế độ luyện, nạp bản
+  điện thường làm bài kiểm tra và trả mục thư viện về luyện nghe; toàn bộ bộ kiểm
+  thử của ứng dụng đều đạt.
+
 ## [0.2.2] — 2026-12-11
 
 ### Added / Thêm mới
