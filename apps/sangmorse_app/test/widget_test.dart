@@ -96,6 +96,7 @@ void main() {
     await tester.tap(find.byKey(const Key('liveWpmIncrease')));
     await tester.pump();
 
+    expect(find.text('101 chữ/phút'), findsWidgets);
     expect(player.played, hasLength(2));
     expect(player.playedTransitions, [false, true]);
     expect(player.stopCount, 0);

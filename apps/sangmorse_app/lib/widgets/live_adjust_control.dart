@@ -121,48 +121,146 @@ class LiveAdjustControl extends StatelessWidget {
     final theme = Theme.of(context);
     final canDecrease = _enabled && value > min;
     final canIncrease = _enabled && value < max;
-    return Row(
+    return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        IconButton.filledTonal(
-          key: decreaseKey,
-          tooltip: context.tr('Giảm', 'Decrease'),
-          onPressed: canDecrease ? () => _nudge(-step) : null,
-          icon: const Icon(Icons.remove),
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.labelMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+            fontWeight: FontWeight.w600,
+          ),
         ),
-        Expanded(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            _StepButton(
+              key: decreaseKey,
+              tooltip: context.tr('Giảm', 'Decrease'),
+              icon: Icons.remove,
+              onPressed: canDecrease ? () => _nudge(-step) : null,
+            ),
+            Expanded(
+              child: Text(
                 valueFormatter(value),
                 key: valueKey,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
-                style: theme.textTheme.titleMedium?.copyWith(
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontSize: 20,
+                  height: 1.1,
                   fontWeight: FontWeight.w800,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
-            ],
-          ),
-        ),
-        IconButton.filledTonal(
-          key: increaseKey,
-          tooltip: context.tr('Tăng', 'Increase'),
-          onPressed: canIncrease ? () => _nudge(step) : null,
-          icon: const Icon(Icons.add),
+            ),
+            _StepButton(
+              key: increaseKey,
+              tooltip: context.tr('Tăng', 'Increase'),
+              icon: Icons.add,
+              onPressed: canIncrease ? () => _nudge(step) : null,
+            ),
+          ],
         ),
       ],
+    );
+  }
+}
+
+/// Lays out a speed and a tone control side by side when there is room.
+///
+/// Sliders stay stacked because they need the full width for a comfortable
+/// drag target. The compact stepper splits into two clear halves, separated by
+/// a thin divider, so the minus and plus buttons cannot be mistaken for a
+/// shared pair.
+class LiveAdjustPair extends StatelessWidget {
+  /// Creates a responsive pair of live controls.
+  const LiveAdjustPair({
+    super.key,
+    required this.first,
+    required this.second,
+    required this.style,
+  });
+
+  /// Left/top control, usually speed.
+  final LiveAdjustControl first;
+
+  /// Right/bottom control, usually tone.
+  final LiveAdjustControl second;
+
+  /// Which child layout is in use.
+  final LiveControlStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final horizontal =
+            style == LiveControlStyle.stepper && constraints.maxWidth >= 440;
+        if (horizontal) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: first),
+              Container(
+                width: 1,
+                height: 58,
+                margin: const EdgeInsets.symmetric(horizontal: 12),
+                color: theme.colorScheme.outlineVariant.withValues(alpha: 0.7),
+              ),
+              Expanded(child: second),
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            first,
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Divider(
+                height: 1,
+                color: theme.colorScheme.outlineVariant.withValues(alpha: 0.7),
+              ),
+            ),
+            second,
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _StepButton extends StatelessWidget {
+  const _StepButton({
+    super.key,
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton.filledTonal(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      icon: Icon(icon, size: 20),
+      style: IconButton.styleFrom(
+        shape: const CircleBorder(),
+        minimumSize: const Size(38, 38),
+        maximumSize: const Size(38, 38),
+        padding: EdgeInsets.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
     );
   }
 }

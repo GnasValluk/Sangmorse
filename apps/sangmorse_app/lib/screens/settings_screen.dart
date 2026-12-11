@@ -424,7 +424,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 value: settings.wpm,
                                 min: 10,
                                 max: 40,
-                                divisions: 30,
+                                divisions:
+                                    ((40 - 10) *
+                                            speedUnitScale(settings.speedUnit))
+                                        .round(),
                                 unit: speedUnitSuffix(
                                   settings.speedUnit,
                                   english: context.isEnglish,
@@ -559,7 +562,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   min: 5,
                                   max: settings.wpm,
                                   divisions: settings.wpm > 5
-                                      ? (settings.wpm - 5).round()
+                                      ? ((settings.wpm - 5) *
+                                                speedUnitScale(
+                                                  settings.speedUnit,
+                                                ))
+                                            .round()
                                       : 1,
                                   unit: speedUnitSuffix(
                                     settings.speedUnit,

@@ -8,6 +8,11 @@ Mọi thay đổi đáng chú ý được ghi ở đây bằng cả tiếng Anh 
 
 ## [0.2.1] — 2026-12-11
 
+> Re-released as `0.2.1+14` with a cleaner live-control layout and one-unit
+> speed steps. The `v0.2.1` tag and download names are unchanged.
+> Phát hành lại dưới dạng `0.2.1+14` với bố cục chỉnh trực tiếp gọn hơn và tăng
+> tốc độ từng đơn vị. Thẻ `v0.2.1` và tên tệp tải xuống được giữ nguyên.
+
 ### Added / Thêm mới
 
 - **Speed unit setting** — speeds are now shown in one chosen unit instead of
@@ -42,8 +47,20 @@ Mọi thay đổi đáng chú ý được ghi ở đây bằng cả tiếng Anh 
   and “Thi trên LAN” is now “Bài thi”.
   **Nhãn bài thi gọn hơn** — “Thi LAN” nay là “Thi”, “Ca thi LAN” nay là “Ca
   thi”, và “Thi trên LAN” nay là “Bài thi”.
-- Version bumped to `0.2.1+13`.
-  Nâng phiên bản lên `0.2.1+13`.
+- **Cleaner live controls** — speed and tone now sit in two clearly separated
+  halves with a divider, circular minus/plus buttons and a larger centred value.
+  They stay stacked on narrow phones.
+  **Bố cục chỉnh trực tiếp gọn hơn** — tốc độ và âm sắc nay nằm ở hai phần tách
+  bẳn, có đường phân cách, nút tròn trừ/cộng và giá trị ở giữa lớn hơn. Trên điện
+  thoại hẹp, hai phần vẫn xếp chồng.
+- **One-unit speed steps** — the live speed buttons and every speed slider now
+  move one displayed unit at a time, so `145 chữ/phút` becomes `146` instead of
+  jumping to `150`. In WPM mode each step is still `1 WPM`.
+  **Tăng tốc độ từng đơn vị** — nút chỉnh tốc độ trực tiếp và mọi thanh trượt
+  tốc độ nay tăng/giảm một đơn vị hiển thị mỗi lần, nên `145 chữ/phút` thành
+  `146` thay vì nhảy lên `150`. Ở chế độ WPM, mỗi bước vẫn là `1 WPM`.
+- Version bumped to `0.2.1+14`.
+  Nâng phiên bản lên `0.2.1+14`.
 
 ## [0.2.0] — 2026-12-10
 

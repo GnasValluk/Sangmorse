@@ -400,7 +400,8 @@ class _MorseTableScreenState extends State<MorseTableScreen> {
                               value: _wpm,
                               min: 5,
                               max: 30,
-                              divisions: 25,
+                              divisions: ((30 - 5) * speedUnitScale(_speedUnit))
+                                  .round(),
                               unit: speedUnitSuffix(
                                 _speedUnit,
                                 english: context.isEnglish,
