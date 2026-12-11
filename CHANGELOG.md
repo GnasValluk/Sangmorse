@@ -6,6 +6,48 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 Mọi thay đổi đáng chú ý được ghi ở đây bằng cả tiếng Anh và tiếng Việt.
 
+## [0.2.2] — 2026-12-11
+
+### Added / Thêm mới
+
+- **Save self-tests to the library** — the timed self-test now has a “Lưu đề”
+  button while running and on the result screen. It stores the exact target plus
+  the groups, clock, replays, content type, speed and tone, and shows a
+  “Tự kiểm tra” badge in the library.
+  **Lưu bài tự kiểm tra vào thư viện** — bài kiểm tra hẹn giờ có nút “Lưu đề” khi
+  đang làm và ở màn kết quả. Nút lưu đúng đề cùng số nhóm, thời gian, số lần nghe
+  lại, kiểu nội dung, tốc độ và âm sắc; mục đã lưu có nhãn “Tự kiểm tra” trong
+  thư viện.
+- **Load a saved test back into the self-test** — the setup screen has a
+  “Thư viện” button. Choosing a saved test restores its target and setup; from
+  the home library, the same action opens the timed test with that target ready.
+  **Nạp lại bài đã lưu vào tự kiểm tra** — màn cấu hình có nút “Thư viện”. Chọn
+  một bài đã lưu sẽ khôi phục đề và thông số; từ thư viện ở màn luyện, thao tác
+  này mở luôn bài kiểm tra hẹn giờ với đề đã nạp.
+
+### Changed / Thay đổi
+
+- **Self-test setup is remembered** — groups, duration, replays, content type,
+  speed, tone and digit style are saved as you adjust them, so leaving the screen
+  no longer resets the next test to defaults.
+  **Ghi nhớ cấu hình tự kiểm tra** — số nhóm, thời gian, số lần nghe lại, kiểu
+  nội dung, tốc độ, âm sắc và kiểu số được lưu ngay khi chỉnh, nên rời màn hình
+  không còn phải cài lại từ đầu ở lần sau.
+- **Library entries show test details** — saved self-tests list their groups,
+  clock and replay allowance next to the date.
+  **Thư viện hiện thông số bài** — bài tự kiểm tra đã lưu hiển thị số nhóm, thời
+  gian và số lần nghe lại cạnh ngày lưu.
+- Version bumped to `0.2.2+15`.
+  Nâng phiên bản lên `0.2.2+15`.
+
+### Verification / Kiểm chứng
+
+- `dart analyze`: clean.
+- New widget and model coverage for saving, loading and restoring self-test
+  setup, plus the existing suite.
+  Có thêm kiểm thử widget và model cho việc lưu, nạp và khôi phục cấu hình tự
+  kiểm tra, cùng toàn bộ bộ kiểm thử hiện có.
+
 ## [0.2.1] — 2026-12-11
 
 > Re-released as `0.2.1+14` with a cleaner live-control layout and one-unit

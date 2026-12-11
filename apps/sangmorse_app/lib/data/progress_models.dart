@@ -95,6 +95,75 @@ final class PracticeAttempt {
   };
 }
 
+/// Setup used when a timed self-test is saved in the transmission library.
+///
+/// A saved test keeps both the generated target text (in [SavedMessage.text])
+/// and the learner's setup, so replaying it later starts with the same groups,
+/// clock, replays, content type and keying parameters.
+final class SelfTestConfig {
+  /// Creates a saved self-test setup.
+  const SelfTestConfig({
+    this.groups = 50,
+    this.timeLimitMinutes = 8,
+    this.replays = 1,
+    this.kind = MessageKind.letters,
+    this.numeralStyle = NumeralStyle.full,
+    this.wpm = 20,
+    this.toneHz = 650,
+  });
+
+  /// Creates a setup from persisted JSON.
+  factory SelfTestConfig.fromJson(Map<String, Object?> json) {
+    return SelfTestConfig(
+      groups: _int(json['groups'], fallback: 50).clamp(5, 200).toInt(),
+      timeLimitMinutes: _int(
+        json['timeLimitMinutes'],
+        fallback: 8,
+      ).clamp(1, 30).toInt(),
+      replays: _int(json['replays'], fallback: 1).clamp(0, 3).toInt(),
+      kind: _messageKind(json['kind']),
+      numeralStyle: NumeralStyle.fromName(json['numeralStyle'] as String?),
+      wpm: _double(json['wpm'], fallback: 20).clamp(15.0, 50.0).toDouble(),
+      toneHz: _double(
+        json['toneHz'],
+        fallback: 650,
+      ).clamp(400.0, 1500.0).toDouble(),
+    );
+  }
+
+  /// Number of groups in the test.
+  final int groups;
+
+  /// Time limit in minutes.
+  final int timeLimitMinutes;
+
+  /// Replays allowed while the clock runs.
+  final int replays;
+
+  /// Content pool used to generate the test.
+  final MessageKind kind;
+
+  /// Digit style used by the target and the answer comparison.
+  final NumeralStyle numeralStyle;
+
+  /// Character speed used for the attempt.
+  final double wpm;
+
+  /// Tone frequency in Hz.
+  final double toneHz;
+
+  /// Persisted JSON representation.
+  Map<String, Object?> toJson() => {
+    'groups': groups,
+    'timeLimitMinutes': timeLimitMinutes,
+    'replays': replays,
+    'kind': kind.name,
+    'numeralStyle': numeralStyle.name,
+    'wpm': wpm,
+    'toneHz': toneHz,
+  };
+}
+
 /// One transmission saved in the local library.
 final class SavedMessage {
   /// Creates a saved transmission.
@@ -103,10 +172,12 @@ final class SavedMessage {
     required this.name,
     required this.text,
     required this.createdAt,
+    this.selfTest,
   });
 
   /// Creates a message from persisted JSON.
   factory SavedMessage.fromJson(Map<String, Object?> json) {
+    final selfTest = json['selfTest'];
     return SavedMessage(
       id: (json['id'] ?? '').toString(),
       name: (json['name'] ?? '').toString(),
@@ -114,6 +185,9 @@ final class SavedMessage {
       createdAt:
           DateTime.tryParse((json['createdAt'] ?? '').toString()) ??
           DateTime.now(),
+      selfTest: selfTest is Map
+          ? SelfTestConfig.fromJson(_map(selfTest))
+          : null,
     );
   }
 
@@ -129,12 +203,20 @@ final class SavedMessage {
   /// When the transmission was saved.
   final DateTime createdAt;
 
+  /// Saved self-test setup, or `null` for a plain transmission.
+  final SelfTestConfig? selfTest;
+
   /// Returns a copy with the given changes.
-  SavedMessage copyWith({String? name, String? text}) => SavedMessage(
+  SavedMessage copyWith({
+    String? name,
+    String? text,
+    SelfTestConfig? selfTest,
+  }) => SavedMessage(
     id: id,
     name: name ?? this.name,
     text: text ?? this.text,
     createdAt: createdAt,
+    selfTest: selfTest ?? this.selfTest,
   );
 
   /// Persisted JSON representation.
@@ -143,6 +225,7 @@ final class SavedMessage {
     'name': name,
     'text': text,
     'createdAt': createdAt.toUtc().toIso8601String(),
+    if (selfTest != null) 'selfTest': selfTest!.toJson(),
   };
 }
 
@@ -221,6 +304,10 @@ final class LearnerSettings {
     this.quickSelfTest = QuickSelfTestVisibility.auto,
     this.revealAnswersDuringTest = true,
     this.revealAnswersAfterTest = true,
+    this.selfTestGroups = 50,
+    this.selfTestMinutes = 8,
+    this.selfTestReplays = 1,
+    this.selfTestKind = MessageKind.letters,
   });
 
   /// Creates settings from persisted JSON.
@@ -289,6 +376,19 @@ final class LearnerSettings {
       ),
       revealAnswersDuringTest: json['revealAnswersDuringTest'] != false,
       revealAnswersAfterTest: json['revealAnswersAfterTest'] != false,
+      selfTestGroups: _int(
+        json['selfTestGroups'],
+        fallback: 50,
+      ).clamp(5, 200).toInt(),
+      selfTestMinutes: _int(
+        json['selfTestMinutes'],
+        fallback: 8,
+      ).clamp(1, 30).toInt(),
+      selfTestReplays: _int(
+        json['selfTestReplays'],
+        fallback: 1,
+      ).clamp(0, 3).toInt(),
+      selfTestKind: _messageKind(json['selfTestKind']),
     );
   }
 
@@ -364,6 +464,18 @@ final class LearnerSettings {
   /// Whether the answer and per-character diff are shown after a self-test.
   final bool revealAnswersAfterTest;
 
+  /// Remembered number of groups in the timed self-test.
+  final int selfTestGroups;
+
+  /// Remembered time limit in minutes for the timed self-test.
+  final int selfTestMinutes;
+
+  /// Remembered number of replays in the timed self-test.
+  final int selfTestReplays;
+
+  /// Remembered content pool for the timed self-test.
+  final MessageKind selfTestKind;
+
   /// Receiver settings in the form used by the audio engine.
   RadioConfig get radioConfig => RadioConfig(
     enabled: radioEnabled,
@@ -399,6 +511,10 @@ final class LearnerSettings {
     'quickSelfTest': quickSelfTest.storageName,
     'revealAnswersDuringTest': revealAnswersDuringTest,
     'revealAnswersAfterTest': revealAnswersAfterTest,
+    'selfTestGroups': selfTestGroups,
+    'selfTestMinutes': selfTestMinutes,
+    'selfTestReplays': selfTestReplays,
+    'selfTestKind': selfTestKind.name,
   };
 
   /// Returns a copy with the given changes.
@@ -426,6 +542,10 @@ final class LearnerSettings {
     QuickSelfTestVisibility? quickSelfTest,
     bool? revealAnswersDuringTest,
     bool? revealAnswersAfterTest,
+    int? selfTestGroups,
+    int? selfTestMinutes,
+    int? selfTestReplays,
+    MessageKind? selfTestKind,
   }) {
     return LearnerSettings(
       displayName: displayName ?? this.displayName,
@@ -453,6 +573,10 @@ final class LearnerSettings {
           revealAnswersDuringTest ?? this.revealAnswersDuringTest,
       revealAnswersAfterTest:
           revealAnswersAfterTest ?? this.revealAnswersAfterTest,
+      selfTestGroups: selfTestGroups ?? this.selfTestGroups,
+      selfTestMinutes: selfTestMinutes ?? this.selfTestMinutes,
+      selfTestReplays: selfTestReplays ?? this.selfTestReplays,
+      selfTestKind: selfTestKind ?? this.selfTestKind,
     );
   }
 }
@@ -530,7 +654,7 @@ final class ProgressData {
 
   /// Persisted JSON representation.
   Map<String, Object?> toJson() => {
-    'version': 3,
+    'version': 4,
     'settings': settings.toJson(),
     'attempts': [for (final attempt in attempts) attempt.toJson()],
     'cards': [for (final card in deck.cards) _cardToJson(card)],
@@ -643,6 +767,15 @@ KochState _kochFromJson(Map<String, Object?> json) {
     highAccuracyStreak: streak,
   );
 }
+
+MessageKind _messageKind(Object? value) => switch (value?.toString()) {
+  'digits' => MessageKind.digits,
+  'mixed' => MessageKind.mixed,
+  'punctuation' => MessageKind.punctuation,
+  'full' => MessageKind.full,
+  'custom' => MessageKind.custom,
+  _ => MessageKind.letters,
+};
 
 Set<String> _slowSymbols(Object? value) {
   if (value is! List) return const {'=', '+'};

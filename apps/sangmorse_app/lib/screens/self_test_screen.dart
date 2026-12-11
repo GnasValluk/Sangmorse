@@ -14,6 +14,7 @@ import '../utils/app_log.dart';
 import '../widgets/adaptive_slider.dart';
 import '../widgets/live_adjust_control.dart';
 import '../widgets/morse_playback_monitor.dart';
+import 'message_library_screen.dart';
 
 /// Timed self-test with 5–200 groups of letters, digits or both.
 ///
@@ -30,6 +31,8 @@ class SelfTestScreen extends StatefulWidget {
     this.initialGroups = 50,
     this.initialTimeLimitMinutes = 8,
     this.initialWpm,
+    this.initialTarget,
+    this.initialConfig,
   });
 
   /// Shared audio player.
@@ -49,6 +52,12 @@ class SelfTestScreen extends StatefulWidget {
 
   /// Optional starting speed, otherwise taken from the profile.
   final double? initialWpm;
+
+  /// Optional saved target text loaded from the transmission library.
+  final String? initialTarget;
+
+  /// Optional saved self-test setup loaded from the transmission library.
+  final SelfTestConfig? initialConfig;
 
   @override
   State<SelfTestScreen> createState() => _SelfTestScreenState();
@@ -91,18 +100,33 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
   bool _settingsSynced = false;
   bool _revealDuring = false;
   bool _revealAfter = true;
+  String? _loadedTarget;
 
   @override
   void initState() {
     super.initState();
-    _groups = widget.initialGroups.clamp(5, 200).toInt();
-    _timeLimitMinutes = widget.initialTimeLimitMinutes.clamp(1, 30).toInt();
-    final settings = widget.progress?.data.settings;
-    _wpm = (widget.initialWpm ?? settings?.wpm ?? 20)
+    final saved = widget.initialConfig;
+    final progress = widget.progress;
+    final settings = progress?.data.settings;
+    final persisted = progress?.isLoaded == true ? settings : null;
+    _groups =
+        (saved?.groups ?? persisted?.selfTestGroups ?? widget.initialGroups)
+            .clamp(5, 200)
+            .toInt();
+    _timeLimitMinutes =
+        (saved?.timeLimitMinutes ??
+                persisted?.selfTestMinutes ??
+                widget.initialTimeLimitMinutes)
+            .clamp(1, 30)
+            .toInt();
+    _wpm = (saved?.wpm ?? widget.initialWpm ?? settings?.wpm ?? 20)
         .clamp(15.0, 50.0)
         .toDouble();
-    _tone = settings?.toneHz ?? 650;
-    _numeralStyle = settings?.numeralStyle ?? NumeralStyle.full;
+    _tone = (saved?.toneHz ?? settings?.toneHz ?? 650)
+        .clamp(400.0, 1500.0)
+        .toDouble();
+    _numeralStyle =
+        saved?.numeralStyle ?? settings?.numeralStyle ?? NumeralStyle.full;
     _speedUnit = settings?.speedUnit ?? SpeedUnit.charactersPerMinute;
     _liveControlStyle = settings?.liveControlStyle ?? LiveControlStyle.stepper;
     _customSymbols = settings?.customSymbols ?? const {};
@@ -111,7 +135,12 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
     _slowSignalPercent = settings?.slowSignalPercent ?? 50;
     _revealDuring = settings?.revealAnswersDuringTest ?? true;
     _revealAfter = settings?.revealAnswersAfterTest ?? true;
-    final progress = widget.progress;
+    _replaysAllowed = (saved?.replays ?? persisted?.selfTestReplays ?? 1)
+        .clamp(0, 3)
+        .toInt();
+    _kind = saved?.kind ?? persisted?.selfTestKind ?? MessageKind.letters;
+    final target = widget.initialTarget?.trim();
+    _loadedTarget = target == null || target.isEmpty ? null : target;
     if (progress != null) {
       _settingsSynced = progress.isLoaded;
       progress.addListener(_onProgressChanged);
@@ -127,18 +156,23 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
       return;
     }
     _settingsSynced = true;
+    final settings = progress.data.settings;
     setState(() {
-      _wpm = progress.data.settings.wpm.clamp(15.0, 50.0).toDouble();
-      _tone = progress.data.settings.toneHz;
-      _numeralStyle = progress.data.settings.numeralStyle;
-      _speedUnit = progress.data.settings.speedUnit;
-      _liveControlStyle = progress.data.settings.liveControlStyle;
-      _customSymbols = progress.data.settings.customSymbols;
-      _slowSignalsEnabled = progress.data.settings.slowSignalsEnabled;
-      _slowSignalSymbols = progress.data.settings.slowSignalSymbols;
-      _slowSignalPercent = progress.data.settings.slowSignalPercent;
-      _revealDuring = progress.data.settings.revealAnswersDuringTest;
-      _revealAfter = progress.data.settings.revealAnswersAfterTest;
+      _wpm = settings.wpm.clamp(15.0, 50.0).toDouble();
+      _tone = settings.toneHz;
+      _numeralStyle = settings.numeralStyle;
+      _speedUnit = settings.speedUnit;
+      _liveControlStyle = settings.liveControlStyle;
+      _customSymbols = settings.customSymbols;
+      _slowSignalsEnabled = settings.slowSignalsEnabled;
+      _slowSignalSymbols = settings.slowSignalSymbols;
+      _slowSignalPercent = settings.slowSignalPercent;
+      _revealDuring = settings.revealAnswersDuringTest;
+      _revealAfter = settings.revealAnswersAfterTest;
+      _groups = settings.selfTestGroups.clamp(5, 200).toInt();
+      _timeLimitMinutes = settings.selfTestMinutes.clamp(1, 30).toInt();
+      _replaysAllowed = settings.selfTestReplays.clamp(0, 3).toInt();
+      _kind = settings.selfTestKind;
     });
   }
 
@@ -169,6 +203,24 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
     slowSignalPercent: _activeSlowPercent,
   );
 
+  void _persistSetup() {
+    final progress = widget.progress;
+    if (progress == null || !progress.isLoaded) return;
+    unawaited(
+      progress.updateSettings(
+        progress.data.settings.copyWith(
+          wpm: _wpm,
+          toneHz: _tone,
+          numeralStyle: _numeralStyle,
+          selfTestGroups: _groups,
+          selfTestMinutes: _timeLimitMinutes,
+          selfTestReplays: _replaysAllowed,
+          selfTestKind: _kind,
+        ),
+      ),
+    );
+  }
+
   void _start() {
     _ticker?.cancel();
     _playTimer?.cancel();
@@ -180,11 +232,14 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
       _revealAfter = settings.revealAnswersAfterTest;
       _customSymbols = settings.customSymbols;
     }
-    final generated = generateMessage(
-      MessageConfig(groups: _groups, groupSize: _groupSize, kind: _kind),
-      alphabet: _alphabet,
-      seed: widget.seed,
-    );
+    final loadedTarget = _loadedTarget;
+    final generated = loadedTarget == null
+        ? generateMessage(
+            MessageConfig(groups: _groups, groupSize: _groupSize, kind: _kind),
+            alphabet: _alphabet,
+            seed: widget.seed,
+          )
+        : null;
     PracticeAttempt? previous;
     for (final attempt in widget.progress?.data.attempts ?? const []) {
       if (attempt.mode == 'self_test') {
@@ -194,7 +249,7 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
     }
 
     setState(() {
-      _target = generated.text;
+      _target = loadedTarget ?? generated!.text;
       _report = null;
       _diff = const [];
       _error = null;
@@ -205,6 +260,7 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
       _previousScore = previous?.score;
       _answer.clear();
     });
+    _persistSetup();
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
     unawaited(_playTarget(consumeReplay: false));
   }
@@ -453,7 +509,15 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
       ),
     );
     await progress.updateSettings(
-      progress.data.settings.copyWith(wpm: _wpm, toneHz: _tone),
+      progress.data.settings.copyWith(
+        wpm: _wpm,
+        toneHz: _tone,
+        numeralStyle: _numeralStyle,
+        selfTestGroups: _groups,
+        selfTestMinutes: _timeLimitMinutes,
+        selfTestReplays: _replaysAllowed,
+        selfTestKind: _kind,
+      ),
     );
   }
 
@@ -476,6 +540,103 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
       _durationSeconds = 0;
       _answer.clear();
     });
+  }
+
+  String _defaultPresetName() {
+    final now = DateTime.now();
+    final date =
+        '${now.day.toString().padLeft(2, '0')}/'
+        '${now.month.toString().padLeft(2, '0')}';
+    final time =
+        '${now.hour.toString().padLeft(2, '0')}:'
+        '${now.minute.toString().padLeft(2, '0')}';
+    return '${context.tr('Tự kiểm tra', 'Self-test')} $date $time';
+  }
+
+  Future<void> _saveToLibrary() async {
+    final target = _target;
+    final progress = widget.progress;
+    if (target == null || progress == null) return;
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) =>
+          _SavePresetDialog(initialName: _defaultPresetName()),
+    );
+    if (!mounted || name == null) return;
+    final trimmed = name.trim();
+    final stamp = DateTime.now();
+    final saved = SavedMessage(
+      id: 'msg-${stamp.microsecondsSinceEpoch}',
+      name: trimmed.isEmpty ? _defaultPresetName() : trimmed,
+      text: target,
+      createdAt: stamp,
+      selfTest: SelfTestConfig(
+        groups: _groups,
+        timeLimitMinutes: _timeLimitMinutes,
+        replays: _replaysAllowed,
+        kind: _kind,
+        numeralStyle: _numeralStyle,
+        wpm: _wpm,
+        toneHz: _tone,
+      ),
+    );
+    await progress.saveMessage(saved);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            context.tr(
+              'Đã lưu bài vào thư viện.',
+              'Saved the test to library.',
+            ),
+          ),
+        ),
+      );
+  }
+
+  Future<void> _openLibrary() async {
+    final progress = widget.progress;
+    if (progress == null) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MessageLibraryScreen(
+          controller: progress,
+          onUseMessage: _applySavedMessage,
+        ),
+      ),
+    );
+  }
+
+  void _applySavedMessage(SavedMessage message) {
+    if (!mounted) return;
+    final preset = message.selfTest;
+    setState(() {
+      _loadedTarget = message.text.trim();
+      if (preset != null) {
+        _groups = preset.groups.clamp(5, 200).toInt();
+        _timeLimitMinutes = preset.timeLimitMinutes.clamp(1, 30).toInt();
+        _replaysAllowed = preset.replays.clamp(0, 3).toInt();
+        _kind = preset.kind;
+        _numeralStyle = preset.numeralStyle;
+        _wpm = preset.wpm.clamp(15.0, 50.0).toDouble();
+        _tone = preset.toneHz.clamp(400.0, 1500.0).toDouble();
+      }
+    });
+    _persistSetup();
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            context.tr(
+              'Đã nạp đề từ thư viện.',
+              'Loaded the test from the library.',
+            ),
+          ),
+        ),
+      );
   }
 
   @override
@@ -585,8 +746,10 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
                 ),
               ],
               selected: {_kind},
-              onSelectionChanged: (selection) =>
-                  setState(() => _kind = selection.first),
+              onSelectionChanged: (selection) {
+                setState(() => _kind = selection.first);
+                _persistSetup();
+              },
             ),
             const SizedBox(height: 12),
             if (_kind != MessageKind.letters) ...[
@@ -605,8 +768,10 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
                     ),
                   ],
                   selected: {_numeralStyle},
-                  onSelectionChanged: (selection) =>
-                      setState(() => _numeralStyle = selection.first),
+                  onSelectionChanged: (selection) {
+                    setState(() => _numeralStyle = selection.first);
+                    _persistSetup();
+                  },
                 ),
               ),
               const SizedBox(height: 16),
@@ -619,7 +784,9 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
               divisions: 195,
               unit: context.tr(' nhóm', ' groups'),
               sliderKey: const Key('selfTestGroups'),
+              valueKey: const Key('selfTestGroupsValue'),
               onChanged: (value) => setState(() => _groups = value.round()),
+              onChangeEnd: (_) => _persistSetup(),
             ),
             AdaptiveSlider(
               label: context.tr('Tốc độ', 'Speed'),
@@ -630,7 +797,9 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
               unit: speedUnitSuffix(_speedUnit, english: context.isEnglish),
               displayScale: speedUnitScale(_speedUnit),
               sliderKey: const Key('selfTestWpm'),
+              valueKey: const Key('selfTestWpmValue'),
               onChanged: (value) => setState(() => _wpm = value),
+              onChangeEnd: (_) => _persistSetup(),
             ),
             AdaptiveSlider(
               label: context.tr('Âm sắc', 'Tone'),
@@ -639,7 +808,9 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
               max: 1500,
               divisions: 22,
               unit: ' Hz',
+              valueKey: const Key('selfTestToneValue'),
               onChanged: (value) => setState(() => _tone = value),
+              onChangeEnd: (_) => _persistSetup(),
             ),
             AdaptiveSlider(
               label: context.tr('Thời gian', 'Duration'),
@@ -649,8 +820,10 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
               divisions: 29,
               unit: context.tr(' phút', ' min'),
               sliderKey: const Key('selfTestMinutes'),
+              valueKey: const Key('selfTestMinutesValue'),
               onChanged: (value) =>
                   setState(() => _timeLimitMinutes = value.round()),
+              onChangeEnd: (_) => _persistSetup(),
             ),
             AdaptiveSlider(
               label: context.tr('Nghe lại', 'Replays'),
@@ -660,15 +833,90 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
               divisions: 3,
               unit: context.tr(' lần', ' times'),
               sliderKey: const Key('selfTestReplays'),
+              valueKey: const Key('selfTestReplaysValue'),
               onChanged: (value) =>
                   setState(() => _replaysAllowed = value.round()),
+              onChangeEnd: (_) => _persistSetup(),
             ),
             const SizedBox(height: 8),
-            FilledButton.icon(
-              key: const Key('selfTestStart'),
-              onPressed: _start,
-              icon: const Icon(Icons.play_circle_outline),
-              label: Text(context.tr('Bắt đầu kiểm tra', 'Start test')),
+            if (_loadedTarget != null) ...[
+              Container(
+                key: const Key('selfTestLoadedTarget'),
+                padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.secondaryContainer.withValues(
+                    alpha: 0.55,
+                  ),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: theme.colorScheme.secondary.withValues(alpha: 0.4),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.bookmark_added_outlined,
+                      color: theme.colorScheme.onSecondaryContainer,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            context.tr(
+                              'Đề đã nạp từ thư viện',
+                              'Test loaded from the library',
+                            ),
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: theme.colorScheme.onSecondaryContainer,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            _loadedTarget!,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontFamily: AppTheme.monoFamily,
+                              fontSize: 13,
+                              letterSpacing: 0.8,
+                              color: theme.colorScheme.onSecondaryContainer,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      key: const Key('selfTestClearLoadedTarget'),
+                      tooltip: context.tr('Bỏ đề đã lưu', 'Clear saved test'),
+                      onPressed: () => setState(() => _loadedTarget = null),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    key: const Key('selfTestStart'),
+                    onPressed: _start,
+                    icon: const Icon(Icons.play_circle_outline),
+                    label: Text(context.tr('Bắt đầu kiểm tra', 'Start test')),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                OutlinedButton.icon(
+                  key: const Key('selfTestLibrary'),
+                  onPressed: widget.progress == null ? null : _openLibrary,
+                  icon: const Icon(Icons.library_music_outlined),
+                  label: Text(context.tr('Thư viện', 'Library')),
+                ),
+              ],
             ),
           ],
         ),
@@ -946,6 +1194,13 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
                       icon: const Icon(Icons.send),
                       label: Text(context.tr('Nộp bài', 'Submit')),
                     ),
+                    if (widget.progress != null)
+                      OutlinedButton.icon(
+                        key: const Key('selfTestSave'),
+                        onPressed: _saveToLibrary,
+                        icon: const Icon(Icons.bookmark_add_outlined),
+                        label: Text(context.tr('Lưu đề', 'Save test')),
+                      ),
                     TextButton.icon(
                       onPressed: _reset,
                       icon: const Icon(Icons.close),
@@ -1154,6 +1409,13 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
                           context.tr('Nghe lại đáp án', 'Replay answer'),
                         ),
                       ),
+                    if (widget.progress != null)
+                      OutlinedButton.icon(
+                        key: const Key('selfTestSaveResult'),
+                        onPressed: _saveToLibrary,
+                        icon: const Icon(Icons.bookmark_add_outlined),
+                        label: Text(context.tr('Lưu đề', 'Save test')),
+                      ),
                     FilledButton.icon(
                       key: const Key('selfTestAgain'),
                       onPressed: _start,
@@ -1231,6 +1493,71 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
         .take(3)
         .map((entry) => '${entry.key} ×${entry.value}')
         .join(', ');
+  }
+}
+
+class _SavePresetDialog extends StatefulWidget {
+  const _SavePresetDialog({required this.initialName});
+
+  final String initialName;
+
+  @override
+  State<_SavePresetDialog> createState() => _SavePresetDialogState();
+}
+
+class _SavePresetDialogState extends State<_SavePresetDialog> {
+  late final TextEditingController _name = TextEditingController(
+    text: widget.initialName,
+  );
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(
+        context.tr('Lưu bài tự kiểm tra', 'Save self-test to library'),
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            key: const Key('selfTestSaveName'),
+            controller: _name,
+            autofocus: true,
+            decoration: InputDecoration(
+              labelText: context.tr('Tên bài', 'Test name'),
+            ),
+            onSubmitted: (value) => Navigator.pop(context, value),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            context.tr(
+              'Đề và thông số hiện tại sẽ được lưu vào thư viện để làm lại sau.',
+              'The target and current setup will be saved to the library for '
+                  'later.',
+            ),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(context.tr('Hủy', 'Cancel')),
+        ),
+        FilledButton(
+          key: const Key('selfTestSaveConfirm'),
+          onPressed: () => Navigator.pop(context, _name.text),
+          child: Text(context.tr('Lưu', 'Save')),
+        ),
+      ],
+    );
   }
 }
 

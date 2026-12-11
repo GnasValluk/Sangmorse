@@ -60,6 +60,10 @@ void main() {
             speedUnit: SpeedUnit.wordsPerMinute,
             liveControlStyle: LiveControlStyle.slider,
             quickSelfTest: QuickSelfTestVisibility.hide,
+            selfTestGroups: 80,
+            selfTestMinutes: 15,
+            selfTestReplays: 2,
+            selfTestKind: MessageKind.mixed,
           ),
           attempts: [attempt()],
           koch: KochState(unlockedCount: 5, wpm: 26, highAccuracyStreak: 2),
@@ -83,6 +87,10 @@ void main() {
         expect(restored.settings.speedUnit, SpeedUnit.wordsPerMinute);
         expect(restored.settings.liveControlStyle, LiveControlStyle.slider);
         expect(restored.settings.quickSelfTest, QuickSelfTestVisibility.hide);
+        expect(restored.settings.selfTestGroups, 80);
+        expect(restored.settings.selfTestMinutes, 15);
+        expect(restored.settings.selfTestReplays, 2);
+        expect(restored.settings.selfTestKind, MessageKind.mixed);
         expect(restored.settings.customSymbols, {'A': '-.-.', '#': '....--'});
         expect(restored.attempts, hasLength(1));
         expect(restored.attempts.single.target, 'PARIS');

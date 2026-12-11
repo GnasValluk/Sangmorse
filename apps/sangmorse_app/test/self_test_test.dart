@@ -21,6 +21,15 @@ Future<void> _pump(WidgetTester tester, MorsePlayerFixture fixture) async {
   tester.view.physicalSize = const Size(1000, 1400);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
+  if (fixture.controller.isLoaded) {
+    await fixture.controller.updateSettings(
+      fixture.controller.data.settings.copyWith(
+        selfTestGroups: 5,
+        selfTestMinutes: 1,
+        selfTestReplays: 1,
+      ),
+    );
+  }
   await tester.pumpWidget(
     MaterialApp(
       theme: AppTheme.dark(),
@@ -304,6 +313,120 @@ void main() {
     await tester.pump();
 
     expect(player.played.single.split(' '), hasLength(50));
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('remembers kind and duration between visits', (tester) async {
+    final controller = _controller();
+    await controller.load();
+    final player = FakeMorsePlayer();
+    await _pump(tester, MorsePlayerFixture(player, controller));
+
+    await tester.tap(find.text('Số'));
+    await tester.pump();
+    expect(controller.data.settings.selfTestKind, MessageKind.digits);
+
+    await tester.ensureVisible(find.byKey(const Key('selfTestMinutesValue')));
+    await tester.tap(find.byKey(const Key('selfTestMinutesValue')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '12');
+    await tester.tap(find.text('Áp dụng'));
+    await tester.pumpAndSettle();
+
+    expect(controller.data.settings.selfTestMinutes, 12);
+
+    // A fresh visit reads the stored setup instead of the constructor defaults.
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: SelfTestScreen(player: player, progress: controller, seed: 42),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('12 phút'), findsWidgets);
+    expect(controller.data.settings.selfTestKind, MessageKind.digits);
+
+    await tester.tap(find.byKey(const Key('selfTestStart')));
+    await tester.pump();
+    final target = player.played.single;
+    expect(RegExp(r'^[0-9 ]+$').hasMatch(target), isTrue, reason: target);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('saves the generated test and its setup to the library', (
+    tester,
+  ) async {
+    final controller = _controller();
+    await controller.load();
+    final player = FakeMorsePlayer();
+    await _pump(tester, MorsePlayerFixture(player, controller));
+
+    await tester.tap(find.byKey(const Key('selfTestStart')));
+    await tester.pump();
+    final target = player.played.single;
+
+    await tester.ensureVisible(find.byKey(const Key('selfTestSave')));
+    await tester.tap(find.byKey(const Key('selfTestSave')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('selfTestSaveName')),
+      'Bài kiểm tra buổi sáng',
+    );
+    await tester.tap(find.byKey(const Key('selfTestSaveConfirm')));
+    await tester.pumpAndSettle();
+
+    expect(controller.data.messages, hasLength(1));
+    final saved = controller.data.messages.single;
+    expect(saved.name, 'Bài kiểm tra buổi sáng');
+    expect(saved.text, target);
+    expect(saved.selfTest, isNotNull);
+    expect(saved.selfTest!.groups, 5);
+    expect(saved.selfTest!.timeLimitMinutes, 1);
+    expect(saved.selfTest!.replays, 1);
+    expect(saved.selfTest!.kind, MessageKind.letters);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('loads a saved test from the library', (tester) async {
+    final controller = _controller();
+    await controller.load();
+    await controller.saveMessage(
+      SavedMessage(
+        id: 'saved-self-test',
+        name: 'Đề đã lưu',
+        text: 'ABCDE FGHIJ',
+        createdAt: DateTime.utc(2026, 12, 7, 8),
+        selfTest: const SelfTestConfig(
+          groups: 7,
+          timeLimitMinutes: 3,
+          replays: 2,
+          kind: MessageKind.letters,
+        ),
+      ),
+    );
+    final player = FakeMorsePlayer();
+    await _pump(tester, MorsePlayerFixture(player, controller));
+
+    await tester.ensureVisible(find.byKey(const Key('selfTestLibrary')));
+    await tester.tap(find.byKey(const Key('selfTestLibrary')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('messageUse-saved-self-test')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('selfTestLoadedTarget')), findsOneWidget);
+    expect(find.text('ABCDE FGHIJ'), findsOneWidget);
+    expect(find.text('7 nhóm'), findsOneWidget);
+    expect(find.textContaining('3 phút'), findsWidgets);
+    expect(controller.data.settings.selfTestGroups, 7);
+
+    await tester.tap(find.byKey(const Key('selfTestStart')));
+    await tester.pump();
+
+    expect(player.played.single, 'ABCDE FGHIJ');
 
     await tester.pumpWidget(const SizedBox.shrink());
   });

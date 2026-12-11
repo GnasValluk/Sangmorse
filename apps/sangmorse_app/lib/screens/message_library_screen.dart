@@ -14,6 +14,7 @@ class MessageLibraryScreen extends StatefulWidget {
     required this.controller,
     this.initialText = '',
     this.onUse,
+    this.onUseMessage,
     this.fileStore,
   });
 
@@ -25,6 +26,9 @@ class MessageLibraryScreen extends StatefulWidget {
 
   /// Called when the learner chooses a saved transmission.
   final ValueChanged<String>? onUse;
+
+  /// Called with the full saved item, so callers can restore self-test setup.
+  final ValueChanged<SavedMessage>? onUseMessage;
 
   /// Injectable file store for tests.
   final MessageFileStore? fileStore;
@@ -261,9 +265,16 @@ class _MessageLibraryScreenState extends State<MessageLibraryScreen> {
 
   void _use(SavedMessage message) {
     final onUse = widget.onUse;
-    if (onUse == null) return;
-    onUse(message.text);
+    final onUseMessage = widget.onUseMessage;
+    if (onUse == null && onUseMessage == null) return;
+    // Pop the library first: callbacks such as opening a self-test would
+    // otherwise be popped by this navigation call.
     Navigator.of(context).pop();
+    if (onUseMessage != null) {
+      onUseMessage(message);
+    } else {
+      onUse!(message.text);
+    }
   }
 
   Future<void> _run(Future<void> Function() action) async {
@@ -389,7 +400,9 @@ class _MessageLibraryScreenState extends State<MessageLibraryScreen> {
                           for (final message in messages) ...[
                             _MessageTile(
                               message: message,
-                              onUse: widget.onUse == null
+                              onUse:
+                                  widget.onUse == null &&
+                                      widget.onUseMessage == null
                                   ? null
                                   : () => _use(message),
                               onExport: () => _export(message),
@@ -569,6 +582,7 @@ class _MessageTile extends StatelessWidget {
         '${local.day.toString().padLeft(2, '0')}/'
         '${local.month.toString().padLeft(2, '0')}/'
         '${local.year}';
+    final preset = message.selfTest;
     return Card(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
@@ -579,11 +593,38 @@ class _MessageTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    message.name,
-                    style: theme.textTheme.titleMedium,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          message.name,
+                          style: theme.textTheme.titleMedium,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (preset != null) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          key: ValueKey('messageSelfTest-${message.id}'),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.secondaryContainer,
+                            borderRadius: BorderRadius.circular(AppRadii.chip),
+                          ),
+                          child: Text(
+                            context.tr('Tự kiểm tra', 'Self-test'),
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: theme.colorScheme.onSecondaryContainer,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                   const SizedBox(height: 2),
                   Text(
@@ -599,8 +640,15 @@ class _MessageTile extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '$date · ${message.text.split(' ').length} '
-                    '${context.tr('nhóm', 'groups')}',
+                    preset == null
+                        ? '$date · ${message.text.split(' ').length} '
+                              '${context.tr('nhóm', 'groups')}'
+                        : '$date · ${preset.groups} '
+                              '${context.tr('nhóm', 'groups')} · '
+                              '${preset.timeLimitMinutes} '
+                              '${context.tr('phút', 'min')} · '
+                              '${preset.replays} '
+                              '${context.tr('lần nghe lại', 'replays')}',
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),

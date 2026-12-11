@@ -181,14 +181,12 @@ class _HomeScreenState extends State<HomeScreen> {
     if (progress == null) return;
     unawaited(
       progress.updateSettings(
-        LearnerSettings(
-          displayName: progress.data.settings.displayName,
+        progress.data.settings.copyWith(
           wpm: _wpm,
           toneHz: _tone,
           farnsworth: _farnsworth,
           farnsworthWpm: _farnsworthWpm,
           numeralStyle: _numeralStyle,
-          customSymbols: progress.data.settings.customSymbols,
           slowSignalsEnabled: _slowSignalsEnabled,
           slowSignalSymbols: _slowSignalSymbols,
           slowSignalPercent: _slowSignalPercent,
@@ -198,14 +196,9 @@ class _HomeScreenState extends State<HomeScreen> {
           radioCrackle: _radioCrackle,
           radioBandwidth: _radioBandwidth,
           radioDrive: _radioDrive,
-          themeMode: progress.data.settings.themeMode,
-          language: progress.data.settings.language,
           speedUnit: _speedUnit,
           liveControlStyle: _liveControlStyle,
           quickSelfTest: _quickSelfTest,
-          revealAnswersDuringTest:
-              progress.data.settings.revealAnswersDuringTest,
-          revealAnswersAfterTest: progress.data.settings.revealAnswersAfterTest,
         ),
       ),
     );
@@ -483,6 +476,26 @@ class _HomeScreenState extends State<HomeScreen> {
             _messageController.value = TextEditingValue(
               text: text,
               selection: TextSelection.collapsed(offset: text.length),
+            );
+          },
+          onUseMessage: (message) {
+            final preset = message.selfTest;
+            if (preset == null) {
+              _messageController.value = TextEditingValue(
+                text: message.text,
+                selection: TextSelection.collapsed(offset: message.text.length),
+              );
+              return;
+            }
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => SelfTestScreen(
+                  player: _player,
+                  progress: progress,
+                  initialTarget: message.text,
+                  initialConfig: preset,
+                ),
+              ),
             );
           },
         ),

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:morse_core/morse_core.dart';
 import 'package:sangmorse_app/data/progress_models.dart';
 
 void main() {
@@ -45,4 +46,55 @@ void main() {
       expect(restored.messages, isEmpty);
     },
   );
+
+  test('saved self-test setup survives a JSON round-trip', () {
+    final data = ProgressData.initial(now).copyWith(
+      messages: [
+        SavedMessage(
+          id: 'st1',
+          name: 'Morning test',
+          text: 'ABCDE FGHIJ',
+          createdAt: now,
+          selfTest: const SelfTestConfig(
+            groups: 25,
+            timeLimitMinutes: 12,
+            replays: 2,
+            kind: MessageKind.digits,
+            numeralStyle: NumeralStyle.abbreviated,
+            wpm: 24,
+            toneHz: 720,
+          ),
+        ),
+      ],
+    );
+
+    final decoded = jsonDecode(jsonEncode(data.toJson()));
+    final restored = ProgressData.fromJson(
+      decoded as Map<String, Object?>,
+      now,
+    );
+
+    expect(restored.messages, hasLength(1));
+    final config = restored.messages.single.selfTest;
+    expect(config, isNotNull);
+    expect(config!.groups, 25);
+    expect(config.timeLimitMinutes, 12);
+    expect(config.replays, 2);
+    expect(config.kind.name, 'digits');
+    expect(config.numeralStyle.name, 'abbreviated');
+    expect(config.wpm, 24);
+    expect(config.toneHz, 720);
+  });
+
+  test('plain saved messages have no self-test setup', () {
+    final message = SavedMessage.fromJson({
+      'id': 'm1',
+      'name': 'Net',
+      'text': 'PARIS',
+      'createdAt': now.toIso8601String(),
+    });
+
+    expect(message.selfTest, isNull);
+    expect(message.toJson().containsKey('selfTest'), isFalse);
+  });
 }
