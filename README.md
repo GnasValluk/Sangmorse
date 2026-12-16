@@ -13,10 +13,11 @@ exam platform built with Flutter and Dart.
 [![Apple builds](https://github.com/GnasValluk/Sangmorse/actions/workflows/apple.yml/badge.svg)](https://github.com/GnasValluk/Sangmorse/actions/workflows/apple.yml)
 [![Latest release](https://img.shields.io/github/v/release/GnasValluk/Sangmorse?sort=semver&display_name=release)](https://github.com/GnasValluk/Sangmorse/releases/latest)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
+[![Website](https://img.shields.io/badge/website-live-2b715d?logo=githubpages)](https://gnasvalluk.github.io/Sangmorse/)
 [![Flutter](https://img.shields.io/badge/Flutter-3.41%2B-02569B?logo=flutter)](https://flutter.dev)
 [![Platforms](https://img.shields.io/badge/platforms-Android%20%C2%B7%20Windows%20%C2%B7%20iOS%20%C2%B7%20macOS-2ea44f)](#download)
 
-[English](README.md) · [Tiếng Việt](README.vi.md) · [Architecture](ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md)
+[English](README.md) · [Tiếng Việt](README.vi.md) · [Website](https://gnasvalluk.github.io/Sangmorse/) · [Architecture](ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md)
 
 </div>
 
@@ -32,6 +33,9 @@ can run a complete examination with Ed25519-signed results.
 The current release is **0.2.3** for **Android**, **Windows x64**, **macOS**
 and the **iOS simulator**. The codebase is a Dart/Flutter workspace, so the same
 core powers the app, the exam server and the command-line tools.
+
+Explore the [landing page](https://gnasvalluk.github.io/Sangmorse/) for a
+bilingual overview, feature highlights, screenshots and download links.
 
 ## Screenshots
 
@@ -107,6 +111,11 @@ Captured from the light theme at 1440 × 1000.
 
 ## Download
 
+Get the latest builds from the
+[releases page](https://github.com/GnasValluk/Sangmorse/releases/latest) or
+visit the [landing page](https://gnasvalluk.github.io/Sangmorse/#download) for
+platform notes. Direct links to each release are listed below.
+
 | Platform | File | Notes |
 | --- | --- | --- |
 | Windows 10/11 x64 | `Sangmorse-0.2.3-windows-x64.zip` | Unzip and run `Sangmorse\sangmorse_app.exe` |
@@ -165,6 +174,7 @@ packages/
 apps/
   sangmorse_app/     Flutter app (Android, Windows, iOS, macOS)
   exam_server/       exam server (shelf HTTP + WebSocket + SQLite)
+site/                static landing page (GitHub Pages, VI/EN, light/dark)
 ```
 
 ## Requirements

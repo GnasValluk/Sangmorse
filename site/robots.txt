@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://gnasvalluk.github.io/Sangmorse/sitemap.xml

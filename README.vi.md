@@ -13,10 +13,11 @@ chức thi, viết bằng Flutter và Dart.
 [![Apple builds](https://github.com/GnasValluk/Sangmorse/actions/workflows/apple.yml/badge.svg)](https://github.com/GnasValluk/Sangmorse/actions/workflows/apple.yml)
 [![Bản phát hành](https://img.shields.io/github/v/release/GnasValluk/Sangmorse?sort=semver&display_name=release)](https://github.com/GnasValluk/Sangmorse/releases/latest)
 [![Giấy phép](https://img.shields.io/badge/gi%E1%BA%A5y%20ph%C3%A9p-Apache%202.0-blue.svg)](LICENSE)
+[![Website](https://img.shields.io/badge/website-live-2b715d?logo=githubpages)](https://gnasvalluk.github.io/Sangmorse/)
 [![Flutter](https://img.shields.io/badge/Flutter-3.41%2B-02569B?logo=flutter)](https://flutter.dev)
 [![Nền tảng](https://img.shields.io/badge/n%E1%BB%81n%20t%E1%BA%A3ng-Android%20%C2%B7%20Windows%20%C2%B7%20iOS%20%C2%B7%20macOS-2ea44f)](#tải-về)
 
-[English](README.md) · [Tiếng Việt](README.vi.md) · [Kiến trúc](ARCHITECTURE.md) · [Lộ trình](ROADMAP.md) · [Đóng góp](CONTRIBUTING.md)
+[English](README.md) · [Tiếng Việt](README.vi.md) · [Website](https://gnasvalluk.github.io/Sangmorse/) · [Kiến trúc](ARCHITECTURE.md) · [Lộ trình](ROADMAP.md) · [Đóng góp](CONTRIBUTING.md)
 
 </div>
 
@@ -32,6 +33,9 @@ một ca thi hoàn chỉnh với kết quả ký Ed25519.
 Bản phát hành hiện tại là **0.2.3** cho **Android**, **Windows x64**, **macOS**
 và **iOS simulator**. Toàn bộ mã nguồn nằm trong workspace Dart/Flutter để dùng
 chung lõi cho app, server thi và các công cụ dòng lệnh.
+
+Ghé [trang giới thiệu](https://gnasvalluk.github.io/Sangmorse/) để xem tổng quan
+song ngữ, điểm nổi bật, ảnh giao diện và liên kết tải về.
 
 ## Ảnh giao diện
 
@@ -101,6 +105,11 @@ Chụp ở theme sáng, kích thước 1440 × 1000.
 
 ## Tải về
 
+Tải bản mới nhất trên
+[trang phát hành](https://github.com/GnasValluk/Sangmorse/releases/latest) hoặc
+xem [trang giới thiệu](https://gnasvalluk.github.io/Sangmorse/#download) để có
+ghi chú theo từng nền tảng. Liên kết trực tiếp từng bản được liệt kê dưới đây.
+
 | Nền tảng | Tệp | Ghi chú |
 | --- | --- | --- |
 | Windows 10/11 x64 | `Sangmorse-0.2.3-windows-x64.zip` | Giải nén, chạy `Sangmorse\sangmorse_app.exe` |
@@ -158,6 +167,7 @@ packages/
 apps/
   sangmorse_app/     app Flutter (Android, Windows, iOS, macOS)
   exam_server/       server thi (shelf HTTP + WebSocket + SQLite)
+site/                landing page tĩnh (GitHub Pages, Việt/Anh, sáng/tối)
 ```
 
 ## Yêu cầu
