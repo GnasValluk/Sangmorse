@@ -33,6 +33,8 @@ void main() {
     expect(find.text('Tự kiểm tra'), findsOneWidget);
     expect(find.text('Phát'), findsOneWidget);
     expect(find.text('= PARIS PARIS +'), findsOneWidget);
+    expect(find.byKey(const Key('homeSpeedCalibrationNote')), findsOneWidget);
+    expect(find.textContaining('hiệu chỉnh theo chữ cái'), findsWidgets);
   });
 
   testWidgets('transmission box can be resized by dragging the handle', (
@@ -102,7 +104,7 @@ void main() {
     await tester.tap(find.byKey(const Key('liveWpmIncrease')));
     await tester.pump();
 
-    expect(find.text('101 chữ/phút'), findsWidgets);
+    expect(find.text('79 chữ/phút'), findsWidgets);
     expect(player.played, hasLength(2));
     expect(player.playedTransitions, [false, true]);
     expect(player.stopCount, 0);
@@ -185,6 +187,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('Hiệu dụng'), findsOneWidget);
+    expect(find.textContaining('Với Farnsworth'), findsWidgets);
   });
 
   testWidgets('theme toggle switches between the light and dark themes', (
@@ -403,7 +406,7 @@ void main() {
     await tester.tap(find.byTooltip('Cài đặt nhanh'));
     await tester.pumpAndSettle();
 
-    expect(find.text('100 chữ/phút'), findsWidgets);
+    expect(find.text('78 chữ/phút'), findsWidgets);
     await tester.tap(find.byKey(const Key('wpmValueButton')));
     await tester.pumpAndSettle();
 

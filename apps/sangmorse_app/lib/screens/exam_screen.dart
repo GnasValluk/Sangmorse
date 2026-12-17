@@ -9,9 +9,11 @@ import 'package:morse_core/morse_core.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import '../audio/morse_player.dart';
+import '../data/speed_profile.dart';
 import '../l10n/app_language.dart';
 import '../utils/app_log.dart';
 import '../exam/exam_client.dart';
+import '../widgets/speed_calibration_note.dart';
 import '../exam/exam_command_channel.dart';
 import '../exam/join_link.dart';
 import '../exam/kiosk_mode.dart';
@@ -840,6 +842,7 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
   Widget _buildExamCard(BuildContext context, ExamJoin join) {
     final theme = Theme.of(context);
     final end = (_deadline ?? join.endsAt).toLocal();
+    final speedCalibration = calibrationForExam(join.exam);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -864,14 +867,28 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
                 Chip(
                   avatar: const Icon(Icons.bolt, size: 18),
                   label: Text(
-                    formatSpeed(
+                    formatCalibratedSpeed(
                       join.exam.wpm,
+                      calibration: speedCalibration,
                       unit: widget.speedUnit,
                       english: context.isEnglish,
                     ),
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 8),
+            SpeedCalibrationNote(
+              key: const Key('examSpeedCalibrationNote'),
+              wpm: join.exam.wpm,
+              calibration: speedCalibration,
+              unit: widget.speedUnit,
+              contentType: SpeedContentType.mixed,
+              farnsworthWpm:
+                  join.exam.farnsworthWpm != null &&
+                      join.exam.farnsworthWpm! < join.exam.wpm
+                  ? join.exam.farnsworthWpm
+                  : null,
             ),
             const SizedBox(height: 10),
             Wrap(

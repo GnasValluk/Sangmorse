@@ -190,6 +190,11 @@ void main() {
     expect(gateway.fetches, greaterThanOrEqualTo(1));
     expect(find.text('ABC123'), findsOneWidget);
     expect(find.byKey(const Key('teacherQr')), findsOneWidget);
+    expect(
+      find.byKey(const Key('teacherSpeedCalibrationNote')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('hiệu chỉnh theo chữ và số'), findsWidgets);
     expect(find.text('Nguyễn An'), findsOneWidget);
     expect(find.text('Trần Bình'), findsOneWidget);
     expect(find.text('100'), findsOneWidget);

@@ -8,9 +8,11 @@ import 'package:url_launcher/url_launcher.dart';
 import '../data/custom_symbols.dart';
 import '../data/progress_controller.dart';
 import '../data/progress_models.dart';
+import '../data/speed_profile.dart';
 import '../l10n/app_language.dart';
 import '../widgets/adaptive_slider.dart';
 import '../widgets/custom_symbol_dialog.dart';
+import '../widgets/speed_calibration_note.dart';
 import 'message_library_screen.dart';
 
 const String _repositoryUrl = 'https://github.com/GnasValluk/Sangmorse';
@@ -417,114 +419,160 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         _SectionCard(
                           icon: Icons.speed,
                           title: context.tr('Tốc độ & âm sắc', 'Speed & tone'),
-                          child: Column(
-                            children: [
-                              AdaptiveSlider(
-                                label: context.tr('Tốc độ', 'Speed'),
-                                value: settings.wpm,
-                                min: 10,
-                                max: 40,
-                                divisions:
-                                    ((40 - 10) *
-                                            speedUnitScale(settings.speedUnit))
-                                        .round(),
-                                unit: speedUnitSuffix(
-                                  settings.speedUnit,
-                                  english: context.isEnglish,
-                                ),
-                                displayScale: speedUnitScale(
-                                  settings.speedUnit,
-                                ),
-                                sliderKey: const Key('settingsWpm'),
-                                onChanged: (value) => _update(
-                                  settings.copyWith(
-                                    wpm: value,
-                                    farnsworthWpm: settings.farnsworthWpm
-                                        .clamp(5.0, value)
-                                        .toDouble(),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Align(
-                                alignment: Alignment.centerLeft,
-                                child: SegmentedButton<SpeedUnit>(
-                                  key: const Key('settingsSpeedUnit'),
-                                  segments: [
-                                    ButtonSegment(
-                                      value: SpeedUnit.charactersPerMinute,
-                                      label: Text(
-                                        context.tr('Chữ/phút', 'Chars/min'),
+                          child: Builder(
+                            builder: (context) {
+                              final calibration = calibrationForContent(
+                                kind: MessageKind.letters,
+                                numeralStyle: settings.numeralStyle,
+                                groups: settings.selfTestGroups,
+                                groupSize: 5,
+                                slowSignals: settings.slowSignalsEnabled
+                                    ? settings.slowSignalSymbols
+                                    : const {},
+                                slowSignalPercent: settings.slowSignalsEnabled
+                                    ? settings.slowSignalPercent
+                                    : 0,
+                              );
+                              final speedScale =
+                                  settings.speedUnit ==
+                                      SpeedUnit.charactersPerMinute
+                                  ? calibration.cpmPerWpm
+                                  : 1.0;
+                              return Column(
+                                children: [
+                                  AdaptiveSlider(
+                                    label: context.tr('Tốc độ', 'Speed'),
+                                    value: settings.wpm,
+                                    min: 10,
+                                    max: 40,
+                                    divisions: ((40 - 10) * speedScale).round(),
+                                    unit: speedUnitSuffix(
+                                      settings.speedUnit,
+                                      english: context.isEnglish,
+                                    ),
+                                    displayScale: speedScale,
+                                    sliderKey: const Key('settingsWpm'),
+                                    onChanged: (value) => _update(
+                                      settings.copyWith(
+                                        wpm: value,
+                                        farnsworthWpm: settings.farnsworthWpm
+                                            .clamp(5.0, value)
+                                            .toDouble(),
                                       ),
                                     ),
-                                    ButtonSegment(
-                                      value: SpeedUnit.wordsPerMinute,
-                                      label: const Text('WPM'),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  SpeedCalibrationNote(
+                                    key: const Key(
+                                      'settingsSpeedCalibrationNote',
                                     ),
-                                  ],
-                                  selected: {settings.speedUnit},
-                                  onSelectionChanged: (selection) => _update(
-                                    settings.copyWith(
-                                      speedUnit: selection.first,
+                                    wpm: settings.wpm,
+                                    calibration: calibration,
+                                    unit: settings.speedUnit,
+                                    contentType: SpeedContentType.letters,
+                                    slowSignalsActive:
+                                        settings.slowSignalsEnabled &&
+                                        settings.slowSignalSymbols.isNotEmpty &&
+                                        settings.slowSignalPercent > 0,
+                                    farnsworthWpm:
+                                        settings.farnsworth &&
+                                            settings.farnsworthWpm <
+                                                settings.wpm
+                                        ? settings.farnsworthWpm
+                                        : null,
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: SegmentedButton<SpeedUnit>(
+                                      key: const Key('settingsSpeedUnit'),
+                                      segments: [
+                                        ButtonSegment(
+                                          value: SpeedUnit.charactersPerMinute,
+                                          label: Text(
+                                            context.tr('Chữ/phút', 'Chars/min'),
+                                          ),
+                                        ),
+                                        ButtonSegment(
+                                          value: SpeedUnit.wordsPerMinute,
+                                          label: const Text('WPM'),
+                                        ),
+                                      ],
+                                      selected: {settings.speedUnit},
+                                      onSelectionChanged: (selection) =>
+                                          _update(
+                                            settings.copyWith(
+                                              speedUnit: selection.first,
+                                            ),
+                                          ),
                                     ),
                                   ),
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                              AdaptiveSlider(
-                                label: context.tr('Âm sắc', 'Tone'),
-                                value: settings.toneHz,
-                                min: 400,
-                                max: 1500,
-                                divisions: 22,
-                                unit: ' Hz',
-                                sliderKey: const Key('settingsTone'),
-                                onChanged: (value) =>
-                                    _update(settings.copyWith(toneHz: value)),
-                              ),
-                              const SizedBox(height: 12),
-                              Align(
-                                alignment: Alignment.centerLeft,
-                                child: Text(
-                                  context.tr(
-                                    'Kiểu chỉnh khi phát',
-                                    'Live controls',
+                                  const SizedBox(height: 12),
+                                  AdaptiveSlider(
+                                    label: context.tr('Âm sắc', 'Tone'),
+                                    value: settings.toneHz,
+                                    min: 400,
+                                    max: 1500,
+                                    divisions: 22,
+                                    unit: ' Hz',
+                                    sliderKey: const Key('settingsTone'),
+                                    onChanged: (value) => _update(
+                                      settings.copyWith(toneHz: value),
+                                    ),
                                   ),
-                                  style: theme.textTheme.labelLarge?.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              Align(
-                                alignment: Alignment.centerLeft,
-                                child: SegmentedButton<LiveControlStyle>(
-                                  key: const Key('settingsLiveControlStyle'),
-                                  segments: [
-                                    ButtonSegment(
-                                      value: LiveControlStyle.stepper,
-                                      icon: const Icon(Icons.exposure_outlined),
-                                      label: Text(
-                                        context.tr('Nút +/−', 'Buttons'),
+                                  const SizedBox(height: 12),
+                                  Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: Text(
+                                      context.tr(
+                                        'Kiểu chỉnh khi phát',
+                                        'Live controls',
                                       ),
-                                    ),
-                                    ButtonSegment(
-                                      value: LiveControlStyle.slider,
-                                      icon: const Icon(Icons.tune),
-                                      label: Text(
-                                        context.tr('Thanh trượt', 'Slider'),
-                                      ),
-                                    ),
-                                  ],
-                                  selected: {settings.liveControlStyle},
-                                  onSelectionChanged: (selection) => _update(
-                                    settings.copyWith(
-                                      liveControlStyle: selection.first,
+                                      style: theme.textTheme.labelLarge
+                                          ?.copyWith(
+                                            color: theme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                          ),
                                     ),
                                   ),
-                                ),
-                              ),
-                            ],
+                                  const SizedBox(height: 6),
+                                  Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: SegmentedButton<LiveControlStyle>(
+                                      key: const Key(
+                                        'settingsLiveControlStyle',
+                                      ),
+                                      segments: [
+                                        ButtonSegment(
+                                          value: LiveControlStyle.stepper,
+                                          icon: const Icon(
+                                            Icons.exposure_outlined,
+                                          ),
+                                          label: Text(
+                                            context.tr('Nút +/−', 'Buttons'),
+                                          ),
+                                        ),
+                                        ButtonSegment(
+                                          value: LiveControlStyle.slider,
+                                          icon: const Icon(Icons.tune),
+                                          label: Text(
+                                            context.tr('Thanh trượt', 'Slider'),
+                                          ),
+                                        ),
+                                      ],
+                                      selected: {settings.liveControlStyle},
+                                      onSelectionChanged: (selection) =>
+                                          _update(
+                                            settings.copyWith(
+                                              liveControlStyle: selection.first,
+                                            ),
+                                          ),
+                                    ),
+                                  ),
+                                ],
+                              );
+                            },
                           ),
                         ),
                         _SectionCard(

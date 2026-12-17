@@ -2,7 +2,7 @@
 library;
 
 /// Number of Morse characters in one standard PARIS word.
-const int morseCharactersPerWord = 5;
+const double morseCharactersPerWord = 5;
 
 /// Unit used when a speed is shown to the learner.
 enum SpeedUnit {
@@ -27,13 +27,23 @@ enum SpeedUnit {
 }
 
 /// Characters (letters, digits and punctuation) sent per minute at [wpm].
-int charactersPerMinute(double wpm) => (wpm * morseCharactersPerWord).round();
+///
+/// [cpmPerWpm] defaults to the PARIS standard (`5`). Pass a content-aware
+/// calibration for message types whose average Morse timing differs.
+int charactersPerMinute(
+  double wpm, {
+  double cpmPerWpm = morseCharactersPerWord,
+}) => (wpm * cpmPerWpm).round();
 
 /// Multiplier between WPM and the displayed [unit].
-double speedUnitScale(SpeedUnit unit) {
-  return unit == SpeedUnit.wordsPerMinute
-      ? 1
-      : morseCharactersPerWord.toDouble();
+///
+/// [cpmPerWpm] defaults to the PARIS standard (`5`). Pass a content-aware
+/// calibration when showing real characters per minute.
+double speedUnitScale(
+  SpeedUnit unit, {
+  double cpmPerWpm = morseCharactersPerWord,
+}) {
+  return unit == SpeedUnit.wordsPerMinute ? 1 : cpmPerWpm;
 }
 
 /// Suffix used by sliders and compact labels, e.g. ` WPM` or ` chữ/phút`.
@@ -49,14 +59,17 @@ String formatSpeed(
   double wpm, {
   SpeedUnit unit = SpeedUnit.charactersPerMinute,
   bool english = false,
+  double cpmPerWpm = morseCharactersPerWord,
 }) {
-  final value = (wpm * speedUnitScale(unit)).round();
+  final value = (wpm * speedUnitScale(unit, cpmPerWpm: cpmPerWpm)).round();
   return '$value${speedUnitSuffix(unit, english: english)}';
 }
 
 /// Short characters-per-minute label, e.g. `100 chữ/phút`.
-String formatCharactersPerMinute(double wpm) =>
-    '${charactersPerMinute(wpm)} chữ/phút';
+String formatCharactersPerMinute(
+  double wpm, {
+  double cpmPerWpm = morseCharactersPerWord,
+}) => '${charactersPerMinute(wpm, cpmPerWpm: cpmPerWpm)} chữ/phút';
 
 /// A speed delta or range in the chosen unit, e.g. `2 WPM` or `10–15 chữ/phút`.
 String formatSpeedAmount(
@@ -64,8 +77,9 @@ String formatSpeedAmount(
   double high, {
   SpeedUnit unit = SpeedUnit.charactersPerMinute,
   bool english = false,
+  double cpmPerWpm = morseCharactersPerWord,
 }) {
-  final scale = speedUnitScale(unit);
+  final scale = speedUnitScale(unit, cpmPerWpm: cpmPerWpm);
   final suffix = speedUnitSuffix(unit, english: english);
   final from = (low * scale).round();
   final to = (high * scale).round();

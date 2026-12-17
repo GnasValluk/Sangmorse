@@ -6,6 +6,66 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 Mọi thay đổi đáng chú ý được ghi ở đây bằng cả tiếng Anh và tiếng Việt.
 
+## [0.2.4] — 2026-12-17
+
+### Added / Thêm mới
+
+- **Content-aware speed calibration** — characters per minute are now measured
+  from the real Morse timing of what is being sent: letters, full digits,
+  abbreviated digits (“số tắt”), mixed text and punctuation, including the
+  `=` / `+` framing markers, group gaps and slowed signals. A 25 WPM abbreviated
+  digit drill now shows its true rate instead of `125` CPM.
+  **Hiệu chỉnh tốc độ theo nội dung** — số ký tự mỗi phút giờ được tính từ thời
+  lượng Morse thật của nội dung đang phát: chữ, số đầy đủ, số tắt, chữ và số xen
+  kẽ, dấu câu, kể cả mốc `=` / `+`, khoảng cách nhóm và tín hiệu làm chậm. Bài
+  luyện số tắt 25 WPM giờ hiển thị đúng tốc độ thật thay vì `125` CPM.
+- **Calibration notes in the UI** — practice, self-test, settings, Koch,
+  progress and LAN exam/teacher screens show a short bilingual note explaining
+  which content profile the displayed speed is calibrated for and the
+  equivalent keying speed. When Farnsworth spacing is enabled the note also
+  states the actual listening rate.
+  **Ghi chú hiệu chỉnh trong giao diện** — các màn luyện nghe, tự kiểm tra, cài
+  đặt, Koch, tiến độ và thi LAN/giáo viên hiển thị ghi chú song ngữ ngắn giải
+  thích tốc độ đang hiển thị được hiệu chỉnh cho loại nội dung nào và tương
+  đương bao nhiêu tốc độ ký hiệu. Khi bật giãn cách Farnsworth, ghi chú cũng nêu
+  tốc độ nghe thực tế.
+
+### Changed / Thay đổi
+
+- **Sliders show calibrated CPM** — speed sliders in practice, self-test,
+  settings and live controls display and accept calibrated characters per minute
+  while keeping keying WPM internally. The self-test keeps the displayed CPM when
+  the content type, digit style or group layout changes.
+  **Thanh trượt hiển thị CPM đã hiệu chỉnh** — thanh trượt tốc độ ở luyện nghe,
+  tự kiểm tra, cài đặt và điều khiển trực tiếp hiển thị và nhận số ký tự mỗi
+  phút đã hiệu chỉnh trong khi vẫn giữ WPM ký hiệu ở bên trong. Tự kiểm tra giữ
+  nguyên CPM hiển thị khi đổi loại nội dung, kiểu số hoặc bố cục nhóm.
+- **Farnsworth effective rate** — the effective readout uses the measured
+  schedule pace, so it matches the audio even for dense digits and slowed
+  signals.
+  **Tốc độ hiệu dụng Farnsworth** — chỉ số hiệu dụng dùng tốc độ đo từ lịch phát,
+  khớp với âm thanh ngay cả với số dày hoặc tín hiệu làm chậm.
+- Core API additions: `SpeedCalibration`, `calibrationForText`,
+  `calibrationForMessageConfig`, `ScheduleResult.effectiveCpm`, and a
+  `cpmPerWpm` override in `ui_kit` speed formatting.
+  Bổ sung API lõi: `SpeedCalibration`, `calibrationForText`,
+  `calibrationForMessageConfig`, `ScheduleResult.effectiveCpm` và tham số
+  `cpmPerWpm` cho định dạng tốc độ trong `ui_kit`.
+- Version bumped to `0.2.4+17`.
+  Nâng phiên bản lên `0.2.4+17`.
+
+### Verification / Kiểm chứng
+
+- `flutter analyze`: clean.
+- New unit and widget tests cover text/config calibration, calibrated
+  formatting, slider/readout updates and the calibration note across practice,
+  self-test, exam, teacher and Koch screens; the `morse_core`, `ui_kit` and app
+  test suites pass.
+  Có thêm kiểm thử đơn vị và widget cho hiệu chỉnh văn bản/cấu hình, định dạng
+  đã hiệu chỉnh, cập nhật thanh trượt/chỉ số và ghi chú hiệu chỉnh ở các màn
+  luyện nghe, tự kiểm tra, thi, giáo viên và Koch; bộ kiểm thử `morse_core`,
+  `ui_kit` và ứng dụng đều đạt.
+
 ## [0.2.3] — 2026-12-11
 
 ### Added / Thêm mới

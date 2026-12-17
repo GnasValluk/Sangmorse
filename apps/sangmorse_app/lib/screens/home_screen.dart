@@ -12,12 +12,14 @@ import '../data/custom_symbols.dart';
 import '../data/progress_controller.dart';
 import '../data/progress_models.dart';
 import '../data/random_message_mode.dart';
+import '../data/speed_profile.dart';
 import '../l10n/app_language.dart';
 import '../utils/app_log.dart';
 import '../widgets/adaptive_slider.dart';
 import '../widgets/live_adjust_control.dart';
 import '../widgets/morse_playback_field.dart';
 import '../widgets/morse_playback_monitor.dart';
+import '../widgets/speed_calibration_note.dart';
 import 'message_library_screen.dart';
 import 'self_test_screen.dart';
 import 'teacher_screen.dart';
@@ -217,14 +219,19 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
+  Set<String> get _activeSlowSignals =>
+      _slowSignalsEnabled ? _slowSignalSymbols : const {};
+
+  double get _activeSlowPercent => _slowSignalsEnabled ? _slowSignalPercent : 0;
+
   double get _effectiveWpm =>
       _farnsworth && _farnsworthWpm < _wpm ? _farnsworthWpm : _wpm;
 
   TimingConfig get _timing => TimingConfig(
     wpm: _wpm,
     farnsworthWpm: _farnsworth ? _effectiveWpm : null,
-    slowSignals: _slowSignalsEnabled ? _slowSignalSymbols : const {},
-    slowSignalPercent: _slowSignalsEnabled ? _slowSignalPercent : 0,
+    slowSignals: _activeSlowSignals,
+    slowSignalPercent: _activeSlowPercent,
   );
 
   MorseAlphabet get _alphabet =>
@@ -236,6 +243,41 @@ class _HomeScreenState extends State<HomeScreen> {
     alphabet: _alphabet,
     preserveFraming: true,
   );
+
+  SpeedCalibration _calibrationFor(BanDien dien) => calibrationForBanDien(
+    dien,
+    slowSignals: _activeSlowSignals,
+    slowSignalPercent: _activeSlowPercent,
+  );
+
+  /// Formats the actual listening rate.
+  ///
+  /// With Farnsworth active, the schedule's measured effective pace is the
+  /// real rate and is reported in PARIS-equivalent characters per minute.
+  /// Otherwise the content calibration applies to the keying WPM.
+  String _formatEffectiveSpeed(
+    BanDien dien, {
+    bool english = false,
+    ScheduleResult? schedule,
+  }) {
+    if (_farnsworth && _farnsworthWpm < _wpm) {
+      final measured =
+          schedule ??
+          scheduleText(dien.playable, _timing, alphabet: dien.alphabet);
+      return formatCalibratedSpeed(
+        measured.effectiveWpm,
+        calibration: SpeedCalibration.paris,
+        unit: _speedUnit,
+        english: english,
+      );
+    }
+    return formatCalibratedSpeed(
+      _wpm,
+      calibration: _calibrationFor(dien),
+      unit: _speedUnit,
+      english: english,
+    );
+  }
 
   bool get _canPlay => _dien.hasContent;
 
@@ -691,7 +733,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _AudioStatus(
           playing: _isPlaying,
           label:
-              '${formatSpeed(_effectiveWpm, unit: _speedUnit, english: context.isEnglish)}'
+              '${_formatEffectiveSpeed(_dien, english: context.isEnglish)}'
               ' · ${_tone.round()} Hz',
         ),
       ],
@@ -702,6 +744,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final theme = Theme.of(context);
     final compact = MediaQuery.sizeOf(context).width < 700;
     final dien = _dien;
+    final calibration = _calibrationFor(dien);
     final schedule = scheduleText(
       dien.playable,
       _timing,
@@ -805,11 +848,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       Text(
                         context.tr(
-                          '${formatSpeed(_effectiveWpm, unit: _speedUnit)}'
+                          '${_formatEffectiveSpeed(dien)}'
                               ' · ${_tone.round()} Hz'
                               ' · đơn vị ${unit.toStringAsFixed(0)} ms'
                               ' · tổng ${formatDuration(schedule.totalDuration)}',
-                          '${formatSpeed(_effectiveWpm, unit: _speedUnit, english: true)}'
+                          '${_formatEffectiveSpeed(dien, english: true)}'
                               ' · ${_tone.round()} Hz'
                               ' · unit ${unit.toStringAsFixed(0)} ms'
                               ' · total ${formatDuration(schedule.totalDuration)}',
@@ -823,6 +866,26 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ],
             ),
+            if (dien.hasContent) ...[
+              const SizedBox(height: 8),
+              SpeedCalibrationNote(
+                key: const Key('homeSpeedCalibrationNote'),
+                wpm: _wpm,
+                calibration: calibration,
+                unit: _speedUnit,
+                contentType: classifyTextContent(
+                  dien.body,
+                  numeralStyle: _numeralStyle,
+                ),
+                slowSignalsActive:
+                    _slowSignalsEnabled &&
+                    _slowSignalSymbols.isNotEmpty &&
+                    _slowSignalPercent > 0,
+                farnsworthWpm: _farnsworth && _farnsworthWpm < _wpm
+                    ? _farnsworthWpm
+                    : null,
+              ),
+            ],
             const SizedBox(height: 12),
             Row(
               children: [
@@ -915,6 +978,10 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildLiveControls(ThemeData theme) {
+    final calibration = _calibrationFor(_dien);
+    final scale = _speedUnit == SpeedUnit.charactersPerMinute
+        ? calibration.cpmPerWpm
+        : 1.0;
     return Container(
       key: const Key('livePlaybackControls'),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -956,16 +1023,17 @@ class _HomeScreenState extends State<HomeScreen> {
               value: _wpm,
               min: 10,
               max: 50,
-              step: 1 / speedUnitScale(_speedUnit),
+              step: 1 / scale,
               style: _liveControlStyle,
               unit: speedUnitSuffix(_speedUnit, english: context.isEnglish),
-              displayScale: speedUnitScale(_speedUnit),
-              valueFormatter: (value) => formatSpeed(
+              displayScale: scale,
+              valueFormatter: (value) => formatCalibratedSpeed(
                 value,
+                calibration: calibration,
                 unit: _speedUnit,
                 english: context.isEnglish,
               ),
-              divisions: ((50 - 10) * speedUnitScale(_speedUnit)).round(),
+              divisions: ((50 - 10) * scale).round(),
               sliderKey: const Key('liveWpmSlider'),
               sliderValueKey: const Key('liveWpmValue'),
               decreaseKey: const Key('liveWpmDecrease'),
@@ -1045,9 +1113,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     MetricChip(
                       label: context.tr('Tốc độ', 'Speed'),
-                      value: formatSpeed(
-                        _effectiveWpm,
-                        unit: _speedUnit,
+                      value: _formatEffectiveSpeed(
+                        _dien,
                         english: context.isEnglish,
                       ),
                       accent: true,
@@ -1219,6 +1286,7 @@ class _HomeScreenState extends State<HomeScreen> {
             }
 
             final dien = _dien;
+            final calibration = _calibrationFor(dien);
             final schedule = scheduleText(
               dien.playable,
               _timing,
@@ -1231,6 +1299,15 @@ class _HomeScreenState extends State<HomeScreen> {
               farnsworthWpm: _farnsworthWpm,
               numeralStyle: _numeralStyle,
               speedUnit: _speedUnit,
+              calibration: calibration,
+              contentType: classifyTextContent(
+                dien.body,
+                numeralStyle: _numeralStyle,
+              ),
+              slowSignalsActive:
+                  _slowSignalsEnabled &&
+                  _slowSignalSymbols.isNotEmpty &&
+                  _slowSignalPercent > 0,
               liveControlStyle: _liveControlStyle,
               radioEnabled: _radioEnabled,
               radioNoise: _radioNoise,
@@ -1521,6 +1598,9 @@ class _SettingsSheet extends StatelessWidget {
     required this.farnsworthWpm,
     required this.numeralStyle,
     required this.speedUnit,
+    required this.calibration,
+    required this.contentType,
+    required this.slowSignalsActive,
     required this.liveControlStyle,
     required this.radioEnabled,
     required this.radioNoise,
@@ -1548,6 +1628,9 @@ class _SettingsSheet extends StatelessWidget {
   final double farnsworthWpm;
   final NumeralStyle numeralStyle;
   final SpeedUnit speedUnit;
+  final SpeedCalibration calibration;
+  final SpeedContentType contentType;
+  final bool slowSignalsActive;
   final LiveControlStyle liveControlStyle;
   final bool radioEnabled;
   final double radioNoise;
@@ -1571,6 +1654,9 @@ class _SettingsSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scale = speedUnit == SpeedUnit.charactersPerMinute
+        ? calibration.cpmPerWpm
+        : 1.0;
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         20,
@@ -1632,12 +1718,24 @@ class _SettingsSheet extends StatelessWidget {
                   label: context.tr('Tốc độ', 'Speed'),
                   value: wpm,
                   min: 10,
-                  max: 30,
-                  divisions: ((30 - 10) * speedUnitScale(speedUnit)).round(),
+                  max: 50,
+                  divisions: ((50 - 10) * scale).round(),
                   unit: speedUnitSuffix(speedUnit, english: context.isEnglish),
-                  displayScale: speedUnitScale(speedUnit),
+                  displayScale: scale,
                   valueKey: const Key('wpmValueButton'),
                   onChanged: onWpm,
+                ),
+                const SizedBox(height: 8),
+                SpeedCalibrationNote(
+                  key: const Key('sheetSpeedCalibrationNote'),
+                  wpm: wpm,
+                  calibration: calibration,
+                  unit: speedUnit,
+                  contentType: contentType,
+                  slowSignalsActive: slowSignalsActive,
+                  farnsworthWpm: farnsworth && farnsworthWpm < wpm
+                      ? farnsworthWpm
+                      : null,
                 ),
                 const SizedBox(height: 6),
                 Align(

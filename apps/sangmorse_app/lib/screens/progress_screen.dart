@@ -5,6 +5,7 @@ import 'package:ui_kit/ui_kit.dart';
 import '../audio/morse_player.dart';
 import '../data/progress_controller.dart';
 import '../data/progress_models.dart';
+import '../data/speed_profile.dart';
 import '../l10n/app_language.dart';
 import 'koch_screen.dart';
 import 'srs_screen.dart';
@@ -39,6 +40,14 @@ class ProgressScreen extends StatelessWidget {
         final due = data.deck.dueCount(now);
         final average = data.averageScore;
         final speedUnit = data.settings.speedUnit;
+        final kochCalibration = calibrationForContent(
+          kind: MessageKind.custom,
+          customAlphabet: data.koch.characters.join(),
+          numeralStyle: data.settings.numeralStyle,
+          customSymbols: data.settings.customSymbols,
+          groups: 10,
+          groupSize: 3,
+        );
 
         return Scaffold(
           appBar: AppBar(
@@ -154,11 +163,11 @@ class ProgressScreen extends StatelessWidget {
                                 description: context.tr(
                                   '${data.koch.unlockedCount}/'
                                       '${kochOrder.length} ký tự · '
-                                      '${formatSpeed(data.koch.wpm, unit: speedUnit)} · '
+                                      '${formatCalibratedSpeed(data.koch.wpm, calibration: kochCalibration, unit: speedUnit)} · '
                                       'sắp mở: ${data.koch.nextCharacter ?? 'đủ bộ'}',
                                   '${data.koch.unlockedCount}/'
                                       '${kochOrder.length} characters · '
-                                      '${formatSpeed(data.koch.wpm, unit: speedUnit, english: true)} · '
+                                      '${formatCalibratedSpeed(data.koch.wpm, calibration: kochCalibration, unit: speedUnit, english: true)} · '
                                       'next: ${data.koch.nextCharacter ?? 'complete'}',
                                 ),
                                 action: context.tr(

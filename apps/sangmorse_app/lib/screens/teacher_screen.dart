@@ -7,11 +7,13 @@ import 'package:morse_core/morse_core.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:ui_kit/ui_kit.dart';
 
+import '../data/speed_profile.dart';
 import '../exam/exam_report_assets.dart';
 import '../exam/exam_report_writer.dart';
 import '../exam/teacher_client.dart';
 import '../exam/teacher_session_store.dart';
 import '../l10n/app_language.dart';
+import '../widgets/speed_calibration_note.dart';
 
 /// Teacher dashboard for the LAN exam server.
 ///
@@ -1075,6 +1077,10 @@ class _TeacherScreenState extends State<TeacherScreen> {
   Widget _buildSessionInfo(BuildContext context, TeacherExam exam) {
     final theme = Theme.of(context);
     final status = _status;
+    final spec = status?.spec;
+    final speedCalibration = spec == null
+        ? SpeedCalibration.paris
+        : calibrationForExam(spec);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1134,7 +1140,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
             ),
             Chip(
               label: Text(
-                '${formatSpeed(status?.spec.wpm ?? 0)} · '
+                '${formatCalibratedSpeed(spec?.wpm ?? 0, calibration: speedCalibration, english: context.isEnglish)} · '
                 '${(status?.spec.frequencyHz ?? 0).round()} Hz',
               ),
             ),
@@ -1163,6 +1169,20 @@ class _TeacherScreenState extends State<TeacherScreen> {
               ),
           ],
         ),
+        if (spec != null) ...[
+          const SizedBox(height: 8),
+          SpeedCalibrationNote(
+            key: const Key('teacherSpeedCalibrationNote'),
+            wpm: spec.wpm,
+            calibration: speedCalibration,
+            unit: SpeedUnit.charactersPerMinute,
+            contentType: SpeedContentType.mixed,
+            farnsworthWpm:
+                spec.farnsworthWpm != null && spec.farnsworthWpm! < spec.wpm
+                ? spec.farnsworthWpm
+                : null,
+          ),
+        ],
         const SizedBox(height: 12),
         Row(
           children: [

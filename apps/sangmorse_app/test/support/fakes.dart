@@ -13,6 +13,7 @@ import 'package:morse_core/morse_core.dart';
 /// In-memory [MorsePlayer] for tests that must not load native audio.
 final class FakeMorsePlayer implements MorsePlayer {
   final List<String> played = [];
+  final List<double> playedWpms = [];
   final List<NumeralStyle> playedStyles = [];
   final List<MorseAlphabet?> playedAlphabets = [];
   final List<bool> playedPreserveFraming = [];
@@ -51,6 +52,7 @@ final class FakeMorsePlayer implements MorsePlayer {
   }) async {
     await playGate?.future;
     played.add(text);
+    playedWpms.add(wpm);
     playedStyles.add(numeralStyle);
     playedAlphabets.add(alphabet);
     playedPreserveFraming.add(preserveFraming);

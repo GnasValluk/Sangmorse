@@ -9,11 +9,13 @@ import '../audio/playback_tracker.dart';
 import '../data/custom_symbols.dart';
 import '../data/progress_controller.dart';
 import '../data/progress_models.dart';
+import '../data/speed_profile.dart';
 import '../l10n/app_language.dart';
 import '../utils/app_log.dart';
 import '../widgets/adaptive_slider.dart';
 import '../widgets/live_adjust_control.dart';
 import '../widgets/morse_playback_monitor.dart';
+import '../widgets/speed_calibration_note.dart';
 import 'message_library_screen.dart';
 
 /// Timed self-test with 5–200 groups of letters, digits or both.
@@ -209,6 +211,54 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
     slowSignals: _activeSlowSignals,
     slowSignalPercent: _activeSlowPercent,
   );
+
+  SpeedCalibration get _currentCalibration {
+    final target = _phase == _Phase.setup ? _loadedTarget : _target;
+    if (target != null) {
+      return calibrationForBanDien(
+        _dienFor(target),
+        slowSignals: _activeSlowSignals,
+        slowSignalPercent: _activeSlowPercent,
+      );
+    }
+    return calibrationForContent(
+      kind: _kind,
+      numeralStyle: _numeralStyle,
+      customSymbols: _customSymbols,
+      groups: _groups,
+      groupSize: _groupSize,
+      slowSignals: _activeSlowSignals,
+      slowSignalPercent: _activeSlowPercent,
+    );
+  }
+
+  SpeedContentType get _currentContentType {
+    final target = _phase == _Phase.setup ? _loadedTarget : _target;
+    if (target != null) {
+      return classifyTextContent(
+        BanDien.cleanBody(target, alphabet: _alphabet),
+        numeralStyle: _numeralStyle,
+      );
+    }
+    return contentTypeFor(_kind, _numeralStyle);
+  }
+
+  /// Updates setup fields while keeping the displayed characters/min target
+  /// fixed across content or group-count changes.
+  void _updateSetup(VoidCallback update) {
+    final preserveCpm = _speedUnit == SpeedUnit.charactersPerMinute
+        ? _currentCalibration.cpmForWpm(_wpm)
+        : null;
+    setState(() {
+      update();
+      if (preserveCpm != null) {
+        _wpm = _currentCalibration
+            .wpmForCpm(preserveCpm)
+            .clamp(15.0, 50.0)
+            .toDouble();
+      }
+    });
+  }
 
   void _persistSetup() {
     final progress = widget.progress;
@@ -730,6 +780,10 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
 
   Widget _buildSetup(BuildContext context) {
     final theme = Theme.of(context);
+    final calibration = _currentCalibration;
+    final speedScale = _speedUnit == SpeedUnit.charactersPerMinute
+        ? calibration.cpmPerWpm
+        : 1.0;
     return Card(
       child: Padding(
         padding: EdgeInsets.all(
@@ -763,7 +817,7 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
               ],
               selected: {_kind},
               onSelectionChanged: (selection) {
-                setState(() => _kind = selection.first);
+                _updateSetup(() => _kind = selection.first);
                 _persistSetup();
               },
             ),
@@ -785,7 +839,7 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
                   ],
                   selected: {_numeralStyle},
                   onSelectionChanged: (selection) {
-                    setState(() => _numeralStyle = selection.first);
+                    _updateSetup(() => _numeralStyle = selection.first);
                     _persistSetup();
                   },
                 ),
@@ -801,7 +855,7 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
               unit: context.tr(' nhóm', ' groups'),
               sliderKey: const Key('selfTestGroups'),
               valueKey: const Key('selfTestGroupsValue'),
-              onChanged: (value) => setState(() => _groups = value.round()),
+              onChanged: (value) => _updateSetup(() => _groups = value.round()),
               onChangeEnd: (_) => _persistSetup(),
             ),
             AdaptiveSlider(
@@ -809,13 +863,25 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
               value: _wpm,
               min: 15,
               max: 50,
-              divisions: ((50 - 15) * speedUnitScale(_speedUnit)).round(),
+              divisions: ((50 - 15) * speedScale).round(),
               unit: speedUnitSuffix(_speedUnit, english: context.isEnglish),
-              displayScale: speedUnitScale(_speedUnit),
+              displayScale: speedScale,
               sliderKey: const Key('selfTestWpm'),
               valueKey: const Key('selfTestWpmValue'),
               onChanged: (value) => setState(() => _wpm = value),
               onChangeEnd: (_) => _persistSetup(),
+            ),
+            const SizedBox(height: 8),
+            SpeedCalibrationNote(
+              key: const Key('selfTestSpeedCalibrationNote'),
+              wpm: _wpm,
+              calibration: calibration,
+              unit: _speedUnit,
+              contentType: _currentContentType,
+              slowSignalsActive:
+                  _slowSignalsEnabled &&
+                  _slowSignalSymbols.isNotEmpty &&
+                  _slowSignalPercent > 0,
             ),
             AdaptiveSlider(
               label: context.tr('Âm sắc', 'Tone'),
@@ -948,6 +1014,10 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
   Widget _buildRunning(BuildContext context) {
     final theme = Theme.of(context);
     final lowTime = _remainingSeconds <= 60;
+    final calibration = _currentCalibration;
+    final speedScale = _speedUnit == SpeedUnit.charactersPerMinute
+        ? calibration.cpmPerWpm
+        : 1.0;
     final playable = BanDien.fromGenerated(
       _target ?? '',
       numeralStyle: _numeralStyle,
@@ -1009,17 +1079,29 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
                 Text(
                   context.tr(
                     '$_groups nhóm · 5 từ/nhóm · '
-                        '${formatSpeed(_wpm, unit: _speedUnit)} · '
+                        '${formatCalibratedSpeed(_wpm, calibration: calibration, unit: _speedUnit)} · '
                         '${_numeralLabel(context)} · '
                         'còn ${_replaysAllowed - _replaysUsed} lần nghe lại',
                     '$_groups groups · 5 characters/group · '
-                        '${formatSpeed(_wpm, unit: _speedUnit, english: true)} · '
+                        '${formatCalibratedSpeed(_wpm, calibration: calibration, unit: _speedUnit, english: true)} · '
                         '${_numeralLabel(context)} · '
                         '${_replaysAllowed - _replaysUsed} replays left',
                   ),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
+                ),
+                const SizedBox(height: 8),
+                SpeedCalibrationNote(
+                  key: const Key('selfTestRunningSpeedCalibrationNote'),
+                  wpm: _wpm,
+                  calibration: calibration,
+                  unit: _speedUnit,
+                  contentType: _currentContentType,
+                  slowSignalsActive:
+                      _slowSignalsEnabled &&
+                      _slowSignalSymbols.isNotEmpty &&
+                      _slowSignalPercent > 0,
                 ),
                 const SizedBox(height: 12),
                 Container(
@@ -1067,20 +1149,20 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
                           value: _wpm,
                           min: 15,
                           max: 50,
-                          step: 1 / speedUnitScale(_speedUnit),
+                          step: 1 / speedScale,
                           style: _liveControlStyle,
                           unit: speedUnitSuffix(
                             _speedUnit,
                             english: context.isEnglish,
                           ),
-                          displayScale: speedUnitScale(_speedUnit),
-                          valueFormatter: (value) => formatSpeed(
+                          displayScale: speedScale,
+                          valueFormatter: (value) => formatCalibratedSpeed(
                             value,
+                            calibration: calibration,
                             unit: _speedUnit,
                             english: context.isEnglish,
                           ),
-                          divisions: ((50 - 15) * speedUnitScale(_speedUnit))
-                              .round(),
+                          divisions: ((50 - 15) * speedScale).round(),
                           sliderKey: const Key('selfTestLiveWpmSlider'),
                           sliderValueKey: const Key('selfTestLiveWpmValue'),
                           decreaseKey: const Key('selfTestLiveWpmDecrease'),
@@ -1464,14 +1546,28 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
 
   String _suggestion(BuildContext context, ScoreReport report) {
     final english = context.isEnglish;
-    final step = formatSpeedAmount(2, 2, unit: _speedUnit, english: english);
+    final cpmPerWpm = _currentCalibration.cpmPerWpm;
+    final step = formatSpeedAmount(
+      2,
+      2,
+      unit: _speedUnit,
+      english: english,
+      cpmPerWpm: cpmPerWpm,
+    );
     final smallStep = formatSpeedAmount(
       2,
       3,
       unit: _speedUnit,
       english: english,
+      cpmPerWpm: cpmPerWpm,
     );
-    final bigStep = formatSpeedAmount(3, 5, unit: _speedUnit, english: english);
+    final bigStep = formatSpeedAmount(
+      3,
+      5,
+      unit: _speedUnit,
+      english: english,
+      cpmPerWpm: cpmPerWpm,
+    );
     if (report.score >= 95) {
       return context.tr(
         'Rất tốt. Thử tăng tốc độ thêm $step ở lần sau.',

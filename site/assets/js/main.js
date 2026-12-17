@@ -73,7 +73,7 @@
     'nav.menu': 'Open menu',
     'nav.menuClose': 'Close menu',
 
-    'hero.badge': 'Version 0.2.3 · Android · Windows · macOS · iOS',
+    'hero.badge': 'Version 0.2.4 · Android · Windows · macOS · iOS',
     'hero.title1': 'Hear it.',
     'hero.title2': 'Copy it.',
     'hero.title3': 'Master it.',

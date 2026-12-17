@@ -8,7 +8,9 @@ import '../audio/morse_player.dart';
 import '../data/custom_symbols.dart';
 import '../data/progress_controller.dart';
 import '../data/progress_models.dart';
+import '../data/speed_profile.dart';
 import '../l10n/app_language.dart';
+import '../widgets/speed_calibration_note.dart';
 
 /// Koch progression session: generate groups from unlocked characters, play
 /// them, score the reply and apply the unlock/speed rules.
@@ -55,6 +57,18 @@ class _KochScreenState extends State<KochScreen> {
   }
 
   KochState get _state => widget.controller.data.koch;
+
+  SpeedCalibration get _calibration {
+    final settings = widget.controller.data.settings;
+    return calibrationForContent(
+      kind: MessageKind.custom,
+      customAlphabet: _state.characters.join(),
+      numeralStyle: settings.numeralStyle,
+      customSymbols: settings.customSymbols,
+      groups: _groups,
+      groupSize: _groupSize,
+    );
+  }
 
   MorseAlphabet get _alphabet => alphabetFor(
     widget.controller.data.settings.numeralStyle,
@@ -172,6 +186,8 @@ class _KochScreenState extends State<KochScreen> {
     final state = _state;
     final report = _report;
     final advance = _advance;
+    final calibration = _calibration;
+    final settings = widget.controller.data.settings;
 
     return Scaffold(
       appBar: AppBar(
@@ -222,13 +238,10 @@ class _KochScreenState extends State<KochScreen> {
                                 Chip(
                                   avatar: const Icon(Icons.speed, size: 18),
                                   label: Text(
-                                    formatSpeed(
+                                    formatCalibratedSpeed(
                                       state.wpm,
-                                      unit: widget
-                                          .controller
-                                          .data
-                                          .settings
-                                          .speedUnit,
+                                      calibration: calibration,
+                                      unit: settings.speedUnit,
                                       english: context.isEnglish,
                                     ),
                                   ),
@@ -269,6 +282,17 @@ class _KochScreenState extends State<KochScreen> {
                                     ),
                                   ),
                               ],
+                            ),
+                            const SizedBox(height: 8),
+                            SpeedCalibrationNote(
+                              key: const Key('kochSpeedCalibrationNote'),
+                              wpm: state.wpm,
+                              calibration: calibration,
+                              unit: settings.speedUnit,
+                              contentType: classifyTextContent(
+                                state.characters.join(),
+                                numeralStyle: settings.numeralStyle,
+                              ),
                             ),
                             const SizedBox(height: 16),
                             Wrap(

@@ -109,6 +109,8 @@ void main() {
     expect(player.wavs, hasLength(1));
     expect(find.text('Ca thi thử'), findsOneWidget);
     expect(find.text('SBD 01'), findsOneWidget);
+    expect(find.byKey(const Key('examSpeedCalibrationNote')), findsOneWidget);
+    expect(find.textContaining('hiệu chỉnh theo chữ và số'), findsWidgets);
     expect(find.text('Phát lại đề'), findsOneWidget);
 
     await tester.enterText(find.byKey(const Key('examAnswer')), 'PARIS PARIS');

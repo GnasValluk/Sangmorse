@@ -5,7 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:morse_core/morse_core.dart';
 import 'package:sangmorse_app/data/progress_controller.dart';
 import 'package:sangmorse_app/data/progress_models.dart';
+import 'package:sangmorse_app/data/speed_profile.dart';
 import 'package:sangmorse_app/screens/self_test_screen.dart';
+import 'package:sangmorse_app/screens/settings_screen.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import 'support/fakes.dart';
@@ -204,6 +206,82 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets(
+    'calibrates speed per content and keeps displayed CPM on change',
+    (tester) async {
+      final controller = _controller();
+      await controller.load();
+      final player = FakeMorsePlayer();
+      await _pump(tester, MorsePlayerFixture(player, controller));
+
+      expect(
+        find.byKey(const Key('selfTestSpeedCalibrationNote')),
+        findsOneWidget,
+      );
+      final lettersCalibration = calibrationForContent(
+        kind: MessageKind.letters,
+        numeralStyle: NumeralStyle.full,
+        groups: 5,
+        groupSize: 5,
+        slowSignals: const {'=', '+'},
+        slowSignalPercent: 50,
+      );
+      final initialDisplayed = lettersCalibration.cpmForWpm(20).round();
+      expect(find.text('$initialDisplayed chữ/phút'), findsWidgets);
+
+      await tester.tap(find.text('Số'));
+      await tester.pump();
+      await tester.tap(find.text('Số tắt'));
+      await tester.pump();
+
+      // The chosen real speed stays fixed while the content changes.
+      expect(find.text('$initialDisplayed chữ/phút'), findsWidgets);
+      expect(find.textContaining('hiệu chỉnh theo số tắt'), findsWidgets);
+
+      final abbreviatedCalibration = calibrationForContent(
+        kind: MessageKind.digits,
+        numeralStyle: NumeralStyle.abbreviated,
+        groups: 5,
+        groupSize: 5,
+        slowSignals: const {'=', '+'},
+        slowSignalPercent: 50,
+      );
+      await tester.tap(find.byKey(const Key('selfTestStart')));
+      await tester.pump();
+      expect(
+        player.playedWpms.single,
+        closeTo(
+          lettersCalibration.cpmForWpm(20) / abbreviatedCalibration.cpmPerWpm,
+          1e-6,
+        ),
+      );
+      expect(player.playedStyles.single, NumeralStyle.abbreviated);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets('settings shows a speed calibration note', (tester) async {
+    final controller = _controller();
+    await controller.load();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: Scaffold(body: SettingsScreen(controller: controller)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const Key('settingsSpeedCalibrationNote')),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const Key('settingsSpeedCalibrationNote')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('hiệu chỉnh theo chữ cái'), findsWidgets);
+  });
+
   testWidgets('custom symbols are used for playback', (tester) async {
     final controller = _controller();
     await controller.load();
@@ -258,7 +336,7 @@ void main() {
     await tester.tap(find.byKey(const Key('selfTestLiveWpmIncrease')));
     await tester.pump();
 
-    expect(find.text('101 chữ/phút'), findsWidgets);
+    expect(find.text('78 chữ/phút'), findsWidgets);
     expect(player.played, hasLength(2));
     expect(player.playedTransitions, [false, true]);
     expect(player.stopCount, 0);

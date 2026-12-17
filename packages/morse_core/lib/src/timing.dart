@@ -170,6 +170,12 @@ final class ScheduleResult {
   /// Total duration in milliseconds.
   double get totalMillis => totalDuration.inMicroseconds / 1000;
 
+  /// Actual characters transmitted per minute.
+  ///
+  /// Unlike nominal `WPM * 5`, this measures the real schedule duration, so it
+  /// is accurate for digits, abbreviations and mixed messages as well.
+  double get effectiveCpm => effectiveWpm * 5;
+
   /// Only key-down segments.
   Iterable<MorseSegment> get marks => segments.where((s) => s.on);
 
