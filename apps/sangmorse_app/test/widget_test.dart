@@ -23,6 +23,55 @@ Future<void> _pumpApp(
   await tester.pumpWidget(SangmorseApp(player: player, progress: progress));
 }
 
+double _actualCpm(FakeMorsePlayer player) {
+  final index = player.played.length - 1;
+  final alphabet =
+      player.playedAlphabets[index] ??
+      (player.playedStyles[index] == NumeralStyle.abbreviated
+          ? MorseAlphabet.abbreviatedNumerals
+          : MorseAlphabet.itu);
+  final dien = BanDien.fromInput(
+    player.played[index],
+    numeralStyle: player.playedStyles[index],
+    alphabet: alphabet,
+    preserveFraming: player.playedPreserveFraming[index],
+  );
+  final schedule = scheduleText(
+    dien.playable,
+    TimingConfig(
+      wpm: player.playedWpms[index],
+      slowSignals: player.playedSlowSignals[index],
+      slowSignalPercent: player.playedSlowSignalPercents[index],
+    ),
+    alphabet: alphabet,
+  );
+  return schedule.characterCount * 60000 / schedule.totalMillis;
+}
+
+Future<void> _enterQuickSpeed(WidgetTester tester, String value) async {
+  await tester.tap(find.byKey(const Key('wpmValueButton')));
+  await tester.pumpAndSettle();
+  final dialogField = find.descendant(
+    of: find.byType(AlertDialog),
+    matching: find.byType(TextField),
+  );
+  await tester.enterText(dialogField, value);
+  await tester.tap(find.text('Áp dụng'));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _closeSheet(WidgetTester tester) async {
+  await tester.tapAt(const Offset(10, 10));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _setQuickSpeed(WidgetTester tester, String value) async {
+  await tester.tap(find.byTooltip('Cài đặt nhanh'));
+  await tester.pumpAndSettle();
+  await _enterQuickSpeed(tester, value);
+  await _closeSheet(tester);
+}
+
 void main() {
   testWidgets('renders the main training sections', (tester) async {
     await _pumpApp(tester, FakeMorsePlayer());
@@ -420,5 +469,96 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('125 chữ/phút'), findsWidgets);
+  });
+
+  testWidgets('typing abbreviated digits after setting 125 CPM plays 125 CPM', (
+    tester,
+  ) async {
+    final player = FakeMorsePlayer();
+    await _pumpApp(tester, player);
+
+    await tester.enterText(find.byKey(const Key('messageField')), '');
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('Cài đặt nhanh'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Số tắt'));
+    await tester.pumpAndSettle();
+    await _enterQuickSpeed(tester, '125');
+    await _closeSheet(tester);
+
+    await tester.enterText(
+      find.byKey(const Key('messageField')),
+      '= 01234 56789 01234 56789 01234 +',
+    );
+    await tester.pump();
+    expect(find.textContaining('125 chữ/phút'), findsWidgets);
+
+    await tester.tap(find.byKey(const Key('playButton')));
+    await tester.pump();
+    expect(_actualCpm(player), closeTo(125, 0.5));
+    expect(find.textContaining('125 chữ/phút'), findsWidgets);
+  });
+
+  testWidgets('switching digit style preserves the chosen CPM', (tester) async {
+    final player = FakeMorsePlayer();
+    await _pumpApp(tester, player);
+
+    await tester.enterText(
+      find.byKey(const Key('messageField')),
+      '= 01234 56789 01234 56789 01234 +',
+    );
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('Cài đặt nhanh'));
+    await tester.pumpAndSettle();
+    await _enterQuickSpeed(tester, '125');
+    await tester.tap(find.text('Số tắt'));
+    await tester.pumpAndSettle();
+    await _closeSheet(tester);
+
+    expect(find.textContaining('125 chữ/phút'), findsWidgets);
+    await tester.tap(find.byKey(const Key('playButton')));
+    await tester.pump();
+    expect(_actualCpm(player), closeTo(125, 0.5));
+  });
+
+  testWidgets('setting 125 CPM before quick practice keeps the real rate', (
+    tester,
+  ) async {
+    final player = FakeMorsePlayer();
+    await _pumpApp(tester, player);
+
+    await tester.enterText(find.byKey(const Key('messageField')), '');
+    await tester.pump();
+    await _setQuickSpeed(tester, '125');
+
+    await tester.ensureVisible(find.byKey(const Key('practiceButton')));
+    await tester.tap(find.byKey(const Key('practiceButton')));
+    await tester.pump();
+
+    expect(player.played, hasLength(1));
+    expect(_actualCpm(player), closeTo(125, 0.5));
+    expect(find.textContaining('125 chữ/phút'), findsWidgets);
+  });
+
+  testWidgets('live speed change keeps a generated practice target playing', (
+    tester,
+  ) async {
+    final player = FakeMorsePlayer();
+    await _pumpApp(tester, player);
+
+    await tester.tap(find.byKey(const Key('practiceButton')));
+    await tester.pump();
+    final target = player.played.single;
+    expect(target, isNot(contains('PARIS')));
+
+    await tester.tap(find.byKey(const Key('liveWpmIncrease')));
+    await tester.pump();
+
+    expect(player.played, hasLength(2));
+    expect(player.playedTransitions, [false, true]);
+    expect(player.played.last, isNot(contains('PARIS')));
+    expect(player.played.last, contains(target.split(' ').last));
   });
 }

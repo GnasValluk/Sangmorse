@@ -6,6 +6,43 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 Mọi thay đổi đáng chú ý được ghi ở đây bằng cả tiếng Anh và tiếng Việt.
 
+## [0.2.5] — 2026-12-18
+
+### Fixed / Sửa lỗi
+
+- **Calibrated speed now sticks to the transmission** — on the practice screen,
+  changing the composer text, switching numeral style, loading a library item or
+  starting quick practice now preserves the real characters-per-minute rate.
+  For example, choosing `125 chữ/phút` and then pasting abbreviated digits sends
+  about 125 characters per minute instead of drifting to ~95 or ~117, and quick
+  practice targets stay at 125 instead of falling to ~86 or ~117. The header,
+  calibration notes, settings sheet and practice metrics all follow the audio
+  that is actually playing.
+  **Tốc độ đã hiệu chỉnh bám đúng bản điện** — ở màn luyện nghe, khi sửa nội dung
+  ô soạn, đổi kiểu số, nạp mục từ thư viện hoặc bắt đầu luyện nhanh, tốc độ ký tự
+  mỗi phút thực tế được giữ nguyên. Ví dụ chọn `125 chữ/phút` rồi dán số tắt sẽ
+  phát khoảng 125 ký tự mỗi phút thay vì lệch xuống ~95 hoặc ~117; đề luyện nhanh
+  cũng giữ 125 thay vì tụt xuống ~86 hoặc ~117. Tiêu đề, ghi chú hiệu chỉnh, bảng
+  cài đặt và chỉ số luyện tập đều theo đúng âm thanh đang phát.
+- **Live controls stay on the practice target** — adjusting speed or tone while a
+  generated practice target is playing now hands off the remaining characters of
+  that target instead of the composer preview.
+  **Điều khiển trực tiếp bám đúng đề luyện** — khi chỉnh tốc độ hoặc âm sắc lúc
+  đề luyện nhanh đang phát, phần còn lại của chính đề đó được chuyển tiếp thay vì
+  nội dung ô soạn.
+- Version bumped to `0.2.5+18`.
+  Nâng phiên bản lên `0.2.5+18`.
+
+### Verification / Kiểm chứng
+
+- `flutter analyze`: clean.
+- Added widget regression tests for preserving `125 chữ/phút` across pasted
+  abbreviated digits, digit-style switches, quick practice and live speed
+  changes; the `morse_core` and app test suites pass.
+  Thêm kiểm thử widget cho việc giữ `125 chữ/phút` khi dán số tắt, đổi kiểu số,
+  luyện nhanh và đổi tốc độ trực tiếp; bộ kiểm thử `morse_core` và ứng dụng đều
+  đạt.
+
 ## [0.2.4] — 2026-12-17
 
 ### Added / Thêm mới

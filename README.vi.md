@@ -30,7 +30,7 @@ nghe. Ứng dụng sinh bản điện Morse tái lặp được theo seed, phát
 gian chuẩn PARIS, mô phỏng máy thu sóng ngắn, chấm từng ký tự và có thể tổ chức
 một ca thi hoàn chỉnh với kết quả ký Ed25519.
 
-Bản phát hành hiện tại là **0.2.4** cho **Android**, **Windows x64**, **macOS**
+Bản phát hành hiện tại là **0.2.5** cho **Android**, **Windows x64**, **macOS**
 và **iOS simulator**. Toàn bộ mã nguồn nằm trong workspace Dart/Flutter để dùng
 chung lõi cho app, server thi và các công cụ dòng lệnh.
 
@@ -112,10 +112,10 @@ ghi chú theo từng nền tảng. Liên kết trực tiếp từng bản đư�
 
 | Nền tảng | Tệp | Ghi chú |
 | --- | --- | --- |
-| Windows 10/11 x64 | `Sangmorse-0.2.4-windows-x64.zip` | Giải nén, chạy `Sangmorse\sangmorse_app.exe` |
-| Android 6.0+ | `Sangmorse-0.2.4-android.apk` | Cần bật "Cài đặt từ nguồn không xác định" |
-| macOS 10.15+ | `Sangmorse-0.2.4-macos.zip` | Giải nén, mở `Sangmorse.app`; lần đầu bấm chuột phải → Open |
-| iOS simulator | `Sangmorse-0.2.4-ios-simulator.zip` | Zip chứa `Runner.app` cho Appetize.io hoặc Xcode Simulator |
+| Windows 10/11 x64 | `Sangmorse-0.2.5-windows-x64.zip` | Giải nén, chạy `Sangmorse\sangmorse_app.exe` |
+| Android 6.0+ | `Sangmorse-0.2.5-android.apk` | Cần bật "Cài đặt từ nguồn không xác định" |
+| macOS 10.15+ | `Sangmorse-0.2.5-macos.zip` | Giải nén, mở `Sangmorse.app`; lần đầu bấm chuột phải → Open |
+| iOS simulator | `Sangmorse-0.2.5-ios-simulator.zip` | Zip chứa `Runner.app` cho Appetize.io hoặc Xcode Simulator |
 
 Checksum, bản cũ và ghi chú chi tiết nằm trên
 [trang phát hành](https://github.com/GnasValluk/Sangmorse/releases).

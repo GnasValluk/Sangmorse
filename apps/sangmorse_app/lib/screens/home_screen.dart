@@ -76,6 +76,23 @@ class _HomeScreenState extends State<HomeScreen> {
   int _playGeneration = 0;
   final PlaybackTracker _playback = PlaybackTracker();
 
+  /// Content calibration of the composer as it was last built.
+  ///
+  /// Used to keep the displayed characters-per-minute rate fixed when the
+  /// learner edits the transmission, so setting `125 chữ/phút` really sends
+  /// 125 characters per minute after the text changes.
+  late SpeedCalibration _composerCalibration;
+  late String _lastComposerText;
+
+  /// The full transmission that is currently sounding, and its playable text.
+  ///
+  /// A live speed change replays only the remaining characters, but the
+  /// calibration and the character offsets must still refer to the full
+  /// transmission. Practice targets therefore no longer inherit the composer's
+  /// speed calibration.
+  BanDien? _activeDien;
+  String? _activePlayable;
+
   bool _radioEnabled = false;
   double _radioNoise = 0.35;
   double _radioFading = 0.28;
@@ -100,13 +117,33 @@ class _HomeScreenState extends State<HomeScreen> {
       _applySettings(progress.data.settings);
       progress.addListener(_onProgressChanged);
     }
+    _lastComposerText = _messageController.text;
+    _composerCalibration = _calibrationFor(_dien);
   }
 
-  void _onMessageChanged() => setState(() {});
+  void _onMessageChanged() {
+    final text = _messageController.text;
+    if (text != _lastComposerText) {
+      _lastComposerText = text;
+      // Keep the chosen real rate while the learner types or changes the digit
+      // style. Playback of a generated target and live transitions must not be
+      // recalibrated by playback-tracker notifications.
+      if (!_isPlaying && _practiceTarget == null) {
+        final preserved = _displayedCpm;
+        final calibration = _calibrationFor(_dien);
+        if (preserved != null) {
+          _setWpmForCpm(preserved, calibration);
+        }
+        _composerCalibration = calibration;
+      }
+    }
+    setState(() {});
+  }
 
   void _onDraftChanged() {
     final draft = widget.draft?.value;
     if (draft == null || draft.trim().isEmpty) return;
+    final preserved = _displayedCpm;
     _messageController.value = TextEditingValue(
       text: draft,
       selection: TextSelection.collapsed(offset: draft.length),
@@ -116,6 +153,9 @@ class _HomeScreenState extends State<HomeScreen> {
       _practiceTarget = null;
       _report = null;
       _error = null;
+      if (preserved != null) {
+        _setWpmForCpm(preserved, _calibrationFor(_dien));
+      }
     });
   }
 
@@ -250,6 +290,44 @@ class _HomeScreenState extends State<HomeScreen> {
     slowSignalPercent: _activeSlowPercent,
   );
 
+  /// The generated five-by-five target as it is played (with framing markers).
+  BanDien get _practiceDien {
+    final target = _practiceTarget;
+    if (target == null) return _dien;
+    return BanDien.fromInput(
+      target,
+      numeralStyle: _numeralStyle,
+      alphabet: _alphabet,
+    );
+  }
+
+  /// The transmission whose speed is currently shown to the learner.
+  ///
+  /// While audio is playing this is the full transmission being sounded, not
+  /// the composer or the remaining suffix of a live handover. Otherwise a
+  /// generated practice target wins over the preview composer.
+  BanDien get _displayDien {
+    if (_isPlaying && _activeDien != null) return _activeDien!;
+    if (_practiceTarget != null) return _practiceDien;
+    return _dien;
+  }
+
+  /// Calibration source for the live speed controls while audio is sounding.
+  BanDien get _liveDien =>
+      _isPlaying && _activeDien != null ? _activeDien! : _dien;
+
+  double? get _displayedCpm {
+    if (_speedUnit != SpeedUnit.charactersPerMinute) return null;
+    final calibration = !_isPlaying && _practiceTarget == null
+        ? _composerCalibration
+        : _calibrationFor(_displayDien);
+    return calibration.cpmForWpm(_wpm);
+  }
+
+  void _setWpmForCpm(double cpm, SpeedCalibration calibration) {
+    _wpm = (cpm / calibration.cpmPerWpm).clamp(10.0, 50.0).toDouble();
+  }
+
   /// Formats the actual listening rate.
   ///
   /// With Farnsworth active, the schedule's measured effective pace is the
@@ -321,6 +399,10 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _error = null;
       _isPlaying = true;
+      if (!transition) {
+        _activeDien = dien;
+        _activePlayable = dien.playable;
+      }
     });
     try {
       final startedAt = await _player.play(
@@ -360,7 +442,11 @@ class _HomeScreenState extends State<HomeScreen> {
         // the last character. Never leave the UI stuck in the playing state.
         if (transition && !_playback.isTracking) {
           _uiTimer?.cancel();
-          setState(() => _isPlaying = false);
+          setState(() {
+            _isPlaying = false;
+            _activeDien = null;
+            _activePlayable = null;
+          });
         }
         return;
       }
@@ -379,7 +465,12 @@ class _HomeScreenState extends State<HomeScreen> {
       _uiTimer = Timer(
         schedule.totalDuration - startTime + const Duration(milliseconds: 250),
         () {
-          if (mounted) setState(() => _isPlaying = false);
+          if (!mounted) return;
+          setState(() {
+            _isPlaying = false;
+            _activeDien = null;
+            _activePlayable = null;
+          });
         },
       );
       return;
@@ -391,6 +482,8 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
       setState(() {
         _isPlaying = false;
+        _activeDien = null;
+        _activePlayable = null;
         _error = error.userMessage;
       });
       return;
@@ -402,6 +495,8 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
       setState(() {
         _isPlaying = false;
+        _activeDien = null;
+        _activePlayable = null;
         _error = context.tr(
           'Không phát được. Hãy kiểm tra âm thanh rồi thử lại.',
           'Playback failed. Check the audio output and try again.',
@@ -416,7 +511,13 @@ class _HomeScreenState extends State<HomeScreen> {
     _uiTimer?.cancel();
     _playback.stop();
     await _player.stop();
-    if (mounted) setState(() => _isPlaying = false);
+    if (mounted) {
+      setState(() {
+        _isPlaying = false;
+        _activeDien = null;
+        _activePlayable = null;
+      });
+    }
   }
 
   void _normalize() {
@@ -462,7 +563,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!_isPlaying) return;
     final next = _playback.nextCharacterIndex;
     if (next == null) return;
-    final playable = _dien.playable;
+    final playable = _activePlayable ?? _dien.playable;
     final position = _characterRuneOffset(playable, next);
     if (position == null) return;
     final remaining = playable.substring(position);
@@ -508,10 +609,17 @@ class _HomeScreenState extends State<HomeScreen> {
 
   /// Loads a saved transmission into the composer for free practice.
   void _loadPracticeText(String text) {
+    final preserved = _displayedCpm;
     _messageController.value = TextEditingValue(
       text: text,
       selection: TextSelection.collapsed(offset: text.length),
     );
+    setState(() {
+      _error = null;
+      if (preserved != null) {
+        _setWpmForCpm(preserved, _calibrationFor(_dien));
+      }
+    });
   }
 
   /// Opens the timed self-test, optionally with a saved target and setup.
@@ -559,11 +667,17 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _newPractice() async {
     if (_isPlaying) return;
     final message = _randomMode.generate(customSymbols: _customSymbols);
+    final preserved = _displayedCpm;
     setState(() {
       _numeralStyle = _randomMode.numeralStyle;
       _practiceTarget = message.text;
       _report = null;
       _answerController.clear();
+      // The generated target has its own Morse timing; convert the chosen
+      // real characters-per-minute rate so the audio matches the readout.
+      if (preserved != null) {
+        _setWpmForCpm(preserved, _calibrationFor(_practiceDien));
+      }
     });
     await _play(message.text);
   }
@@ -733,7 +847,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _AudioStatus(
           playing: _isPlaying,
           label:
-              '${_formatEffectiveSpeed(_dien, english: context.isEnglish)}'
+              '${_formatEffectiveSpeed(_displayDien, english: context.isEnglish)}'
               ' · ${_tone.round()} Hz',
         ),
       ],
@@ -745,6 +859,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final compact = MediaQuery.sizeOf(context).width < 700;
     final dien = _dien;
     final calibration = _calibrationFor(dien);
+    _composerCalibration = calibration;
     final schedule = scheduleText(
       dien.playable,
       _timing,
@@ -978,7 +1093,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildLiveControls(ThemeData theme) {
-    final calibration = _calibrationFor(_dien);
+    final calibration = _calibrationFor(_liveDien);
     final scale = _speedUnit == SpeedUnit.charactersPerMinute
         ? calibration.cpmPerWpm
         : 1.0;
@@ -1114,7 +1229,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     MetricChip(
                       label: context.tr('Tốc độ', 'Speed'),
                       value: _formatEffectiveSpeed(
-                        _dien,
+                        _displayDien,
                         english: context.isEnglish,
                       ),
                       accent: true,
@@ -1279,13 +1394,19 @@ class _HomeScreenState extends State<HomeScreen> {
       builder: (sheetContext) {
         return StatefulBuilder(
           builder: (context, setSheetState) {
-            void apply(VoidCallback update) {
-              setSheetState(update);
+            void apply(VoidCallback update, {bool preserveCpm = false}) {
+              final preserved = preserveCpm ? _displayedCpm : null;
+              setSheetState(() {
+                update();
+                if (preserved != null) {
+                  _setWpmForCpm(preserved, _calibrationFor(_displayDien));
+                }
+              });
               if (mounted) setState(() {});
               _persistSettings();
             }
 
-            final dien = _dien;
+            final dien = _displayDien;
             final calibration = _calibrationFor(dien);
             final schedule = scheduleText(
               dien.playable,
@@ -1323,7 +1444,8 @@ class _HomeScreenState extends State<HomeScreen> {
               onTone: (value) => apply(() => _tone = value),
               onFarnsworth: (value) => apply(() => _farnsworth = value),
               onFarnsworthWpm: (value) => apply(() => _farnsworthWpm = value),
-              onNumeralStyle: (value) => apply(() => _numeralStyle = value),
+              onNumeralStyle: (value) =>
+                  apply(() => _numeralStyle = value, preserveCpm: true),
               onSpeedUnit: (value) => apply(() => _speedUnit = value),
               onLiveControlStyle: (value) =>
                   apply(() => _liveControlStyle = value),
