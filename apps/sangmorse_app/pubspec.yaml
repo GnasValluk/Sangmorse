@@ -28,7 +28,7 @@ dependencies:
   ui_kit:
     path: ../../packages/ui_kit
   url_launcher: ^6.3.2
-  wakelock_plus: ^1.7.0
+  wakelock_plus: ^1.8.2
   mobile_scanner: ^7.5.0
   web_socket_channel: ^3.0.3
 
