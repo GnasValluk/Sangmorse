@@ -8,11 +8,9 @@ import '../audio/managed_morse_player.dart';
 import '../audio/morse_player.dart';
 import '../data/progress_controller.dart';
 import '../l10n/app_language.dart';
-import 'calibration_screen.dart';
-import 'exam_screen.dart';
+import 'exam_progress_screen.dart';
 import 'home_screen.dart';
 import 'morse_table_screen.dart';
-import 'progress_screen.dart';
 import 'settings_screen.dart';
 
 /// App shell with navigation between training, progress, settings and the
@@ -70,7 +68,7 @@ class _RootShellState extends State<RootShell> {
   }
 
   void _select(int index) {
-    if (_examLocked && index != 3) return;
+    if (_examLocked && index != 2) return;
     setState(() => _index = index);
   }
 
@@ -86,7 +84,7 @@ class _RootShellState extends State<RootShell> {
 
   @override
   Widget build(BuildContext context) {
-    final settingsIndex = 5;
+    const settingsIndex = 3;
     final pages = <Widget>[
       HomeScreen(
         player: _player,
@@ -95,20 +93,20 @@ class _RootShellState extends State<RootShell> {
         onOpenSettings: () => _select(settingsIndex),
       ),
       MorseTableScreen(player: _player, progress: _progress),
-      CalibrationScreen(player: _player),
-      ExamScreen(
+      ExamProgressScreen(
         player: _player,
+        controller: _progress,
         speedUnit: _progress.isLoaded
             ? _progress.data.settings.speedUnit
             : SpeedUnit.charactersPerMinute,
+        onOpenSettings: () => _select(settingsIndex),
         onSessionChanged: _onExamSessionChanged,
       ),
-      ProgressScreen(
-        player: _player,
+      SettingsScreen(
         controller: _progress,
-        onOpenSettings: () => _select(settingsIndex),
+        player: _player,
+        onUseMessage: _useMessage,
       ),
-      SettingsScreen(controller: _progress, onUseMessage: _useMessage),
     ];
     final pageStack = _AnimatedPageStack(index: _index, children: pages);
     final width = MediaQuery.sizeOf(context).width;
@@ -126,19 +124,9 @@ class _RootShellState extends State<RootShell> {
         label: context.tr('Bảng mã', 'Alphabet'),
       ),
       (
-        icon: Icons.tune_outlined,
-        selected: Icons.tune,
-        label: context.tr('Hiệu chỉnh', 'Calibrate'),
-      ),
-      (
         icon: Icons.lan_outlined,
         selected: Icons.lan,
-        label: context.tr('Thi', 'Exam'),
-      ),
-      (
-        icon: Icons.insights_outlined,
-        selected: Icons.insights,
-        label: context.tr('Tiến độ', 'Progress'),
+        label: context.tr('Thi & Tiến độ', 'Exam & Progress'),
       ),
       (
         icon: Icons.settings_outlined,

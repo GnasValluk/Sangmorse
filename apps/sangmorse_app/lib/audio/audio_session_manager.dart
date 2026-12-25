@@ -23,6 +23,10 @@ abstract interface class AudioSessionManager {
   Future<void> deactivate();
 
   /// Emits whenever playback must stop immediately.
+  ///
+  /// Transient ducking events (for example a notification sound) are not
+  /// reported: the system lowers other audio around them and Morse playback
+  /// should keep going instead of dying.
   Stream<AudioInterruption> get interruptions;
 
   /// Releases platform resources.
@@ -44,6 +48,7 @@ final class PlatformAudioSessionManager implements AudioSessionManager {
   bool _sessionUnavailable = false;
   bool _active = false;
   bool _wakelock = false;
+  bool _interrupted = false;
 
   @override
   Stream<AudioInterruption> get interruptions => _interruptions.stream;
@@ -55,19 +60,41 @@ final class PlatformAudioSessionManager implements AudioSessionManager {
 
     try {
       final session = await AudioSession.instance;
-      await session.configure(const AudioSessionConfiguration.music());
+      await session.configure(
+        const AudioSessionConfiguration.music().copyWith(
+          // Keep playing through notification sounds. A transient ducking
+          // request is ignored instead of stopping the transmission.
+          androidWillPauseWhenDucked: false,
+        ),
+      );
 
       _subscriptions.add(
         session.interruptionEventStream.listen((event) {
-          if (!event.begin) return;
-          _interruptions.add(AudioInterruption.system);
-          unawaited(deactivate());
+          // Ducking is a volume hint, not focus loss: leave the player alone.
+          // With the music configuration, notifications arrive as duck events.
+          if (event.type == AudioInterruptionType.duck) return;
+          if (event.begin) {
+            if (_interrupted) return;
+            _interrupted = true;
+            if (!_interruptions.isClosed && _active) {
+              _interruptions.add(AudioInterruption.system);
+            }
+            return;
+          }
+
+          // Interruption ended. If playback asked to be active again while the
+          // interruption was in progress, restore the session now.
+          if (!_interrupted) return;
+          _interrupted = false;
+          if (_active) unawaited(_restoreSession());
         }),
       );
       _subscriptions.add(
         session.becomingNoisyEventStream.listen((_) {
-          _interruptions.add(AudioInterruption.noisy);
-          unawaited(deactivate());
+          if (!_interruptions.isClosed) {
+            _interruptions.add(AudioInterruption.noisy);
+          }
+          _interrupted = false;
         }),
       );
 
@@ -78,6 +105,16 @@ final class PlatformAudioSessionManager implements AudioSessionManager {
       // without session management is still better than refusing to play.
       _sessionUnavailable = true;
       return null;
+    }
+  }
+
+  Future<void> _restoreSession() async {
+    final session = _session;
+    if (session == null || !_active || _interrupted) return;
+    try {
+      await session.setActive(true);
+    } on Object {
+      // Focus may be refused again; the next play retries.
     }
   }
 
@@ -95,9 +132,13 @@ final class PlatformAudioSessionManager implements AudioSessionManager {
     final session = await _ensureSession();
     if (session == null || _active) return;
 
+    // Keep the request active while a call or other interruption is running;
+    // the end-of-interruption handler re-activates the session.
+    _active = true;
+    if (_interrupted) return;
+
     try {
       await session.setActive(true);
-      _active = true;
     } on Object {
       // Focus may be refused during a call; the player keeps going.
     }
@@ -106,8 +147,9 @@ final class PlatformAudioSessionManager implements AudioSessionManager {
   @override
   Future<void> deactivate() async {
     final session = _session;
-    if (session != null && _active) {
-      _active = false;
+    final wasActive = _active;
+    _active = false;
+    if (session != null && wasActive) {
       try {
         await session.setActive(false);
       } on Object {

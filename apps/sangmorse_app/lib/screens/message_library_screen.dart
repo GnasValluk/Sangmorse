@@ -90,6 +90,37 @@ class _MessageLibraryScreenState extends State<MessageLibraryScreen> {
     _toast(context.tr('Đã lưu vào thư viện.', 'Saved to the library.'));
   }
 
+  Future<void> _editMessage(SavedMessage? message) async {
+    final result = await showDialog<({String name, String text})>(
+      context: context,
+      builder: (dialogContext) =>
+          _MessageEditorDialog(message: message, defaultName: _defaultName()),
+    );
+    if (result == null) return;
+    final name = result.name.isEmpty ? _defaultName() : result.name;
+    if (message == null) {
+      final stamp = DateTime.now();
+      await widget.controller.saveMessage(
+        SavedMessage(
+          id: 'msg-${stamp.microsecondsSinceEpoch}',
+          name: name,
+          text: result.text,
+          createdAt: stamp,
+        ),
+      );
+    } else {
+      await widget.controller.saveMessage(
+        message.copyWith(name: name, text: result.text),
+      );
+    }
+    if (!mounted) return;
+    _toast(
+      message == null
+          ? context.tr('Đã thêm bản điện.', 'Added transmission.')
+          : context.tr('Đã cập nhật bản điện.', 'Updated transmission.'),
+    );
+  }
+
   Future<void> _export(SavedMessage message) async {
     await _run(() async {
       final path = await _files.exportMessage(message);
@@ -352,6 +383,7 @@ class _MessageLibraryScreenState extends State<MessageLibraryScreen> {
                           text: widget.initialText,
                           busy: _busy,
                           onSave: _save,
+                          onAdd: () => _editMessage(null),
                         ),
                         const SizedBox(height: 16),
                         Row(
@@ -415,6 +447,7 @@ class _MessageLibraryScreenState extends State<MessageLibraryScreen> {
                                   ? null
                                   : () => _useForTest(message),
                               onExport: () => _export(message),
+                              onEdit: () => _editMessage(message),
                               onRename: () => _rename(message),
                               onDelete: () => _delete(message),
                             ),
@@ -486,12 +519,14 @@ class _SaveCard extends StatelessWidget {
     required this.text,
     required this.busy,
     required this.onSave,
+    required this.onAdd,
   });
 
   final TextEditingController name;
   final String text;
   final bool busy;
   final VoidCallback onSave;
+  final VoidCallback onAdd;
 
   @override
   Widget build(BuildContext context) {
@@ -552,14 +587,24 @@ class _SaveCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 12),
-            Align(
-              alignment: Alignment.centerRight,
-              child: FilledButton.icon(
-                key: const Key('messageLibrarySave'),
-                onPressed: hasText && !busy ? onSave : null,
-                icon: const Icon(Icons.add),
-                label: Text(context.tr('Lưu', 'Save')),
-              ),
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  key: const Key('messageLibraryAdd'),
+                  onPressed: busy ? null : onAdd,
+                  icon: const Icon(Icons.note_add_outlined),
+                  label: Text(context.tr('Thêm mới', 'Add new')),
+                ),
+                FilledButton.icon(
+                  key: const Key('messageLibrarySave'),
+                  onPressed: hasText && !busy ? onSave : null,
+                  icon: const Icon(Icons.add),
+                  label: Text(context.tr('Lưu', 'Save')),
+                ),
+              ],
             ),
           ],
         ),
@@ -574,6 +619,7 @@ class _MessageTile extends StatelessWidget {
     required this.onPractice,
     required this.onTest,
     required this.onExport,
+    required this.onEdit,
     required this.onRename,
     required this.onDelete,
   });
@@ -582,6 +628,7 @@ class _MessageTile extends StatelessWidget {
   final VoidCallback? onPractice;
   final VoidCallback? onTest;
   final VoidCallback onExport;
+  final VoidCallback onEdit;
   final VoidCallback onRename;
   final VoidCallback onDelete;
 
@@ -680,6 +727,8 @@ class _MessageTile extends StatelessWidget {
                     switch (value) {
                       case 'export':
                         onExport();
+                      case 'edit':
+                        onEdit();
                       case 'rename':
                         onRename();
                       case 'delete':
@@ -693,6 +742,15 @@ class _MessageTile extends StatelessWidget {
                         contentPadding: EdgeInsets.zero,
                         leading: const Icon(Icons.ios_share),
                         title: Text(context.tr('Xuất .txt', 'Export .txt')),
+                      ),
+                    ),
+                    PopupMenuItem(
+                      key: ValueKey('messageEdit-${message.id}'),
+                      value: 'edit',
+                      child: ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.edit_note_outlined),
+                        title: Text(context.tr('Sửa nội dung', 'Edit content')),
                       ),
                     ),
                     PopupMenuItem(
@@ -744,6 +802,102 @@ class _MessageTile extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _MessageEditorDialog extends StatefulWidget {
+  const _MessageEditorDialog({this.message, required this.defaultName});
+
+  final SavedMessage? message;
+  final String defaultName;
+
+  @override
+  State<_MessageEditorDialog> createState() => _MessageEditorDialogState();
+}
+
+class _MessageEditorDialogState extends State<_MessageEditorDialog> {
+  late final TextEditingController _name = TextEditingController(
+    text: widget.message?.name ?? widget.defaultName,
+  );
+  late final TextEditingController _text = TextEditingController(
+    text: widget.message?.text ?? '',
+  );
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isNew = widget.message == null;
+    final canSave = _text.text.trim().isNotEmpty;
+    return AlertDialog(
+      title: Text(
+        isNew
+            ? context.tr('Thêm bản điện', 'Add transmission')
+            : context.tr('Sửa bản điện', 'Edit transmission'),
+      ),
+      content: SizedBox(
+        width: 520,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              key: const Key('messageEditorName'),
+              controller: _name,
+              decoration: InputDecoration(
+                labelText: context.tr('Tên bản điện', 'Transmission name'),
+                prefixIcon: const Icon(Icons.label_outline),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('messageEditorText'),
+              controller: _text,
+              autofocus: isNew,
+              minLines: 4,
+              maxLines: 8,
+              maxLength: 2000,
+              textCapitalization: TextCapitalization.characters,
+              style: TextStyle(
+                fontFamily: AppTheme.monoFamily,
+                fontSize: 14,
+                letterSpacing: 1,
+              ),
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: context.tr('Nội dung', 'Content'),
+                hintText: context.tr(
+                  'Ví dụ: PARIS PARIS',
+                  'Example: PARIS PARIS',
+                ),
+                alignLabelWithHint: true,
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(context.tr('Hủy', 'Cancel')),
+        ),
+        FilledButton(
+          key: const Key('messageEditorSave'),
+          onPressed: canSave
+              ? () => Navigator.pop(context, (
+                  name: _name.text.trim(),
+                  text: _text.text.trim(),
+                ))
+              : null,
+          child: Text(context.tr('Lưu', 'Save')),
+        ),
+      ],
     );
   }
 }

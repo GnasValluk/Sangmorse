@@ -35,6 +35,7 @@ class ExamScreen extends StatefulWidget {
     this.kiosk,
     this.onSessionChanged,
     this.speedUnit = SpeedUnit.charactersPerMinute,
+    this.embedded = false,
   });
 
   /// Shared audio player.
@@ -42,6 +43,9 @@ class ExamScreen extends StatefulWidget {
 
   /// Unit used for the speed chip on an exam card.
   final SpeedUnit speedUnit;
+
+  /// Renders only the exam body when hosted in the combined tab.
+  final bool embedded;
 
   /// Optional gateway override for tests.
   final ExamGateway? gateway;
@@ -475,10 +479,178 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
     }
   }
 
+  PreferredSizeWidget _buildAppBar(BuildContext context) {
+    return AppBar(
+      title: Text(context.tr('Bài thi', 'Exam')),
+      actions: [
+        const ThemeToggleButton(),
+        TextButton.icon(
+          key: const Key('openTeacherDashboard'),
+          onPressed: () {
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => TeacherScreen(
+                  initialHost: _hostController.text.trim().isEmpty
+                      ? '192.168.1.10'
+                      : _hostController.text.trim(),
+                  initialPort: _portController.text.trim().isEmpty
+                      ? '8080'
+                      : _portController.text.trim(),
+                ),
+              ),
+            );
+          },
+          icon: const Icon(Icons.school_outlined),
+          label: Text(context.tr('Giáo viên', 'Teacher')),
+        ),
+        const SizedBox(width: 8),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final join = _join;
-    return PopScope(
+    final body = AmbientBackdrop(
+      intensity: 0.6,
+      child: SafeArea(
+        child: Stack(
+          children: [
+            SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(
+                MediaQuery.sizeOf(context).width < 700 ? 12 : 20,
+                8,
+                MediaQuery.sizeOf(context).width < 700 ? 12 : 20,
+                32,
+              ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 900),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        join == null
+                            ? context.tr(
+                                'Vào ca thi do giáo viên mở.',
+                                'Join an exam opened by your teacher.',
+                              )
+                            : context.tr(
+                                'Đang trong ca thi — nghe đề rồi nhập bài.',
+                                'Exam in progress — listen to the prompt, '
+                                    'then enter your answer.',
+                              ),
+                        style: Theme.of(context).textTheme.headlineSmall
+                            ?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      if (_error != null) ...[
+                        const SizedBox(height: 12),
+                        StatusBanner(
+                          message: _error!,
+                          tone: StatusTone.error,
+                          actionLabel: join == null
+                              ? null
+                              : context.tr('Tải lại đề', 'Reload prompt'),
+                          onAction: join == null || _loadingAudio
+                              ? null
+                              : _loadAudio,
+                          onClose: () => setState(() => _error = null),
+                        ),
+                      ],
+                      if (_notice != null) ...[
+                        const SizedBox(height: 16),
+                        _FocusBanner(message: _notice!),
+                      ],
+                      if (_announcement != null) ...[
+                        const SizedBox(height: 12),
+                        _FocusBanner(
+                          key: const Key('examAnnouncement'),
+                          message: _announcement!,
+                          icon: Icons.campaign_outlined,
+                        ),
+                      ],
+                      if (_paused) ...[
+                        const SizedBox(height: 12),
+                        _FocusBanner(
+                          key: const Key('examPausedBanner'),
+                          message: context.tr(
+                            'Ca thi đang tạm dừng theo lệnh giáo viên. '
+                                'Đồng hồ và âm thanh đã dừng.',
+                            'The exam is paused by the teacher. '
+                                'The clock and audio have stopped.',
+                          ),
+                          icon: Icons.pause_circle_outline,
+                        ),
+                      ],
+                      const SizedBox(height: 12),
+                      if (join == null)
+                        _buildJoinCard(context)
+                      else ...[
+                        _buildExamCard(context, join),
+                        const SizedBox(height: 12),
+                        _buildAnswerCard(context, join),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (join != null)
+              Positioned(
+                top: 0,
+                right: 0,
+                child: IgnorePointer(
+                  child: Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.primary.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            context.tr(
+                              'SBD ${join.candidateNo}',
+                              'Candidate ${join.candidateNo}',
+                            ),
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  color: Theme.of(context).colorScheme.primary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                          ),
+                        ),
+                        if (_focusLosses > 0) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            context.tr(
+                              'Mất focus: $_focusLosses',
+                              'Focus lost: $_focusLosses',
+                            ),
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  color: Theme.of(context).colorScheme.error,
+                                ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+    final content = PopScope(
       canPop: join == null || _submission != null,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop || join == null || _submission != null) return;
@@ -493,179 +665,17 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
           ),
         );
       },
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(context.tr('Bài thi', 'Exam')),
-          actions: [
-            const ThemeToggleButton(),
-            TextButton.icon(
-              key: const Key('openTeacherDashboard'),
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => TeacherScreen(
-                      initialHost: _hostController.text.trim().isEmpty
-                          ? '192.168.1.10'
-                          : _hostController.text.trim(),
-                      initialPort: _portController.text.trim().isEmpty
-                          ? '8080'
-                          : _portController.text.trim(),
-                    ),
-                  ),
-                );
-              },
-              icon: const Icon(Icons.school_outlined),
-              label: Text(context.tr('Giáo viên', 'Teacher')),
-            ),
-            const SizedBox(width: 8),
-          ],
-        ),
-        body: AmbientBackdrop(
-          intensity: 0.6,
-          child: SafeArea(
-            child: Stack(
-              children: [
-                SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 900),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            join == null
-                                ? context.tr(
-                                    'Vào ca thi do giáo viên mở.',
-                                    'Join an exam opened by your teacher.',
-                                  )
-                                : context.tr(
-                                    'Đang trong ca thi — nghe đề rồi nhập bài.',
-                                    'Exam in progress — listen to the prompt, '
-                                        'then enter your answer.',
-                                  ),
-                            style: Theme.of(context).textTheme.headlineSmall
-                                ?.copyWith(fontWeight: FontWeight.w700),
-                          ),
-                          if (_error != null) ...[
-                            const SizedBox(height: 16),
-                            StatusBanner(
-                              message: _error!,
-                              tone: StatusTone.error,
-                              actionLabel: join == null
-                                  ? null
-                                  : context.tr('Tải lại đề', 'Reload prompt'),
-                              onAction: join == null || _loadingAudio
-                                  ? null
-                                  : _loadAudio,
-                              onClose: () => setState(() => _error = null),
-                            ),
-                          ],
-                          if (_notice != null) ...[
-                            const SizedBox(height: 16),
-                            _FocusBanner(message: _notice!),
-                          ],
-                          if (_announcement != null) ...[
-                            const SizedBox(height: 12),
-                            _FocusBanner(
-                              key: const Key('examAnnouncement'),
-                              message: _announcement!,
-                              icon: Icons.campaign_outlined,
-                            ),
-                          ],
-                          if (_paused) ...[
-                            const SizedBox(height: 12),
-                            _FocusBanner(
-                              key: const Key('examPausedBanner'),
-                              message: context.tr(
-                                'Ca thi đang tạm dừng theo lệnh giáo viên. '
-                                    'Đồng hồ và âm thanh đã dừng.',
-                                'The exam is paused by the teacher. '
-                                    'The clock and audio have stopped.',
-                              ),
-                              icon: Icons.pause_circle_outline,
-                            ),
-                          ],
-                          const SizedBox(height: 16),
-                          if (join == null)
-                            _buildJoinCard(context)
-                          else ...[
-                            _buildExamCard(context, join),
-                            const SizedBox(height: 16),
-                            _buildAnswerCard(context, join),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                if (join != null)
-                  Positioned(
-                    top: 0,
-                    right: 0,
-                    child: IgnorePointer(
-                      child: Padding(
-                        padding: const EdgeInsets.all(8),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.primary.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                context.tr(
-                                  'SBD ${join.candidateNo}',
-                                  'Candidate ${join.candidateNo}',
-                                ),
-                                style: Theme.of(context).textTheme.labelSmall
-                                    ?.copyWith(
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.primary,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                              ),
-                            ),
-                            if (_focusLosses > 0) ...[
-                              const SizedBox(height: 4),
-                              Text(
-                                context.tr(
-                                  'Mất focus: $_focusLosses',
-                                  'Focus lost: $_focusLosses',
-                                ),
-                                style: Theme.of(context).textTheme.labelSmall
-                                    ?.copyWith(
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.error,
-                                    ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
+      child: body,
     );
+    if (widget.embedded) return content;
+    return Scaffold(appBar: _buildAppBar(context), body: content);
   }
 
   Widget _buildJoinCard(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).width < 700;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: EdgeInsets.all(compact ? 12 : 20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -681,7 +691,7 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            SizedBox(height: compact ? 12 : 16),
             Row(
               children: [
                 Expanded(
@@ -781,39 +791,45 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
               ),
             ),
             const SizedBox(height: 12),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: TextField(
-                    key: const Key('examCandidateNo'),
-                    controller: _candidateNoController,
-                    enabled: !_joining,
-                    decoration: InputDecoration(
-                      labelText: context.tr('Số báo danh', 'Candidate number'),
-                      prefixIcon: const Icon(Icons.badge_outlined),
-                    ),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final candidate = TextField(
+                  key: const Key('examCandidateNo'),
+                  controller: _candidateNoController,
+                  enabled: !_joining,
+                  decoration: InputDecoration(
+                    labelText: context.tr('Số báo danh', 'Candidate number'),
+                    prefixIcon: const Icon(Icons.badge_outlined),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  flex: 2,
-                  child: TextField(
-                    key: const Key('examName'),
-                    controller: _nameController,
-                    enabled: !_joining,
-                    decoration: InputDecoration(
-                      labelText: context.tr(
-                        'Họ tên (không bắt buộc)',
-                        'Full name (optional)',
-                      ),
-                      prefixIcon: const Icon(Icons.person_outline),
+                );
+                final name = TextField(
+                  key: const Key('examName'),
+                  controller: _nameController,
+                  enabled: !_joining,
+                  decoration: InputDecoration(
+                    labelText: context.tr(
+                      'Họ tên (không bắt buộc)',
+                      'Full name (optional)',
                     ),
+                    prefixIcon: const Icon(Icons.person_outline),
                   ),
-                ),
-              ],
+                );
+                if (constraints.maxWidth < 420) {
+                  return Column(
+                    children: [candidate, const SizedBox(height: 12), name],
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: candidate),
+                    const SizedBox(width: 12),
+                    Expanded(flex: 2, child: name),
+                  ],
+                );
+              },
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
@@ -845,7 +861,9 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
     final speedCalibration = calibrationForExam(join.exam);
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: EdgeInsets.all(
+          MediaQuery.sizeOf(context).width < 700 ? 12 : 20,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -992,7 +1010,9 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: EdgeInsets.all(
+          MediaQuery.sizeOf(context).width < 700 ? 12 : 20,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

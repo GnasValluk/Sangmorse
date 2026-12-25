@@ -14,8 +14,9 @@ import 'morse_player.dart';
 /// * activates the audio session before playback and releases it when the
 ///   expected audio duration has elapsed (or sooner on [stop]);
 /// * keeps the screen awake while a message is playing;
-/// * stops immediately when headphones are unplugged or another app takes
+/// * stops immediately when headphones are unplugged or another app truly takes
 ///   audio focus, then releases focus so the next play can start cleanly.
+///   Transient ducking for notification sounds does not stop playback.
 final class ManagedMorsePlayer implements MorsePlayer {
   /// Creates a managed player.
   ManagedMorsePlayer({

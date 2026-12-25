@@ -134,6 +134,7 @@ abstract interface class MorsePlayer {
 final class SoLoudMorsePlayer implements MorsePlayer {
   SoundHandle? _handle;
   bool _initialized = false;
+  Future<void>? _initializing;
   RadioConfig _radio = const RadioConfig();
   int _generation = 0;
 
@@ -349,6 +350,7 @@ final class SoLoudMorsePlayer implements MorsePlayer {
       // while it rendered. The old voice keeps sounding until the gap, then the
       // new one only has to be unmuted. Nothing is replayed.
       final handle = SoLoud.instance.play(source, paused: true);
+      _applyVolume(handle);
       if (handover != null && handover.offset > Duration.zero) {
         try {
           SoLoud.instance.seek(handle, handover.offset);
@@ -408,14 +410,50 @@ final class SoLoudMorsePlayer implements MorsePlayer {
     }
   }
 
+  /// Keeps every voice at the same unity level.
+  ///
+  /// A previous interruption or system duck can leave SoLoud's global volume
+  /// lower than expected; resetting both the global and per-handle level keeps
+  /// calibrations and messages at a stable volume across plays.
+  void _applyVolume(SoundHandle handle) {
+    try {
+      SoLoud.instance.setGlobalVolume(1);
+      SoLoud.instance.setVolume(handle, 1);
+    } on Object catch (error) {
+      logEvent('audio.volume_failed', error);
+    }
+  }
+
   Future<void> _ensureInitialized() async {
-    if (_initialized) return;
-    await SoLoud.instance.init(
-      sampleRate: 48000,
-      channels: Channels.mono,
-      lowLatency: true,
-    );
+    if (_initialized && SoLoud.instance.isInitialized) return;
+    final pending = _initializing;
+    if (pending != null) {
+      await pending;
+      return;
+    }
+    final future = _initialize();
+    _initializing = future;
+    try {
+      await future;
+    } finally {
+      if (identical(_initializing, future)) _initializing = null;
+    }
+  }
+
+  Future<void> _initialize() async {
+    if (!SoLoud.instance.isInitialized) {
+      await SoLoud.instance.init(
+        sampleRate: 48000,
+        channels: Channels.mono,
+        lowLatency: true,
+      );
+    }
     _initialized = true;
+    try {
+      SoLoud.instance.setGlobalVolume(1);
+    } on Object catch (error) {
+      logEvent('audio.volume_failed', error);
+    }
   }
 
   Future<void> _stopVoice() async {
@@ -443,8 +481,12 @@ final class SoLoudMorsePlayer implements MorsePlayer {
     ++_generation;
     await _stopVoice();
     if (_initialized) {
-      SoLoud.instance.deinit();
       _initialized = false;
+      try {
+        SoLoud.instance.deinit();
+      } on Object {
+        // The engine may already be shutting down.
+      }
     }
   }
 }

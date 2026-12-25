@@ -5,6 +5,7 @@ import 'package:morse_core/morse_core.dart';
 import 'package:ui_kit/ui_kit.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../audio/morse_player.dart';
 import '../data/custom_symbols.dart';
 import '../data/progress_controller.dart';
 import '../data/progress_models.dart';
@@ -13,6 +14,7 @@ import '../l10n/app_language.dart';
 import '../widgets/adaptive_slider.dart';
 import '../widgets/custom_symbol_dialog.dart';
 import '../widgets/speed_calibration_note.dart';
+import 'calibration_screen.dart';
 import 'message_library_screen.dart';
 
 const String _repositoryUrl = 'https://github.com/GnasValluk/Sangmorse';
@@ -25,11 +27,15 @@ class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
     super.key,
     required this.controller,
+    this.player,
     this.onUseMessage,
   });
 
   /// Local learner profile.
   final ProgressController controller;
+
+  /// Shared audio player used by the embedded audio calibration section.
+  final MorsePlayer? player;
 
   /// Called when a saved transmission should replace the composer text.
   final ValueChanged<String>? onUseMessage;
@@ -287,9 +293,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               final compact = MediaQuery.sizeOf(context).width < 700;
               return SingleChildScrollView(
                 padding: EdgeInsets.fromLTRB(
-                  compact ? 12 : 20,
+                  compact ? 10 : 20,
                   8,
-                  compact ? 12 : 20,
+                  compact ? 10 : 20,
                   32,
                 ),
                 child: Center(
@@ -317,7 +323,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
-                        const SizedBox(height: 18),
+                        const SizedBox(height: 12),
                         _SectionCard(
                           icon: Icons.translate,
                           title: context.tr('Ngôn ngữ', 'Language'),
@@ -1061,6 +1067,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ],
                           ),
                         ),
+                        if (widget.player != null)
+                          _SectionCard(
+                            icon: Icons.hearing_outlined,
+                            title: context.tr(
+                              'Hiệu chỉnh âm thanh',
+                              'Audio calibration',
+                            ),
+                            child: CalibrationBody(
+                              player: widget.player!,
+                              embedded: true,
+                            ),
+                          ),
                         _SectionCard(
                           icon: Icons.library_music_outlined,
                           title: context.tr(
@@ -1137,7 +1155,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Sangmorse 0.2.2 · Apache-2.0',
+                                'Sangmorse 0.2.6 · Apache-2.0',
                                 style: theme.textTheme.titleMedium,
                               ),
                               const SizedBox(height: 4),
@@ -1225,7 +1243,7 @@ class _SectionCard extends StatelessWidget {
       padding: const EdgeInsets.only(top: 14),
       child: Card(
         child: Padding(
-          padding: EdgeInsets.all(compact ? 14 : 20),
+          padding: EdgeInsets.all(compact ? 12 : 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

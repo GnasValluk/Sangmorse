@@ -252,9 +252,9 @@ class _MorseTableScreenState extends State<MorseTableScreen> {
         child: SafeArea(
           child: SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(
-              MediaQuery.sizeOf(context).width < 700 ? 12 : 20,
+              MediaQuery.sizeOf(context).width < 700 ? 10 : 20,
               8,
-              MediaQuery.sizeOf(context).width < 700 ? 12 : 20,
+              MediaQuery.sizeOf(context).width < 700 ? 10 : 20,
               32,
             ),
             child: Center(
@@ -349,7 +349,7 @@ class _MorseTableScreenState extends State<MorseTableScreen> {
                     Card(
                       child: Padding(
                         padding: EdgeInsets.all(
-                          MediaQuery.sizeOf(context).width < 700 ? 14 : 20,
+                          MediaQuery.sizeOf(context).width < 700 ? 12 : 20,
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,

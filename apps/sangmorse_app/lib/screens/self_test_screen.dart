@@ -734,9 +734,9 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
         child: SafeArea(
           child: SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(
-              MediaQuery.sizeOf(context).width < 700 ? 12 : 20,
+              MediaQuery.sizeOf(context).width < 700 ? 10 : 20,
               8,
-              MediaQuery.sizeOf(context).width < 700 ? 12 : 20,
+              MediaQuery.sizeOf(context).width < 700 ? 10 : 20,
               32,
             ),
             child: Center(
@@ -762,7 +762,7 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
                         isError: _phase != _Phase.finished,
                       ),
                     ],
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 14),
                     switch (_phase) {
                       _Phase.setup => _buildSetup(context),
                       _Phase.running => _buildRunning(context),
@@ -787,7 +787,7 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
     return Card(
       child: Padding(
         padding: EdgeInsets.all(
-          MediaQuery.sizeOf(context).width < 700 ? 14 : 20,
+          MediaQuery.sizeOf(context).width < 700 ? 12 : 20,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1029,7 +1029,7 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
         Card(
           child: Padding(
             padding: EdgeInsets.all(
-              MediaQuery.sizeOf(context).width < 700 ? 14 : 20,
+              MediaQuery.sizeOf(context).width < 700 ? 12 : 20,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1340,7 +1340,7 @@ class _SelfTestScreenState extends State<SelfTestScreen> {
         Card(
           child: Padding(
             padding: EdgeInsets.all(
-              MediaQuery.sizeOf(context).width < 700 ? 14 : 20,
+              MediaQuery.sizeOf(context).width < 700 ? 12 : 20,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

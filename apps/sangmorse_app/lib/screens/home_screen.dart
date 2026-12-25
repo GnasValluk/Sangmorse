@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:audio_engine/audio_engine.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:morse_core/morse_core.dart';
 import 'package:ui_kit/ui_kit.dart';
@@ -22,7 +21,6 @@ import '../widgets/morse_playback_monitor.dart';
 import '../widgets/speed_calibration_note.dart';
 import 'message_library_screen.dart';
 import 'self_test_screen.dart';
-import 'teacher_screen.dart';
 
 /// Main training screen: listen, inspect timing, generate and score exercises.
 class HomeScreen extends StatefulWidget {
@@ -747,9 +745,9 @@ class _HomeScreenState extends State<HomeScreen> {
         child: SafeArea(
           child: SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(
-              compact ? 12 : 20,
+              compact ? 8 : 20,
               8,
-              compact ? 12 : 20,
+              compact ? 8 : 20,
               32,
             ),
             child: Center(
@@ -814,35 +812,14 @@ class _HomeScreenState extends State<HomeScreen> {
     return Wrap(
       alignment: WrapAlignment.spaceBetween,
       crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 16,
-      runSpacing: 12,
+      spacing: 12,
+      runSpacing: 8,
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              context.tr('Luyện nghe', 'Reception practice'),
-              style: theme.textTheme.headlineMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              _radioEnabled
-                  ? context.tr(
-                      'Máy thu sóng ngắn đang bật',
-                      'Shortwave receiver is on',
-                    )
-                  : context.tr(
-                      'Tín hiệu sạch · chưa bật mô phỏng máy thu',
-                      'Clean signal · receiver simulation is off',
-                    ),
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
+        Text(
+          context.tr('Luyện nghe', 'Reception practice'),
+          style: theme.textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
         ),
         _AudioStatus(
           playing: _isPlaying,
@@ -869,38 +846,22 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Card(
       child: Padding(
-        padding: EdgeInsets.all(compact ? 14 : 20),
+        padding: EdgeInsets.all(compact ? 10 : 20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        context.tr('Nghe thử', 'Preview'),
-                        style: theme.textTheme.titleLarge,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        context.tr(
-                          'Dán bản điện để nghe trước khi luyện.',
-                          'Paste a transmission to preview it before practice.',
-                        ),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
+                  child: Text(
+                    context.tr('Soạn điện', 'Compose'),
+                    style: theme.textTheme.titleLarge,
                   ),
                 ),
                 _RadioPill(enabled: _radioEnabled, onTap: _openRadioSheet),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 10),
             SizedBox(
               height: _composerHeight,
               child: TextField(
@@ -937,46 +898,30 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 4),
               _buildLiveControls(theme),
             ],
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
             _GroupMeta(dien: dien),
-            const SizedBox(height: 6),
-            if (!compact) ...[
-              _GroupRibbon(key: const Key('groupRibbon'), dien: dien),
-              const SizedBox(height: 14),
-            ],
+            const SizedBox(height: 4),
+            _GroupRibbon(key: const Key('groupRibbon'), dien: dien),
+            const SizedBox(height: 10),
             Row(
               children: [
                 SignalBars(active: _isPlaying, height: 22, bars: 7),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _isPlaying
-                            ? context.tr(
-                                'Đang phát bản điện',
-                                'Playing transmission',
-                              )
-                            : context.tr('Sẵn sàng phát', 'Ready to play'),
-                        style: theme.textTheme.labelLarge,
-                      ),
-                      Text(
-                        context.tr(
-                          '${_formatEffectiveSpeed(dien)}'
-                              ' · ${_tone.round()} Hz'
-                              ' · đơn vị ${unit.toStringAsFixed(0)} ms'
-                              ' · tổng ${formatDuration(schedule.totalDuration)}',
-                          '${_formatEffectiveSpeed(dien, english: true)}'
-                              ' · ${_tone.round()} Hz'
-                              ' · unit ${unit.toStringAsFixed(0)} ms'
-                              ' · total ${formatDuration(schedule.totalDuration)}',
-                        ),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
+                  child: Text(
+                    context.tr(
+                      '${_formatEffectiveSpeed(dien)}'
+                          ' · ${_tone.round()} Hz'
+                          ' · đơn vị ${unit.toStringAsFixed(0)} ms'
+                          ' · tổng ${formatDuration(schedule.totalDuration)}',
+                      '${_formatEffectiveSpeed(dien, english: true)}'
+                          ' · ${_tone.round()} Hz'
+                          ' · unit ${unit.toStringAsFixed(0)} ms'
+                          ' · total ${formatDuration(schedule.totalDuration)}',
+                    ),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
               ],
@@ -1196,7 +1141,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Card(
       child: Padding(
-        padding: EdgeInsets.all(compact ? 14 : 20),
+        padding: EdgeInsets.all(compact ? 10 : 20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1204,51 +1149,8 @@ class _HomeScreenState extends State<HomeScreen> {
               context.tr('Tự kiểm tra', 'Self-test'),
               style: theme.textTheme.titleLarge,
             ),
-            const SizedBox(height: 2),
-            Text(
-              context.tr(
-                'Nghe đề, nhập lại, chấm điểm ngay.',
-                'Listen, type it back, score instantly.',
-              ),
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
             if (showQuickSelfTest) ...[
-              if (!compact) ...[
-                const SizedBox(height: 14),
-                Wrap(
-                  key: const Key('practiceMetrics'),
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    MetricChip(
-                      label: context.tr('Cấu hình', 'Format'),
-                      value: '5 × 5',
-                    ),
-                    MetricChip(
-                      label: context.tr('Tốc độ', 'Speed'),
-                      value: _formatEffectiveSpeed(
-                        _displayDien,
-                        english: context.isEnglish,
-                      ),
-                      accent: true,
-                    ),
-                    MetricChip(
-                      label: context.tr('Kiểu số', 'Digits'),
-                      value: _numeralStyle == NumeralStyle.full
-                          ? context.tr('đầy đủ', 'full')
-                          : context.tr('số tắt', 'abbrev.'),
-                    ),
-                  ],
-                ),
-              ],
-              SizedBox(height: compact ? 12 : 18),
-              _StepLabel(
-                number: 1,
-                text: context.tr('Nghe đề', 'Listen to the prompt'),
-              ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               Row(
                 children: [
                   Expanded(
@@ -1276,15 +1178,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: 10),
                 _TargetSummary(text: _practiceTarget!),
               ],
-              const SizedBox(height: 18),
-              _StepLabel(
-                number: 2,
-                text: context.tr(
-                  'Nhập bản điện thu được',
-                  'Type what you copied',
-                ),
-              ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               TextField(
                 key: const Key('answerField'),
                 controller: _answerController,
@@ -1311,9 +1205,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   prefixIcon: const Icon(Icons.keyboard_outlined),
                 ),
               ),
-              const SizedBox(height: 18),
-              _StepLabel(number: 3, text: context.tr('Chấm điểm', 'Score')),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(
@@ -1340,42 +1232,18 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const Divider(height: 28),
             ],
+            SizedBox(height: showQuickSelfTest ? 8 : 4),
             ListTile(
               key: const Key('openSelfTest'),
-              visualDensity: VisualDensity.compact,
+              dense: true,
+              contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.assignment_turned_in_outlined),
               title: Text(
                 context.tr('Bài kiểm tra hẹn giờ', 'Timed self-test'),
               ),
-              subtitle: Text(
-                context.tr(
-                  'Hẹn giờ · tự nộp · xem lỗi',
-                  'Timer · auto-submit · error review',
-                ),
-              ),
               trailing: const Icon(Icons.chevron_right),
               onTap: () {
                 _openSelfTest();
-              },
-            ),
-            ListTile(
-              key: const Key('homeOpenTeacherDashboard'),
-              visualDensity: VisualDensity.compact,
-              leading: const Icon(Icons.school_outlined),
-              title: Text(context.tr('Ca thi', 'Exam')),
-              subtitle: Text(
-                context.tr(
-                  'Mã QR · theo dõi · xuất kết quả',
-                  'QR · monitoring · result export',
-                ),
-              ),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const TeacherScreen(),
-                  ),
-                );
               },
             ),
           ],
@@ -1567,47 +1435,6 @@ class _AudioStatus extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _StepLabel extends StatelessWidget {
-  const _StepLabel({required this.number, required this.text});
-
-  final int number;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Row(
-      children: [
-        Container(
-          width: 22,
-          height: 22,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: theme.colorScheme.primaryContainer,
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: Text(
-            '$number',
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.onPrimaryContainer,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            text,
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: theme.colorScheme.onSurface,
-            ),
-          ),
-        ),
-      ],
     );
   }
 }
@@ -2379,32 +2206,18 @@ class _GroupMeta extends StatelessWidget {
   }
 }
 
-class _GroupRibbon extends StatefulWidget {
+class _GroupRibbon extends StatelessWidget {
   const _GroupRibbon({super.key, required this.dien});
 
   final BanDien dien;
 
   @override
-  State<_GroupRibbon> createState() => _GroupRibbonState();
-}
-
-class _GroupRibbonState extends State<_GroupRibbon> {
-  final ScrollController _scroll = ScrollController();
-
-  @override
-  void dispose() {
-    _scroll.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dien = widget.dien;
     if (!dien.hasContent) {
       return Container(
         width: double.infinity,
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
           color: theme.colorScheme.surfaceContainerLow,
           borderRadius: BorderRadius.circular(AppRadii.control),
@@ -2412,7 +2225,7 @@ class _GroupRibbonState extends State<_GroupRibbon> {
         ),
         child: Text(
           context.tr(
-            'Mỗi nhóm đúng 5 từ. Ví dụ: = PARIS PARIS +',
+            'Mỗi nhóm đúng 5 ký tự. Ví dụ: = PARIS PARIS +',
             'Each group has 5 characters. Example: = PARIS PARIS +',
           ),
           style: theme.textTheme.bodySmall?.copyWith(
@@ -2422,40 +2235,59 @@ class _GroupRibbonState extends State<_GroupRibbon> {
       );
     }
 
-    return SizedBox(
-      height: 86,
-      child: ScrollConfiguration(
-        behavior: ScrollConfiguration.of(context).copyWith(
-          dragDevices: {
-            PointerDeviceKind.touch,
-            PointerDeviceKind.mouse,
-            PointerDeviceKind.stylus,
-            PointerDeviceKind.trackpad,
-            PointerDeviceKind.invertedStylus,
-          },
-        ),
-        child: Scrollbar(
-          controller: _scroll,
-          thumbVisibility: true,
-          scrollbarOrientation: ScrollbarOrientation.bottom,
-          child: ListView(
-            controller: _scroll,
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.only(bottom: 10),
+    final groups = dien.groups;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (dien.hasStartMarker || dien.hasEndMarker) ...[
+          Row(
             children: [
-              if (dien.hasStartMarker) ...[
-                const _MarkerToken(symbol: banDienStart),
-                const SizedBox(width: 6),
-              ],
-              for (final group in dien.groups) ...[
-                _GroupCell(group: group, expected: dien.groupSize),
-                const SizedBox(width: 6),
-              ],
+              if (dien.hasStartMarker) const _MarkerToken(symbol: banDienStart),
+              const Spacer(),
               if (dien.hasEndMarker) const _MarkerToken(symbol: banDienEnd),
             ],
           ),
+          const SizedBox(height: 4),
+        ],
+        LayoutBuilder(
+          builder: (context, constraints) {
+            const columns = 5;
+            const spacing = 5.0;
+            final cellWidth =
+                (constraints.maxWidth - spacing * (columns - 1)) / columns;
+            final rows = <Widget>[];
+            for (var start = 0; start < groups.length; start += columns) {
+              final end = start + columns < groups.length
+                  ? start + columns
+                  : groups.length;
+              final slice = groups.sublist(start, end);
+              if (rows.isNotEmpty) rows.add(const SizedBox(height: spacing));
+              rows.add(
+                Row(
+                  children: [
+                    for (var i = 0; i < columns; i++) ...[
+                      if (i > 0) const SizedBox(width: spacing),
+                      SizedBox(
+                        width: cellWidth,
+                        child: i < slice.length
+                            ? _GroupCell(
+                                group: slice[i],
+                                expected: dien.groupSize,
+                              )
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ],
+                ),
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: rows,
+            );
+          },
         ),
-      ),
+      ],
     );
   }
 }
@@ -2469,8 +2301,7 @@ class _MarkerToken extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Container(
-      width: 34,
-      margin: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: theme.colorScheme.tertiaryContainer,
@@ -2484,7 +2315,7 @@ class _MarkerToken extends StatelessWidget {
         style: TextStyle(
           fontFamily: AppTheme.monoFamily,
           fontWeight: FontWeight.w700,
-          fontSize: 18,
+          fontSize: 15,
           color: theme.colorScheme.onTertiaryContainer,
         ),
       ),
@@ -2508,31 +2339,38 @@ class _GroupCell extends StatelessWidget {
               : AppColors.green)
         : theme.colorScheme.tertiary;
     return Container(
-      constraints: const BoxConstraints(minWidth: 76),
-      margin: const EdgeInsets.symmetric(vertical: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 5),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(AppRadii.chip),
         border: Border.all(color: color.withValues(alpha: 0.45)),
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text(
-            group,
-            style: TextStyle(
-              fontFamily: AppTheme.monoFamily,
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 1.2,
-              color: theme.colorScheme.onSurface,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              group,
+              maxLines: 1,
+              style: TextStyle(
+                fontFamily: AppTheme.monoFamily,
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.8,
+                color: theme.colorScheme.onSurface,
+              ),
             ),
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: 1),
           Text(
             '${group.length}/$expected',
-            style: theme.textTheme.labelSmall?.copyWith(color: color),
+            maxLines: 1,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: color,
+              fontSize: 10,
+            ),
           ),
         ],
       ),

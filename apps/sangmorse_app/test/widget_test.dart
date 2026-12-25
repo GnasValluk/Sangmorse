@@ -78,7 +78,7 @@ void main() {
 
     expect(find.text('sang'), findsOneWidget);
     expect(find.text('morse'), findsOneWidget);
-    expect(find.text('Nghe thử'), findsOneWidget);
+    expect(find.text('Soạn điện'), findsOneWidget);
     expect(find.text('Tự kiểm tra'), findsOneWidget);
     expect(find.text('Phát'), findsOneWidget);
     expect(find.text('= PARIS PARIS +'), findsOneWidget);
@@ -118,7 +118,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('NGHE · CHÉP · THÀNH THẠO'), findsNothing);
-    expect(find.text('Nghe thử'), findsOneWidget);
+    expect(find.text('Soạn điện'), findsOneWidget);
   });
 
   testWidgets('play button sends the current message to the player', (
@@ -332,6 +332,60 @@ void main() {
     expect(find.text('PARIS PARIS'), findsOneWidget);
   });
 
+  testWidgets('library adds and edits a transmission', (tester) async {
+    final controller = ProgressController(store: MemoryProgressStore());
+    await controller.load();
+    await _pumpApp(tester, FakeMorsePlayer(), progress: controller);
+
+    await tester.ensureVisible(find.byKey(const Key('openMessageLibrary')));
+    await tester.tap(find.byKey(const Key('openMessageLibrary')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('messageLibraryAdd')));
+    await tester.pumpAndSettle();
+    expect(find.text('Thêm bản điện'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const Key('messageEditorName')),
+      'Ca sáng',
+    );
+    await tester.enterText(
+      find.byKey(const Key('messageEditorText')),
+      '= PARIS PARIS +',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('messageEditorSave')));
+    await tester.pumpAndSettle();
+
+    expect(controller.data.messages, hasLength(1));
+    final added = controller.data.messages.single;
+    expect(added.name, 'Ca sáng');
+    expect(added.text, '= PARIS PARIS +');
+
+    await tester.tap(find.byTooltip('Tùy chọn'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('messageEdit-${added.id}')));
+    await tester.pumpAndSettle();
+    expect(find.text('Sửa bản điện'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const Key('messageEditorName')),
+      'Ca chiều',
+    );
+    await tester.enterText(
+      find.byKey(const Key('messageEditorText')),
+      '= LIMA LIMA +',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('messageEditorSave')));
+    await tester.pumpAndSettle();
+
+    final edited = controller.data.messages.single;
+    expect(edited.id, added.id);
+    expect(edited.name, 'Ca chiều');
+    expect(edited.text, '= LIMA LIMA +');
+    expect(edited.createdAt, added.createdAt);
+    expect(find.text('Ca chiều'), findsOneWidget);
+  });
+
   testWidgets('Morse table plays a raw pattern for the tapped character', (
     tester,
   ) async {
@@ -349,13 +403,15 @@ void main() {
     expect(player.patterns, [(label: 'A', pattern: '.-')]);
   });
 
-  testWidgets('calibration screen plays a short, quiet test tone', (
+  testWidgets('calibration lives in settings and plays a quiet test tone', (
     tester,
   ) async {
     final player = FakeMorsePlayer();
     await _pumpApp(tester, player);
 
-    await tester.tap(find.text('Hiệu chỉnh'));
+    await tester.tap(find.text('Cài đặt'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('testToneButton')));
     await tester.pumpAndSettle();
 
     expect(find.text('Hiệu chỉnh âm thanh'), findsOneWidget);
@@ -378,7 +434,9 @@ void main() {
     final player = FakeMorsePlayer();
     await _pumpApp(tester, player);
 
-    await tester.tap(find.text('Hiệu chỉnh'));
+    await tester.tap(find.text('Cài đặt'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('latencyButton')));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('latencyButton')));
@@ -389,14 +447,21 @@ void main() {
     expect(find.text('Bấm ngay khi nghe thấy'), findsOneWidget);
   });
 
-  testWidgets('opens the exam tab', (tester) async {
+  testWidgets('combined exam and progress tab opens exam and switches', (
+    tester,
+  ) async {
     await _pumpApp(tester, FakeMorsePlayer());
 
-    await tester.tap(find.text('Thi'));
+    await tester.tap(find.text('Thi & Tiến độ'));
     await tester.pumpAndSettle();
 
+    expect(find.byKey(const Key('examProgressSwitch')), findsOneWidget);
     expect(find.text('Vào ca thi do giáo viên mở.'), findsOneWidget);
     expect(find.byKey(const Key('examJoinButton')), findsOneWidget);
+
+    await tester.tap(find.text('Tiến độ'));
+    await tester.pumpAndSettle();
+    expect(find.text('Bản đồ ký tự'), findsOneWidget);
   });
 
   testWidgets('shortwave receiver settings reach the player', (tester) async {
@@ -421,7 +486,7 @@ void main() {
     expect(player.radio.bandwidthHz, lessThan(2600));
   });
 
-  testWidgets('phone layout hides auxiliary ribbons without overflowing', (
+  testWidgets('phone layout shows five groups per row without overflow', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -431,16 +496,33 @@ void main() {
     await tester.pump();
 
     expect(tester.takeException(), isNull);
-    expect(find.byKey(const Key('groupRibbon')), findsNothing);
+    expect(find.byKey(const Key('groupRibbon')), findsOneWidget);
     expect(find.byKey(const Key('morsePreview')), findsNothing);
     expect(find.byKey(const Key('practiceMetrics')), findsNothing);
-    expect(find.text('Nghe thử'), findsOneWidget);
+    expect(find.text('Soạn điện'), findsOneWidget);
     expect(find.text('Tự kiểm tra'), findsOneWidget);
-    // Phones default to the compact card: only the timed test and exam links.
+    // Phones default to the compact card: only the timed test is shown there.
     expect(find.byKey(const Key('practiceButton')), findsNothing);
     expect(find.byKey(const Key('answerField')), findsNothing);
     expect(find.byKey(const Key('openSelfTest')), findsOneWidget);
-    expect(find.byKey(const Key('homeOpenTeacherDashboard')), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const Key('messageField')),
+      '= AAAAA BBBBB CCCCC DDDDD EEEEE FFFFF +',
+    );
+    await tester.pump();
+
+    final firstRow = [
+      'AAAAA',
+      'BBBBB',
+      'CCCCC',
+      'DDDDD',
+      'EEEEE',
+    ].map((group) => tester.getTopLeft(find.text(group)).dy).toList();
+    final nextRow = tester.getTopLeft(find.text('FFFFF')).dy;
+    expect(firstRow.toSet(), hasLength(1));
+    expect(nextRow, greaterThan(firstRow.first));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('tapping a slider value opens a numeric input field', (

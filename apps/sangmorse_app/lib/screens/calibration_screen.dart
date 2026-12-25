@@ -9,7 +9,7 @@ import '../widgets/adaptive_slider.dart';
 
 /// Audio calibration: safety warning, continuous test tone and a tap-based
 /// latency estimate.
-class CalibrationScreen extends StatefulWidget {
+class CalibrationScreen extends StatelessWidget {
   /// Creates the calibration screen.
   const CalibrationScreen({super.key, required this.player});
 
@@ -17,10 +17,76 @@ class CalibrationScreen extends StatefulWidget {
   final MorsePlayer player;
 
   @override
-  State<CalibrationScreen> createState() => _CalibrationScreenState();
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final width = MediaQuery.sizeOf(context).width;
+    final horizontal = width < 700 ? 12.0 : 20.0;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(context.tr('Hiệu chỉnh âm thanh', 'Audio calibration')),
+        actions: const [ThemeToggleButton(), SizedBox(width: 8)],
+      ),
+      body: AmbientBackdrop(
+        intensity: 0.7,
+        child: SafeArea(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(horizontal, 8, horizontal, 32),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 900),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      context.tr('Tai nghe & độ trễ', 'Headphones & latency'),
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.4,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      context.tr(
+                        'Đo nhanh trước khi luyện.',
+                        'A quick check before practice.',
+                      ),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    CalibrationBody(player: player),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
-class _CalibrationScreenState extends State<CalibrationScreen> {
+/// Reusable calibration controls embedded in the settings tab.
+class CalibrationBody extends StatefulWidget {
+  /// Creates the calibration body.
+  const CalibrationBody({
+    super.key,
+    required this.player,
+    this.embedded = false,
+  });
+
+  /// Shared audio player.
+  final MorsePlayer player;
+
+  /// When true, sections are rendered without outer cards for embedding.
+  final bool embedded;
+
+  @override
+  State<CalibrationBody> createState() => _CalibrationBodyState();
+}
+
+class _CalibrationBodyState extends State<CalibrationBody> {
   /// Test tones are deliberately short: long, loud tones fatigue the ears.
   static const Duration _toneDuration = Duration(seconds: 6);
   static const int _maxTrials = 5;
@@ -181,157 +247,130 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final median = _medianLatency;
     final complete = _latencySamples.length >= _maxTrials;
+    final embedded = widget.embedded;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(context.tr('Hiệu chỉnh âm thanh', 'Audio calibration')),
-        actions: const [ThemeToggleButton(), SizedBox(width: 8)],
-      ),
-      body: AmbientBackdrop(
-        intensity: 0.7,
-        child: SafeArea(
-          child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(
-              MediaQuery.sizeOf(context).width < 700 ? 12 : 20,
-              8,
-              MediaQuery.sizeOf(context).width < 700 ? 12 : 20,
-              32,
-            ),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 900),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      context.tr('Tai nghe & độ trễ', 'Headphones & latency'),
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.4,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      context.tr(
-                        'Đo nhanh trước khi luyện.',
-                        'A quick check before practice.',
-                      ),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    const _SafetyCard(),
-                    if (_error != null) ...[
-                      const SizedBox(height: 16),
-                      _ErrorBanner(message: _error!),
-                    ],
-                    const SizedBox(height: 16),
-                    _buildToneCard(context),
-                    const SizedBox(height: 16),
-                    _buildLatencyCard(
-                      context,
-                      median: median,
-                      complete: complete,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
+    final children = <Widget>[
+      const _SafetyCard(),
+      if (_error != null) ...[
+        const SizedBox(height: 12),
+        _ErrorBanner(message: _error!),
+      ],
+      const SizedBox(height: 16),
+      if (embedded)
+        _buildToneCard(context, decorated: false)
+      else
+        _buildToneCard(context),
+      SizedBox(height: embedded ? 12 : 16),
+      if (embedded)
+        _buildLatencyCard(
+          context,
+          median: median,
+          complete: complete,
+          decorated: false,
+        )
+      else
+        _buildLatencyCard(context, median: median, complete: complete),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
     );
   }
 
-  Widget _buildToneCard(BuildContext context) {
-    final theme = Theme.of(context);
-
+  Widget _buildToneCard(BuildContext context, {bool decorated = true}) {
+    final content = _buildToneContent(context);
+    if (!decorated) return content;
     return Card(
       child: Padding(
         padding: EdgeInsets.all(
           MediaQuery.sizeOf(context).width < 700 ? 14 : 20,
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: content,
+      ),
+    );
+  }
+
+  Widget _buildToneContent(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
           children: [
-            Row(
-              children: [
-                Icon(Icons.hearing, color: theme.colorScheme.primary),
-                const SizedBox(width: 8),
-                Text(
-                  context.tr('Âm thử', 'Test tone'),
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const Spacer(),
-                SignalBars(active: _tonePlaying, height: 18, bars: 5),
-                const SizedBox(width: 10),
-                Chip(
-                  avatar: const Icon(Icons.timer_outlined, size: 18),
-                  label: Text('${_toneDuration.inSeconds}s'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            AdaptiveSlider(
-              label: context.tr('Tần số', 'Frequency'),
-              value: _frequency,
-              min: 300,
-              max: 1500,
-              divisions: 24,
-              unit: ' Hz',
-              sliderKey: const Key('calibrationFrequency'),
-              onChanged: _tonePlaying
-                  ? null
-                  : (value) => setState(() => _frequency = value),
-            ),
-            AdaptiveSlider(
-              label: context.tr('Âm lượng', 'Volume'),
-              value: _volume,
-              min: 0.05,
-              max: 0.8,
-              divisions: 15,
-              displayScale: 100,
-              unit: '%',
-              sliderKey: const Key('calibrationVolume'),
-              onChanged: _tonePlaying
-                  ? null
-                  : (value) => setState(() => _volume = value),
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                key: const Key('testToneButton'),
-                onPressed: _toggleTone,
-                icon: Icon(_tonePlaying ? Icons.stop : Icons.volume_up),
-                label: Text(
-                  _tonePlaying
-                      ? context.tr('Dừng âm thử', 'Stop test tone')
-                      : context.tr('Phát âm thử', 'Play test tone'),
+            Icon(Icons.hearing, color: theme.colorScheme.primary),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                context.tr('Âm thử', 'Test tone'),
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
-            if (_tonePlaying) ...[
-              const SizedBox(height: 8),
-              Text(
-                context.tr(
-                  'Dừng ngay nếu thấy chói hoặc ù tai.',
-                  'Stop immediately if it sounds harsh or your ears ring.',
-                ),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.tertiary,
-                ),
-              ),
-            ],
+            SignalBars(active: _tonePlaying, height: 18, bars: 5),
+            const SizedBox(width: 10),
+            Chip(
+              avatar: const Icon(Icons.timer_outlined, size: 18),
+              label: Text('${_toneDuration.inSeconds}s'),
+            ),
           ],
         ),
-      ),
+        const SizedBox(height: 14),
+        AdaptiveSlider(
+          label: context.tr('Tần số', 'Frequency'),
+          value: _frequency,
+          min: 300,
+          max: 1500,
+          divisions: 24,
+          unit: ' Hz',
+          sliderKey: const Key('calibrationFrequency'),
+          onChanged: _tonePlaying
+              ? null
+              : (value) => setState(() => _frequency = value),
+        ),
+        AdaptiveSlider(
+          label: context.tr('Âm lượng', 'Volume'),
+          value: _volume,
+          min: 0.05,
+          max: 0.8,
+          divisions: 15,
+          displayScale: 100,
+          unit: '%',
+          sliderKey: const Key('calibrationVolume'),
+          onChanged: _tonePlaying
+              ? null
+              : (value) => setState(() => _volume = value),
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            key: const Key('testToneButton'),
+            onPressed: _toggleTone,
+            icon: Icon(_tonePlaying ? Icons.stop : Icons.volume_up),
+            label: Text(
+              _tonePlaying
+                  ? context.tr('Dừng âm thử', 'Stop test tone')
+                  : context.tr('Phát âm thử', 'Play test tone'),
+            ),
+          ),
+        ),
+        if (_tonePlaying) ...[
+          const SizedBox(height: 8),
+          Text(
+            context.tr(
+              'Dừng ngay nếu thấy chói hoặc ù tai.',
+              'Stop immediately if it sounds harsh or your ears ring.',
+            ),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.tertiary,
+            ),
+          ),
+        ],
+      ],
     );
   }
 
@@ -339,129 +378,145 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
     BuildContext context, {
     required int? median,
     required bool complete,
+    bool decorated = true,
   }) {
-    final theme = Theme.of(context);
-    final count = _latencySamples.length;
-
+    final content = _buildLatencyContent(
+      context,
+      median: median,
+      complete: complete,
+    );
+    if (!decorated) return content;
     return Card(
       child: Padding(
         padding: EdgeInsets.all(
           MediaQuery.sizeOf(context).width < 700 ? 14 : 20,
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: content,
+      ),
+    );
+  }
+
+  Widget _buildLatencyContent(
+    BuildContext context, {
+    required int? median,
+    required bool complete,
+  }) {
+    final theme = Theme.of(context);
+    final count = _latencySamples.length;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
           children: [
-            Row(
+            Icon(Icons.speed, color: theme.colorScheme.secondary),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                context.tr('Đo độ trễ', 'Latency check'),
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            Chip(
+              label: Text(
+                context.tr(
+                  '$count/$_maxTrials lần',
+                  '$count/$_maxTrials trials',
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          context.tr(
+            'Bấm khi nghe tiếng bíp. Lặp lại $_maxTrials lần.',
+            'Tap when you hear the beep. Repeat $_maxTrials times.',
+          ),
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        if (_tapHint != null) ...[
+          const SizedBox(height: 10),
+          Text(
+            _tapHint!,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.secondary,
+            ),
+          ),
+        ],
+        const SizedBox(height: 16),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.tonalIcon(
+            key: const Key('latencyButton'),
+            onPressed: _handleTrial,
+            icon: Icon(_waitingForTap ? Icons.touch_app : Icons.play_arrow),
+            label: Text(
+              _waitingForTap
+                  ? context.tr(
+                      'Bấm ngay khi nghe thấy',
+                      'Tap as soon as you hear it',
+                    )
+                  : complete
+                  ? context.tr('Đo lại', 'Measure again')
+                  : context.tr('Phát tiếng bíp', 'Play beep'),
+            ),
+          ),
+        ),
+        if (median != null) ...[
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainerHighest.withValues(
+                alpha: 0.5,
+              ),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.speed, color: theme.colorScheme.secondary),
-                const SizedBox(width: 8),
-                Text(
-                  context.tr('Đo độ trễ', 'Latency check'),
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 240),
+                  child: Text(
+                    complete
+                        ? context.tr(
+                            'Trung vị: $median ms',
+                            'Median: $median ms',
+                          )
+                        : context.tr(
+                            'Tạm tính: $median ms · còn '
+                                '${_maxTrials - count} lần',
+                            'Provisional: $median ms · '
+                                '${_maxTrials - count} left',
+                          ),
+                    key: ValueKey('$median-$complete'),
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
-                const Spacer(),
-                Chip(
-                  label: Text(
-                    context.tr(
-                      '$count/$_maxTrials lần',
-                      '$count/$_maxTrials trials',
-                    ),
+                const SizedBox(height: 4),
+                Text(
+                  complete
+                      ? _latencyAdvice(context, median)
+                      : context.tr(
+                          'Đo thêm để ổn định kết quả.',
+                          'Measure more for a stable result.',
+                        ),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
-            Text(
-              context.tr(
-                'Bấm khi nghe tiếng bíp. Lặp lại $_maxTrials lần.',
-                'Tap when you hear the beep. Repeat $_maxTrials times.',
-              ),
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            if (_tapHint != null) ...[
-              const SizedBox(height: 10),
-              Text(
-                _tapHint!,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.secondary,
-                ),
-              ),
-            ],
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.tonalIcon(
-                key: const Key('latencyButton'),
-                onPressed: _handleTrial,
-                icon: Icon(_waitingForTap ? Icons.touch_app : Icons.play_arrow),
-                label: Text(
-                  _waitingForTap
-                      ? context.tr(
-                          'Bấm ngay khi nghe thấy',
-                          'Tap as soon as you hear it',
-                        )
-                      : complete
-                      ? context.tr('Đo lại', 'Measure again')
-                      : context.tr('Phát tiếng bíp', 'Play beep'),
-                ),
-              ),
-            ),
-            if (median != null) ...[
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerHighest.withValues(
-                    alpha: 0.5,
-                  ),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 240),
-                      child: Text(
-                        complete
-                            ? context.tr(
-                                'Trung vị: $median ms',
-                                'Median: $median ms',
-                              )
-                            : context.tr(
-                                'Tạm tính: $median ms · còn '
-                                    '${_maxTrials - count} lần',
-                                'Provisional: $median ms · '
-                                    '${_maxTrials - count} left',
-                              ),
-                        key: ValueKey('$median-$complete'),
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      complete
-                          ? _latencyAdvice(context, median)
-                          : context.tr(
-                              'Đo thêm để ổn định kết quả.',
-                              'Measure more for a stable result.',
-                            ),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
+          ),
+        ],
+      ],
     );
   }
 

@@ -6,7 +6,70 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 Mọi thay đổi đáng chú ý được ghi ở đây bằng cả tiếng Anh và tiếng Việt.
 
-## [0.2.5] — 2026-12-18
+## [0.2.6] - 2026-12-25
+
+### Changed / Thay đổi
+
+- **Four-tab navigation and merged exam/progress** — Calibration moved into
+  Settings; Exam and Progress now share one tab with a segmented switch that is
+  hidden and locked to the exam view during an active exam session. The teacher
+  shortcut moved into that combined tab.
+  **Điều hướng bốn thẻ và gộp Thi với Tiến độ** — Hiệu chỉnh được chuyển vào
+  Cài đặt; Thi và Tiến độ dùng chung một thẻ với nút chuyển đoạn, tự ẩn và khóa
+  ở màn thi khi ca thi đang diễn ra. Lối tắt giáo viên chuyển sang thẻ này.
+- **Focused Train screen** — the composer is now **Compose** / **Soạn điện**;
+  redundant headers, subtitles and card copy were removed, compact side padding
+  was reduced, and the teacher tile was dropped from the practice card.
+  **Màn Luyện tập gọn hơn** — khung soạn đổi tên thành **Soạn điện**; bỏ tiêu
+  đề, mô tả và nội dung thẻ thừa, giảm lề hai bên trên màn hẹp và bỏ mục giáo
+  viên khỏi thẻ luyện tập.
+- **Five groups per row on phones** — the bản điện group display is a fixed
+  five-column grid (five groups of five characters per row, with `=` and `+`
+  rendered separately) instead of a horizontally scrolling ribbon.
+  **Năm nhóm mỗi dòng trên điện thoại** — phần hiển thị nhóm của bản điện là
+  lưới cố định năm cột (năm nhóm, mỗi nhóm năm ký tự mỗi dòng, dấu `=` và `+`
+  hiển thị riêng) thay cho dải cuộn ngang.
+- **Editable transmission library** — added an add-new action and an edit
+  content action (name and text dialog) to the library while keeping save,
+  import, export and reuse flows.
+  **Thư viện bản điện có thể sửa** — thêm nút thêm mới và sửa nội dung (hộp
+  thoại tên và nội dung) trong thư viện, giữ nguyên các luồng lưu, nhập, xuất
+  và dùng lại.
+- **Condensed secondary screens** — tighter compact layouts and shorter text on
+  self-test, settings, alphabet, progress and exam; exam candidate number and
+  full name fields stack on narrow screens.
+  **Các màn phụ gọn hơn** — bố cục thu gọn và chữ ngắn hơn ở tự kiểm tra, cài
+  đặt, bảng mã, tiến độ và bài thi; ô số báo danh và họ tên xếp chồng trên màn
+  hình hẹp.
+
+### Fixed / Sửa lỗi
+
+- **Playback survives notification and system sounds** — transient duck events
+  are ignored, `androidWillPauseWhenDucked` is disabled, and the audio session
+  is restored when a true interruption ends while still active. Phone calls and
+  unplugged headphones still stop playback safely.
+  **Phát lại không bị ngắt bởi thông báo và âm hệ thống** — bỏ qua sự kiện
+  giảm âm tạm thời (duck), tắt `androidWillPauseWhenDucked`, và khôi phục
+  phiên âm thanh khi ngắt thật kết thúc trong lúc vẫn đang hoạt động. Cuộc gọi
+  và rút tai nghe vẫn dừng phát an toàn.
+- **Stable volume** — SoLoud initialization is serialized, and global and
+  per-voice volume are reset to unity on init and on every new voice.
+  **Âm lượng ổn định** — khởi tạo SoLoud được tuần tự hóa, âm lượng chung và
+  từng giọng được đặt lại về mức 1 khi khởi tạo và cho mỗi giọng mới.
+- Version bumped to `0.2.6+19`.
+  Nâng phiên bản lên `0.2.6+19`.
+
+### Verification / Kiểm chứng
+
+- `flutter analyze`: clean.
+- All 120 app tests pass, including new coverage for the combined tab,
+  calibration inside Settings, library add/edit, and the five-groups-per-row
+  phone layout.
+  Toàn bộ 120 kiểm thử ứng dụng đạt, gồm kiểm thử mới cho thẻ hợp nhất, hiệu
+  chỉnh trong Cài đặt, thêm/sửa thư viện và lưới năm nhóm mỗi dòng trên điện
+  thoại.
+
+## [0.2.5] - 2026-12-18
 
 ### Fixed / Sửa lỗi
 
